@@ -1,0 +1,35 @@
+# =============================================================================
+# submit_lhe_from_gridpack.sub
+# Submete jobs para gerar LHE a partir do gridpack POWHEG pre-compilado.
+#
+#
+# Uso:
+#   condor_submit submit_lhe_from_gridpack.sub
+# =============================================================================
+
+executable            = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/mc_generation/powheg/bin/run_lhe_from_gridpack.sh
+arguments             = $(Process)
+
+universe              = vanilla
+getenv                = False
+
+output                = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/mc_generation/powheg/output/logs/lhe_$(Process).$(Cluster).out
+error                 = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/mc_generation/powheg/output/logs/lhe_$(Process).$(Cluster).err
+log                   = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/mc_generation/powheg/output/logs/lhe.$(Cluster).log
+
+transfer_input_files  = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/mc_generation/powheg/bin/run_lhe_from_gridpack.sh
+transfer_output_files = ""
+
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+
+on_exit_remove = (ExitBySignal == False) && (ExitCode == 0)
+max_retries    = 1
+
+request_cpus   = 1
+request_memory = 10000 MB
+request_disk   = 50 GB
++JobFlavour    = "testmatch"
+
+# jobs
+queue 2000

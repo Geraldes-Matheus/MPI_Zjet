@@ -1,0 +1,20 @@
+executable            = prl_run_wrapper.sh
+#  MPI ON or off
+arguments             = off zjets_pp13TeV_pythia8_mpiOFF_prl_v1_job$(Process).hepmc $(Process)
+universe              = vanilla
+getenv                = True
+output                = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/mc_generation/pythia8/condor/logs/sim_on.$(Cluster).$(Process).out
+error                 = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/mc_generation/pythia8/condor/logs/sim_on.$(Cluster).$(Process).err
+log                   = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/mc_generation/pythia8/condor/logs/sim_on.$(Cluster).log
+
+transfer_input_files  = prl_run_wrapper.sh, /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/mc_generation/pythia8/src/gen_zjets_prl.cc
+transfer_output_files = ""
+on_exit_remove        = (ExitBySignal == False) && (ExitCode == 0)
+max_retries           = 3
+
+request_cpus          = 1
+request_memory = 4000 MB
+request_disk   = 80 GB
++JobFlavour           = "workday"
+
+queue 100

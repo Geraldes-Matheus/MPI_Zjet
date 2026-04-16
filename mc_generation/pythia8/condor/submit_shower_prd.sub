@@ -1,0 +1,39 @@
+# =============================================================================
+# submit_shower_prd.sub
+# Submete jobs de shower POWHEG+Pythia8 para o HTCondor.
+# Le MPI_LABEL e LHE_PATH do arquivo file_list_lhe_all.txt.
+#
+# Pre-requisito:
+#   bash prepare_lhe_list.sh 100   # gera file_list_lhe_all.txt (200 linhas)
+#
+# Uso:
+#   condor_submit submit_shower_prd.sub
+# =============================================================================
+
+executable = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/mc_generation/pythia8/condor/run_shower_prd.sh
+arguments  = $(MPI_LABEL) $(LHE_PATH) $(Process)
+
+universe = vanilla
+getenv   = False
+
+output = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/mc_generation/pythia8/condor/logs/shower_$(MPI_LABEL)_$(Process).$(Cluster).out
+error  = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/mc_generation/pythia8/condor/logs/shower_$(MPI_LABEL)_$(Process).$(Cluster).err
+log    = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/mc_generation/pythia8/condor/logs/shower.$(Cluster).log
+
+transfer_input_files  = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/mc_generation/pythia8/condor/run_shower_prd.sh
+transfer_output_files = ""
+
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+
+on_exit_remove = (ExitBySignal == False) && (ExitCode == 0)
+max_retries    = 2
+
+request_cpus   = 1
+request_memory = 8000 MB
+request_disk   = 40 GB
++JobFlavour    = "tomorrow"
+
+# Le duas colunas do arquivo: MPI_LABEL e LHE_PATH
+# Formato de cada linha: "on /eos/cms/.../zjets_prd_NLO_10000evts_0.lhe"
+queue MPI_LABEL, LHE_PATH from file_list_lhe_all.txt

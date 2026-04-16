@@ -1,0 +1,22 @@
+executable              = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/bin/sequential_run_analysis.sh
+arguments               = $(ANALYSIS_MODE)
+
+universe                = vanilla
+getenv                  = True
+
+output                  = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/output/logs/analysis.$(Cluster).$(Process).out
+error                   = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/output/logs/analysis.$(Cluster).$(Process).err
+log                     = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/output/logs/analysis.$(Cluster).log
+
+transfer_input_files    = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/bin/sequential_run_analysis.sh ,/afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/src/prd, /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/src/prl
+
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+
+request_cpus            = 1
+request_memory          = 8000 MB
+request_disk            = 40 GB
+
++JobFlavour             = "testmatch"
+
+queue ANALYSIS_MODE in (prl)

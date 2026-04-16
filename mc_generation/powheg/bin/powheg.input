@@ -1,0 +1,57 @@
+
+
+numevts NEVENTS
+iseed SEED
+
+
+ih1    1             ! hadron 1: proton
+ih2    1             ! hadron 2: proton
+ebeam1 6500          ! energia feixe 1 em GeV
+ebeam2 6500          ! energia feixe 2 em GeV
+
+
+lhans1 246800        ! PDF set 1 (LHAPDF6 ID)
+lhans2 246800        ! PDF set 2
+
+
+renscfact  1d0       ! fator de escala de renormalizacao (default 1)
+facscfact  1d0       ! fator de escala de fatoracao (default 1)
+
+
+zmass    91.1876
+zwidth   2.4952
+vectorboson  2
+leptonid    13
+
+
+bornktmin  1.0       ! pT minimo do Born em GeV
+
+
+use-old-grid    1    ! 1 = reusar grid se pwggrids.dat existir
+use-old-ubound  1    ! 1 = reusar upper bound se pwgubound.dat existir
+
+
+withnegweights 1     ! 0=descartar pesos negativos (errado!), 1=manter
+
+
+ncall1  10000        ! chamadas Monte Carlo na fase 1 (pre-aquecimento)
+itmx1   5            ! iteracoes na fase 1
+ncall2  30000        ! chamadas Monte Carlo na fase 2 (refinamento)
+itmx2   5            ! iteracoes na fase 2
+foldcsi 2            ! subdivisoes em csi (boost da integracao)
+foldy   2            ! subdivisoes em rapidity
+foldphi 1            ! subdivisoes em phi
+nubound 100000       ! chamadas para calcular upper bounding envelope
+
+
+testplots  0         ! 0=sem plots internos do POWHEG, 1=gera plots
+iverbose   1         ! 0=silencioso, 1=normal, 2=verbose
+bornonly   0         ! 0=NLO completo, 1=apenas Born (LO) — usar 0
+
+pdfreweight 0
+storeinfo_rwgt 0
+
+rwl_group_events 2000
+lhapdf6maxsets 50
+rwl_file 'pwg-rwl.dat'
+rwl_format_rwgt 1

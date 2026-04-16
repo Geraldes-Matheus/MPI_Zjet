@@ -1,0 +1,58 @@
+# Zj_mll60_120_13TeV_prd.input
+# POWHEG BOX steering card for Zj process (Z + 1 jet NLO)
+# Reference: PRD 93, 054019 (Kumar et al., 2016)
+# Energy: sqrt(s) = 13 TeV
+
+numevts NEVENTS
+iseed   SEED
+
+# pp collision at 13 TeV
+ih1    1             ! hadron 1: proton
+ih2    1             ! hadron 2: proton
+ebeam1 6500          ! beam 1 energy in GeV
+ebeam2 6500          ! beam 2 energy in GeV
+
+# PDF: NNPDF2.3LO (LHAPDF ID 246800)
+# Same PDF as in PRD 93, 054019
+lhans1 246800
+lhans2 246800
+
+# Scale variation
+renscfact  1d0       ! renormalization scale factor (default 1)
+facscfact  1d0       ! factorization scale factor (default 1)
+
+# Z/gamma* process with Z -> mu mu decay
+# vectorboson 2 = Z/gamma*
+# leptonid 13   = muon
+zmass       91.1876
+zwidth      2.4952
+vectorboson 2
+leptonid    13
+
+# Muon pair mass window
+mllmin  50.0
+mllmax  120.0
+
+# Minimum Born process pT
+bornktmin  1.0
+
+# Reuse precomputed grids from gridpack
+use-old-grid    1
+use-old-ubound  1
+
+# Negative weights: keep (NLO has ~5 to 15% negative weights)
+withnegweights 1
+
+# Integration parameters (used only during gridpack generation)
+ncall1  10000        ! Monte Carlo calls in phase 1 
+itmx1   5            ! iterations in phase 1
+ncall2  30000        ! Monte Carlo calls in phase 2 
+itmx2   5            ! iterations in phase 2
+foldcsi 2            ! subdivisions in csi (boost integration)
+foldy   2            ! subdivisions in rapidity
+foldphi 1            ! subdivisions in phi
+nubound 100000       ! calls to compute upper bounding envelope
+
+# General options
+testplots  0         ! 0=no internal POWHEG plots, 1=generate plots
+bornonly   0         ! 0=full NLO, 1=Born only (LO) — use 0
