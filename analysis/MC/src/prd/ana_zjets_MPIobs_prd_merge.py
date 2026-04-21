@@ -254,7 +254,7 @@ for row_idx, scenario in enumerate(['inclusive', 'enhanced']):
         ax_ratio.set_ylim(-60, 60)
         ax_ratio.grid(True, alpha=0.3)
 
-OUTPUT = "PHxPY8_paralell_Zjets_MPIobs_ONxOFF_PRD.png"
+OUTPUT = "PHxPY8_parallel_Zjets_MPIobs_ONxOFF_PRD.png"
 plt.tight_layout()
 plt.savefig(OUTPUT, dpi=200, bbox_inches='tight')
 print(f"\nPlot saved: {OUTPUT}")

@@ -22,7 +22,7 @@ EOS_PLOT="root://eoscms.cern.ch//eos/cms/store/group/phys_smp/ec/mgeralde/MPI/re
 if [ "$MODE" = "mpi" ]; then
     NPZ_DIR="$NPZ_DIR_MPI"
     MERGE_SCRIPT="ana_zjets_MPIobs_prd_merge.py"
-    PLOT_OUT="Zjets_MPIobs_ONxOFF_PRD.png"
+    PLOT_OUT="PHxPY8_parallel_Zjets_MPIobs_ONxOFF_PRD.png"
     echo "=== MPI merge ==="
 elif [ "$MODE" = "cplots" ]; then
     NPZ_DIR="$NPZ_DIR_CPLOTS"
