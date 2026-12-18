@@ -5,7 +5,7 @@ Called by HTCondor with:
   python3 ana_zjets_MPIobs_prd_worker.py <filepath> <mpi_label> <job_index>
 
   <filepath>  : full path to the .hepmc file
-  <mpi_label> : "on" or "off"
+  <mpi_label> : "on", "off" or "mix"
   <job_index> : integer (0-9), used in the output filename
 """
 
@@ -33,8 +33,8 @@ if not os.path.isfile(FILEPATH):
     print(f"ERROR: file not found: {FILEPATH}")
     sys.exit(1)
 
-if MPI_LABEL not in ("on", "off"):
-    print(f"ERROR: mpi_label must be 'on' or 'off', got: {MPI_LABEL}")
+if MPI_LABEL not in ("on", "off", "mix"):
+    print(f"ERROR: label must be 'on', 'off' or 'mix', got: {MPI_LABEL}")
     sys.exit(1)
 
 print(f"Worker started | file: {FILEPATH} | MPI: {MPI_LABEL} | job: {JOB_IDX}")
@@ -79,7 +79,7 @@ def is_charged_stable(pid):
 # BINS (must be identical in worker and merge scripts)
 # =============================================================================
 BINS = {
-    'multiplicity': np.arange(-0.5, 6.5, 1),
+    'multiplicity': np.arange(-0.5, 15.5, 1),
     'delta_pt_rel': np.linspace(0, 1, 11),
     'delta_s':      np.linspace(0, np.pi, 11),
 }
@@ -122,6 +122,7 @@ jet_def = fj.JetDefinition(fj.antikt_algorithm, JET_R)
 with pyhepmc.open(FILEPATH) as f:
     for event in f:
         w = event.weights[0] if event.weights else 1.0
+        
  
         # --- Muon selection ---
         muon_cands = []
@@ -180,7 +181,7 @@ with pyhepmc.open(FILEPATH) as f:
             dijet_px = j1.px() + j2.px()
             dijet_py = j1.py() + j2.py()
             mag      = z_boson.pt * np.sqrt(dijet_px**2 + dijet_py**2)
-            if mag > 1.0:
+            if mag > 0.0:
                 dot = z_boson.px * dijet_px + z_boson.py * dijet_py
                 ds  = float(np.arccos(np.clip(dot / mag, -1.0, 1.0)))
 
@@ -193,9 +194,10 @@ with pyhepmc.open(FILEPATH) as f:
             total_w[scenario]['multiplicity']  += w
             n_events[scenario]['multiplicity'] += 1
             idx = np.searchsorted(BINS['multiplicity'], len(jets), side='right') - 1
-            if 0 <= idx < len(BINS['multiplicity']) - 1:
-                acc[scenario]['multiplicity']['sum_w'][idx]  += w
-                acc[scenario]['multiplicity']['sum_w2'][idx] += w * w
+            #if 0 <= idx < len(BINS['multiplicity']) - 1:
+            idx = int(np.clip(idx, 0, len(BINS['multiplicity']) - 2))
+            acc[scenario]['multiplicity']['sum_w'][idx]  += w
+            acc[scenario]['multiplicity']['sum_w2'][idx] += w * w
  
             # ------------------------------------------------------------------
             # delta_pt_rel: only events with >= 2 jets
@@ -205,9 +207,10 @@ with pyhepmc.open(FILEPATH) as f:
                 total_w[scenario]['delta_pt_rel']  += w
                 n_events[scenario]['delta_pt_rel'] += 1
                 idx = np.searchsorted(BINS['delta_pt_rel'], dpt, side='right') - 1
-                if 0 <= idx < len(BINS['delta_pt_rel']) - 1:
-                    acc[scenario]['delta_pt_rel']['sum_w'][idx]  += w
-                    acc[scenario]['delta_pt_rel']['sum_w2'][idx] += w * w
+                #if 0 <= idx < len(BINS['delta_pt_rel']) - 1:
+                idx = int(np.clip(idx, 0, len(BINS['delta_pt_rel']) - 2))
+                acc[scenario]['delta_pt_rel']['sum_w'][idx]  += w
+                acc[scenario]['delta_pt_rel']['sum_w2'][idx] += w * w
  
             # ------------------------------------------------------------------
             # delta_s: only events with >= 2 jets AND mag > 1 GeV
@@ -217,9 +220,10 @@ with pyhepmc.open(FILEPATH) as f:
                 total_w[scenario]['delta_s']  += w
                 n_events[scenario]['delta_s'] += 1
                 idx = np.searchsorted(BINS['delta_s'], ds, side='right') - 1
-                if 0 <= idx < len(BINS['delta_s']) - 1:
-                    acc[scenario]['delta_s']['sum_w'][idx]  += w
-                    acc[scenario]['delta_s']['sum_w2'][idx] += w * w
+                #if 0 <= idx < len(BINS['delta_s']) - 1:
+                idx = int(np.clip(idx, 0, len(BINS['delta_s']) - 2))
+                acc[scenario]['delta_s']['sum_w'][idx]  += w
+                acc[scenario]['delta_s']['sum_w2'][idx] += w * w
         fill('inclusive')
         if z_boson.pt < Z_PT_CUT:
             fill('enhanced')

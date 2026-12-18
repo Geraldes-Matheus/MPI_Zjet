@@ -1,0 +1,27 @@
+# condor_submit submit_gen_truth.sub
+executable = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/mc_generation/pythia8/condor/run_gen_truth.sh
+arguments  = $(NEVENTS) $(Process) $(Cluster)
+
+universe = vanilla
+getenv   = False
+
+output = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/mc_generation/pythia8/condor/logs/gentruth_$(Process).$(Cluster).out
+error  = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/mc_generation/pythia8/condor/logs/gentruth_$(Process).$(Cluster).err
+log    = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/mc_generation/pythia8/condor/logs/gentruth.$(Cluster).log
+
+transfer_input_files  = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/mc_generation/pythia8/condor/run_gen_truth.sh
+transfer_output_files = ""
+
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+
+on_exit_remove = (ExitBySignal == False) && (ExitCode == 0)
+max_retries    = 1
+
+request_cpus   = 1
+request_memory = 4000 MB
+request_disk   = 5 GB
++JobFlavour    = "workday"
+
+NEVENTS = 200000
+queue 500

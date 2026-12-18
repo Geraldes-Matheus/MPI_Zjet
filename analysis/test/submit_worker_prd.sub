@@ -1,0 +1,29 @@
+executable            = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/test/run_ana_mc_prd.sh
+arguments             = $(MODE) $(MPI_LABEL) $(HEPMC_PATH) $(Process)
+
+universe              = vanilla
+getenv                = False
+
+output                = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/test/logs/logs/ana_$(MODE)_$(MPI_LABEL)_$(Process).$(Cluster).out
+error                 = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/test/logs/ana_$(MODE)_$(MPI_LABEL)_$(Process).$(Cluster).err
+log                   = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/test/logs/ana_$(MODE).$(Cluster).log
+
+transfer_input_files  = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/test/run_ana_mc_prd.sh, \
+                        /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/test/ana_zjets_features_worker.py, \
+                        /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/src/common/ctrl_plots_worker.py
+transfer_output_files = 
+
+should_transfer_files   = YES
+
+on_exit_remove = (ExitBySignal == False) && (ExitCode == 0)
+max_retries    = 2
+
+request_cpus   = 1
+request_memory = 8000 MB
+request_disk   = 40 GB
++JobFlavour    = "testmatch"
+
+#queue MPI_LABEL, HEPMC_PATH from file_list_all.txt
+queue MPI_LABEL, HEPMC_PATH from (
+on /eos/cms/store/group/phys_smp/ec/mgeralde/MPI/Data/MC_MPI/Pythia8/prd/on/zip_zj_mumu_prd_powhegpythia_mpion_0.hepmc.gz
+)

@@ -1,0 +1,36 @@
+# =============================================================================
+# submit_mixing.sub
+# Submete jobs de event mixing (Z-only x dijet-only) para o HTCondor.
+# Le Z_PATH e DIJET_PATHS de file_list_mixing.txt (2 colunas, a segunda
+# podendo conter varios caminhos separados por virgula).
+#
+# Uso:
+#   condor_submit submit_mixing.sub
+# =============================================================================
+
+executable = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/bin/run_mixing.sh
+arguments  = $(Z_PATH) $(DIJET_PATHS) $(Process) $(Cluster)
+
+universe = vanilla
+getenv   = False
+
+output = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/output/logs/mix_$(Process).$(Cluster).out
+error  = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/output/logs/mix_$(Process).$(Cluster).err
+log    = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/output/logs/mix.$(Cluster).log
+
+transfer_input_files  = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/bin/run_mixing.sh, \
+                         /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/src/eventmixing/make_file_list_mixing.py
+transfer_output_files = ""
+
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+
+on_exit_remove = (ExitBySignal == False) && (ExitCode == 0)
+max_retries    = 1
+
+request_cpus   = 1
+request_memory = 8000 MB
+request_disk   = 10 GB
++JobFlavour    = "nextweek"
+
+queue Z_PATH, DIJET_PATHS from /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/src/eventmixing/file_list_mixing.txt

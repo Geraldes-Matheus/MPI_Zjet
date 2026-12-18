@@ -1,0 +1,23 @@
+# submit_sigma_jet.sub -- 1 job por arquivo HardQCD (sigma_jet para a Eq. 5)
+# Antes:  ./make_file_list_sjet.sh /eos/.../hardqcd_dir files_sjet.txt ; mkdir -p logs partials
+# Depois: condor_submit submit_sigma_jet.sub
+# Ao terminar: mv partial_sjet_*.npz partials/   (os parciais voltam para a pasta do submit)
+universe                = vanilla
+executable              = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/src/sigma_eff_prl/run_sigma_jet.sh
+arguments               = $(filepath) $(ProcId) $(ClusterId)
+transfer_input_files    = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/src/sigma_eff_prl/sigma_jet_worker.py, \
+                          /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/src/sigma_eff_prl/jets_area.py
+
+when_to_transfer_output = ON_EXIT
+# os partial_sjet_*.npz novos voltam sozinhos para esta pasta
+output                  = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/output/logs/sjet_$(ClusterId).$(ProcId).out
+error                   = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/output/logs/sjet_$(ClusterId).$(ProcId).err
+log                     = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/output/logs/sjet_$(ClusterId).log
+
+request_cpus            = 1
+request_memory          = 8000MB
++JobFlavour             = "longlunch"
+max_retries             = 1
+on_exit_remove          = (ExitBySignal == False) && (ExitCode == 0)
+
+queue filepath from /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/src/sigma_eff_prl/files_sjet.txt

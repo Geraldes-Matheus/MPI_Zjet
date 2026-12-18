@@ -1,0 +1,40 @@
+executable            = run_wrapper.sh
+universe              = vanilla
+getenv                = True
+
+transfer_input_files  = run_wrapper.sh, /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/tests/pureDPS/gen_zjets_dps.cc
+transfer_output_files = ""
+on_exit_remove        = (ExitBySignal == False) && (ExitCode == 0)
+max_retries           = 1
+
+request_cpus          = 1
+request_memory        = 4000 MB
+request_disk          = 80 GB
++JobFlavour            = "workday"
+
+# ---------------------------------------------------------------
+# MPI ON  (amostra SPS padrao, MPI ligado)
+# ---------------------------------------------------------------
+arguments             = on zjets_pp13TeV_pythia8_mpiON_v1_job$(Process).hepmc $(Process)
+output                = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/tests/pureDPS/logs/sim_on.$(Cluster).$(Process).out
+error                 = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/tests/pureDPS/logs/sim_on.$(Cluster).$(Process).err
+log                   = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/tests/pureDPS/logs/sim_on.$(Cluster).log
+queue 100
+
+# ---------------------------------------------------------------
+# MPI OFF (baseline sem MPI)
+# ---------------------------------------------------------------
+arguments             = off zjets_pp13TeV_pythia8_mpiOFF_v1_job$(Process).hepmc $(Process)
+output                = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/tests/pureDPS/logs/sim_off.$(Cluster).$(Process).out
+error                 = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/tests/pureDPS/logs/sim_off.$(Cluster).$(Process).err
+log                   = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/tests/pureDPS/logs/sim_off.$(Cluster).log
+queue 100
+
+# ---------------------------------------------------------------
+# DPS (amostra truth-clean, segundo hard process forcado)
+# ---------------------------------------------------------------
+arguments             = dps zjets_pp13TeV_pythia8_dps_v1_job$(Process).hepmc $(Process)
+output                = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/tests/pureDPS/logs/sim_dps.$(Cluster).$(Process).out
+error                 = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/tests/pureDPS/logs/sim_dps.$(Cluster).$(Process).err
+log                   = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/tests/pureDPS/logs/sim_dps.$(Cluster).log
+queue 100

@@ -1,21 +1,19 @@
-
-
 numevts NEVENTS
 iseed SEED
 
 
 ih1    1             ! hadron 1: proton
 ih2    1             ! hadron 2: proton
-ebeam1 6500          ! energia feixe 1 em GeV
-ebeam2 6500          ! energia feixe 2 em GeV
+ebeam1 6500          ! beam 1 energy in GeV
+ebeam2 6500          ! beam 2 energy in GeV
 
 
 lhans1 246800        ! PDF set 1 (LHAPDF6 ID)
 lhans2 246800        ! PDF set 2
 
 
-renscfact  1d0       ! fator de escala de renormalizacao (default 1)
-facscfact  1d0       ! fator de escala de fatoracao (default 1)
+renscfact  1d0       ! renormalization scale factor (default 1)
+facscfact  1d0       ! factorization scale factor (default 1)
 
 
 zmass    91.1876
@@ -24,29 +22,29 @@ vectorboson  2
 leptonid    13
 
 
-bornktmin  1.0       ! pT minimo do Born em GeV
+bornktmin  1.0       ! minimum Born pT in GeV
 
 
-use-old-grid    1    ! 1 = reusar grid se pwggrids.dat existir
-use-old-ubound  1    ! 1 = reusar upper bound se pwgubound.dat existir
+use-old-grid    1    ! 1 = reuse grid if pwggrids.dat exists
+use-old-ubound  1    ! 1 = reuse upper bound if pwgubound.dat exists
 
 
-withnegweights 1     ! 0=descartar pesos negativos (errado!), 1=manter
+withnegweights 1     ! 0 = discard negative weights (wrong!), 1 = keep
 
 
-ncall1  10000        ! chamadas Monte Carlo na fase 1 (pre-aquecimento)
-itmx1   5            ! iteracoes na fase 1
-ncall2  30000        ! chamadas Monte Carlo na fase 2 (refinamento)
-itmx2   5            ! iteracoes na fase 2
-foldcsi 2            ! subdivisoes em csi (boost da integracao)
-foldy   2            ! subdivisoes em rapidity
-foldphi 1            ! subdivisoes em phi
-nubound 100000       ! chamadas para calcular upper bounding envelope
+ncall1  10000        ! Monte Carlo calls in phase 1 (warm-up)
+itmx1   5            ! iterations in phase 1
+ncall2  30000        ! Monte Carlo calls in phase 2 (refinement)
+itmx2   5            ! iterations in phase 2
+foldcsi 2            ! subdivisions in csi (integration boost)
+foldy   2            ! subdivisions in rapidity
+foldphi 1            ! subdivisions in phi
+nubound 100000       ! calls to compute upper bounding envelope
 
 
-testplots  0         ! 0=sem plots internos do POWHEG, 1=gera plots
-iverbose   1         ! 0=silencioso, 1=normal, 2=verbose
-bornonly   0         ! 0=NLO completo, 1=apenas Born (LO) — usar 0
+testplots  0         ! 0 = no internal POWHEG plots, 1 = generate plots
+iverbose   1         ! 0 = silent, 1 = normal, 2 = verbose
+bornonly   0         ! 0 = full NLO, 1 = Born only (LO) — use 0
 
 pdfreweight 0
 storeinfo_rwgt 0

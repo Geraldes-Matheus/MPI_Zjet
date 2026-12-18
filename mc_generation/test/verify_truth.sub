@@ -1,0 +1,24 @@
+executable = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/mc_generation/test/run_verify_truth.sh
+arguments  = $(INFILE) $(LABEL) $(TAG)
+
+universe = vanilla
+getenv   = False
+
+output = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/mc_generation/test/logs/verify_$(LABEL)_$(TAG).out
+error  = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/mc_generation/test/logs/verify_$(LABEL)_$(TAG).err
+log    = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/mc_generation/test/logs/verify.log
+
+transfer_input_files  = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/mc_generation/test/run_verify_truth.sh
+transfer_output_files = ""
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+
+on_exit_remove = (ExitBySignal == False) && (ExitCode == 0)
+max_retries    = 1
+
+request_cpus   = 1
+request_memory = 8000 MB
+request_disk   = 15 GB
++JobFlavour    = "tomorrow"
+
+queue INFILE,LABEL,TAG from list_verify.txt

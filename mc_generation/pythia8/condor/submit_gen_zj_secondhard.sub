@@ -1,0 +1,60 @@
+# =============================================================================
+# submit_gen_zj_secondhard.sub
+#
+# Submete jobs do gerador Pythia8:
+# Z/gamma* -> mu+mu- + second hard QCD 2->2.
+#
+# Uso:
+#   condor_submit submit_gen_zj_secondhard.sub
+# =============================================================================
+
+executable = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/mc_generation/pythia8/bin/run_gen_zj_secondhard.sh
+
+arguments = $(MPI_LABEL) $(SEED) $(Process) $(NEVENTS) $(PTHAT_MIN_SECOND)
+
+universe = vanilla
+getenv   = False
+
+output = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/mc_generation/pythia8/condor/logs/gen_secondhard_$(MPI_LABEL)_$(Process).$(Cluster).out
+error  = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/mc_generation/pythia8/condor/logs/gen_secondhard_$(MPI_LABEL)_$(Process).$(Cluster).err
+log    = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/mc_generation/pythia8/condor/logs/gen_secondhard.$(Cluster).log
+
+transfer_input_files = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/mc_generation/pythia8/bin/run_gen_zj_secondhard.sh
+transfer_output_files = ""
+
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+
+on_exit_remove = (ExitBySignal == False) && (ExitCode == 0)
+max_retries    = 1
+
+request_cpus   = 1
+request_memory = 8000 MB
+request_disk   = 40 GB
+
++JobFlavour = "nextweek"
+
+# =============================================================================
+# Configuracao da geracao
+# =============================================================================
+
+# Numero de eventos por job
+NEVENTS = 100000
+
+# Corte minimo do segundo processo QCD, em GeV
+PTHAT_MIN_SECOND = 20
+
+# =============================================================================
+# Primeira fila: MPI on
+# =============================================================================
+
+MPI_LABEL = on
+queue 100
+
+# =============================================================================
+# Segunda fila: MPI off
+# =============================================================================
+
+#MPI_LABEL = off
+#SEED = 501
+#queue 500

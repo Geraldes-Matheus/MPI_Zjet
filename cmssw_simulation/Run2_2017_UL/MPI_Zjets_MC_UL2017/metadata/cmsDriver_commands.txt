@@ -1,0 +1,90 @@
+===========================================================
+CMS Monte Carlo Production Commands
+MPI Z+jets UL2017
+CMSSW_10_6_48_patch1
+===========================================================
+
+
+===========================================================
+STEP1 - SIM (Geant4 detector simulation)
+===========================================================
+
+cmsDriver.py step1 \
+ --python_filename step1_SIM_cfg.py \
+ --filein file:step0_GEN.root \
+ --fileout file:step1_SIM.root \
+ --conditions 106X_mc2017_realistic_v9For2017H_v1 \
+ --step SIM \
+ --geometry DB:Extended \
+ --era Run2_2017 \
+ --datatier GEN-SIM \
+ --eventcontent RAWSIM \
+ --mc \
+ --no_exec
+
+
+
+===========================================================
+STEP2 - DIGI + L1 + DIGI2RAW + HLT fake
+===========================================================
+
+cmsDriver.py step2 \
+ --python_filename step2_DIGI_RAW_cfg.py \
+ --filein file:step1_SIM.root \
+ --fileout file:step2_DIGI_RAW.root \
+ --conditions 106X_mc2017_realistic_v9For2017H_v1 \
+ --step DIGI:pdigi_valid,L1,DIGI2RAW,HLT:@fake \
+ --geometry DB:Extended \
+ --era Run2_2017 \
+ --pileup "E7TeV_AVE_2_BX2808,{\"N\":3}" \
+ --pileup_input "dbs:/MinBias_TuneCP5_13TeV-pythia8/RunIISummer20UL17SIM-106X_mc2017_realistic_v6-v2/GEN-SIM" \
+ --datatier GEN-SIM-RAW \
+ --eventcontent RAWSIM \
+ --runUnscheduled \
+ --mc \
+ --no_exec
+
+
+
+===========================================================
+STEP3 - RAW2DIGI + L1Reco + RECO + RECOSIM + EI
+===========================================================
+
+cmsDriver.py step3 \
+ --python_filename step3_RECO_cfg.py \
+ --filein file:step2_DIGI_RAW.root \
+ --fileout file:step3_AODSIM.root \
+ --conditions 106X_mc2017_realistic_v9For2017H_v1 \
+ --step RAW2DIGI,L1Reco,RECO,RECOSIM,EI \
+ --geometry DB:Extended \
+ --era Run2_2017 \
+ --datatier AODSIM \
+ --eventcontent AODSIM \
+ --runUnscheduled \
+ --mc \
+ --no_exec
+
+
+
+===========================================================
+STEP4 - PAT MINIAOD production
+===========================================================
+
+cmsDriver.py step4 \
+ --python_filename step4_MINIAODSIM_cfg.py \
+ --filein file:step3_AODSIM.root \
+ --fileout file:step4_MINIAODSIM.root \
+ --conditions 106X_mc2017_realistic_v9For2017H_v1 \
+ --step PAT \
+ --geometry DB:Extended \
+ --era Run2_2017 \
+ --datatier MINIAODSIM \
+ --eventcontent MINIAODSIM \
+ --runUnscheduled \
+ --mc \
+ --no_exec
+
+
+===========================================================
+End of production chain
+===========================================================

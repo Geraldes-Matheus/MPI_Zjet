@@ -1,0 +1,194 @@
+============================================================
+ Tutorial: Análise Rivet para MPI em Z+jets
+ Autor: Matheus Geraldes
+ Data: 18/05/2026
+============================================================
+
+Este documento resume os comandos e procedimentos para:
+- Compilar uma análise customizada do Rivet
+- Executá-la localmente em um arquivo HepMC
+- Configurar e submeter jobs paralelos no Condor
+- Personalizar os plots (títulos, eixos, escala log, barras de erro)
+- Fazer o merge dos resultados e gerar gráficos comparativos
+
+------------------------------------------------------------
+1. Configuração do ambiente (no lxplus)
+------------------------------------------------------------
+
+Antes de qualquer comando, carregue o ambiente LCG com o Rivet:
+
+source /cvmfs/sft.cern.ch/lcg/views/LCG_103/x86_64-centos7-gcc11-opt/setup.sh
+
+Para verificar se o Rivet está funcionando:
+
+rivet --version
+rivet --list-analyses | grep MyZJets   # depois de compilar
+
+------------------------------------------------------------
+2. Compilação da análise customizada
+------------------------------------------------------------
+
+Crie um arquivo C++ (ex: MyZJetsAnalysis.cc) com sua análise.
+Para compilar e gerar a biblioteca compartilhada:
+
+rivet-build RivetMyZJetsAnalysis.so MyZJetsAnalysis.cc
+
+A biblioteca será carregada automaticamente pelo Rivet quando o
+nome começar com "Rivet". A análise ficará disponível com o nome
+"MyZJetsAnalysis".
+
+------------------------------------------------------------
+3. Teste local em um único arquivo HepMC
+------------------------------------------------------------
+
+rivet -a MyZJetsAnalysis /caminho/para/arquivo.hepmc -o saida.yoda
+
+Para ver os histogramas gerados (sem personalização):
+
+rivet-mkhtml saida.yoda
+
+Os plots serão salvos na pasta ./rivet-plots/
+
+------------------------------------------------------------
+4. Personalização dos gráficos (arquivo .plot)
+------------------------------------------------------------
+
+Crie um arquivo chamado MyZJetsAnalysis.plot no mesmo diretório
+onde você executará o rivet-mkhtml. Exemplo de conteúdo:
+
+# BEGIN PLOT MyZJetsAnalysis/inc_multiplicity
+Title=Jet Multiplicity
+XLabel=Multiplicity (N)
+YLabel=dN/N
+LogY=1
+ErrorBars=1
+# END PLOT
+
+BEGIN PLOT MyZJetsAnalysis/inc_delta_pt_rel
+Title=$\Delta p_T^{\rm rel}(j1, j2)$
+XLabel=$\Delta p_T^{\rm rel}$
+YLabel=dN/N
+LogY=1
+ErrorBars=1
+END PLOT
+
+BEGIN PLOT MyZJetsAnalysis/inc_delta_S
+Title=$\Delta S(Z, \text{dijet})$ [rad]
+XLabel=$\Delta S$
+YLabel=dN/N
+LogY=1
+ErrorBars=1
+END PLOT
+
+# Repita para enh_multiplicity, enh_delta_pt_rel, enh_delta_S
+
+Esse arquivo é lido automaticamente pelo rivet-mkhtml. Para usá-lo
+de outro diretório, use a opção --plot-path.
+
+------------------------------------------------------------
+5. Processamento paralelo no Condor usando uma lista de arquivos
+------------------------------------------------------------
+
+Suponha que você tenha um arquivo file_list_all.txt com linhas no formato:
+   on  /eos/.../arquivo1.hepmc
+   off /eos/.../arquivo2.hepmc
+   ...
+
+Crie o script run_one.sh:
+
+#!/bin/bash
+LINE_NUM=$1
+LIST_FILE="file_list_all.txt"
+LINE=$(sed -n "${LINE_NUM}p" "$LIST_FILE")
+LABEL=$(echo $LINE | awk '{print $1}')
+HEPMC=$(echo $LINE | awk '{print $2}')
+OUTPUT="${LABEL}_${LINE_NUM}.yoda"
+rivet -a MyZJetsAnalysis "$HEPMC" -o "$OUTPUT"
+
+Dê permissão: chmod +x run_one.sh
+
+Crie o arquivo de submissão submit_analysis.sub:
+
+executable = run_one.sh
+arguments = $(Process)
+output = logs/out_$(Process).txt
+error = logs/err_$(Process).txt
+log = logs/analysis.log
++JobFlavour = "workday"
+request_cpus = 1
+request_memory = 2GB
+queue 200   # substitua pelo número total de linhas
+
+Para descobrir o número de linhas: wc -l file_list_all.txt
+
+Submeta os jobs:
+   mkdir -p logs
+   condor_submit submit_analysis.sub
+
+Acompanhe com: condor_q, condor_tail, condor_wait
+
+------------------------------------------------------------
+6. Merge dos arquivos .yoda parciais
+------------------------------------------------------------
+
+Após todos os jobs terminarem, junte os resultados por rótulo:
+
+yodamerge -o mpi_on.yoda on_*.yoda
+yodamerge -o mpi_off.yoda off_*.yoda
+
+------------------------------------------------------------
+7. Geração dos plots comparativos (com barras de erro e estilo)
+------------------------------------------------------------
+
+Certifique-se de que o arquivo MyZJetsAnalysis.plot está no diretório
+corrente. Em seguida:
+
+rivet-mkhtml --mc-errs -o compare_plots mpi_on.yoda:"MPI ON" mpi_off.yoda:"MPI OFF"
+
+A opção --mc-errs desenha as barras de erro estatístico.
+O arquivo .plot fornece títulos, rótulos, escala log e barras de erro.
+
+Os gráficos finais estarão em compare_plots/index.html
+
+------------------------------------------------------------
+8. Comandos úteis adicionais
+------------------------------------------------------------
+
+- Ver quais análises estão disponíveis:
+    rivet --list-analyses
+
+- Ver detalhes de uma análise específica:
+    rivet --show-analysis MyZJetsAnalysis
+
+- Executar Rivet sobre vários arquivos de uma vez:
+    rivet -a MyZJetsAnalysis /eos/pasta/*.hepmc -o saida.yoda
+
+- Fazer merge de vários .yoda (com pesos corretos):
+    yodamerge -o merged.yoda part1.yoda part2.yoda ...
+
+- Ajuda do rivet-mkhtml:
+    rivet-mkhtml --help
+
+------------------------------------------------------------
+9. Solução de problemas comuns
+------------------------------------------------------------
+
+Erro: "rivet-build: comando não encontrado"
+   → O ambiente LCG não foi carregado corretamente. Refaça o source.
+
+Erro na compilação: "no matching function for call to 'FastJets'"
+   → Use a versão corrigida da análise (com fastjet::ClusterSequence manual).
+
+Barras de erro não aparecem nos plots:
+   → Use --mc-errs e adicione "ErrorBars=1" no arquivo .plot.
+
+Arquivo .plot é ignorado:
+   → Coloque-o no mesmo diretório do comando rivet-mkhtml ou use --plot-path.
+
+Jobs Condor falham com "rivet: command not found":
+   → No script run_one.sh, carregue o ambiente LCG antes de chamar o rivet:
+        source /cvmfs/sft.cern.ch/lcg/views/LCG_103/x86_64-centos7-gcc11-opt/setup.sh
+
+============================================================
+Fim do tutorial
+============================================================

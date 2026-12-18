@@ -1,0 +1,35 @@
+# ana_zjets_PRL.sub
+# HTCondor submission file for PRL analysis (parallel workers).
+#
+# Transfer the worker script + this wrapper, run on a list of files,
+# and save the partial npz to AFS.
+#
+# Usage:
+#   condor_submit ana_zjets_PRL.sub
+
+executable            = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/bin/run_ana_mc_prl.sh
+arguments             = $(MPI_LABEL) $(HEPMC_PATH) $(Process)
+
+universe              = vanilla
+getenv                = False
+
+output                = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/output/logs/prl_$(MPI_LABEL)_$(Process).$(Cluster).out
+error                 = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/output/logs/prl_$(MPI_LABEL)_$(Process).$(Cluster).err
+log                   = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/output/logs/prl_$(Cluster).log
+
+transfer_input_files = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/bin/run_ana_mc_prl.sh, \
+                        /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/src/prl/ana_zjets_PRL_worker.py
+transfer_output_files = 
+
+should_transfer_files   = YES
+
+on_exit_remove = (ExitBySignal == False) && (ExitCode == 0)
+max_retries    = 1
+
+request_cpus   = 1
+request_memory = 8000 MB
+request_disk   = 10 GB
++JobFlavour    = "testmatch"
+
+#queue MPI_LABEL, HEPMC_PATH from file_list_all.txt
+queue MPI_LABEL, HEPMC_PATH from list_mix.txt

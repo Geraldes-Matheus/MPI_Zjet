@@ -1,0 +1,45 @@
+# =============================================================================
+# submit_gen_z.sub
+# Submete jobs do gerador Pythia8 Z-only (ingrediente do event mixing).
+#
+# MPI fixado em "off": e' a configuracao recomendada para os ingredientes
+# do mixing (ver discussao sobre nao duplicar underlying event apos misturar).
+# Ajuste NEVENTS conforme a estatistica bruta desejada (lado do Z precisa de
+# bem menos eventos brutos que o lado do dijet/MinBias).
+#
+# Uso:
+#   condor_submit submit_gen_z.sub
+# =============================================================================
+
+executable = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/mc_generation/pythia8/condor/run_gen_z.sh
+arguments  = $(MPI_LABEL) $(NEVENTS) $(Process) $(Cluster)
+
+universe = vanilla
+getenv   = False
+
+output = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/mc_generation/pythia8/condor/logs/genz_$(MPI_LABEL)_$(Process).$(Cluster).out
+error  = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/mc_generation/pythia8/condor/logs/genz_$(MPI_LABEL)_$(Process).$(Cluster).err
+log    = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/mc_generation/pythia8/condor/logs/genz.$(Cluster).log
+
+transfer_input_files  = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/mc_generation/pythia8/condor/run_gen_z.sh
+transfer_output_files = ""
+
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+
+on_exit_remove = (ExitBySignal == False) && (ExitCode == 0)
+max_retries    = 1
+
+request_cpus   = 1
+request_memory = 8000 MB
+request_disk   = 10 GB
++JobFlavour    = "nextweek"
+
+MPI_LABEL = off
+NEVENTS   = 50000
+queue 600
+
+# --- Fila extra opcional (cross-check com MPI on) ---
+# MPI_LABEL = on
+# NEVENTS   = 20000
+# queue 100

@@ -1,0 +1,47 @@
+# =============================================================================
+# submit_validation.sub   (v2)
+# Submete os jobs de validacao do event mixing.
+# Le WORKER, LABEL, HEPMC_PATH de file_list_validation.txt (3 colunas, CSV).
+# WORKER = zside | dijet | combined | mixcheck
+#
+# Uso:
+#   bash make_file_list_validation.sh
+#   condor_submit submit_validation.sub
+#
+# IMPORTANTE: as opcoes VAL_* abaixo devem espelhar as do mixer que gerou os
+# arquivos Mixed (MIX_PTZMAX -> VAL_PTZ_PRE; MIX_PRE_PT/NJ -> VAL_PRE_PT/NJ).
+# =============================================================================
+
+executable = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/mix/bin/run_validation.sh
+arguments  = $(WORKER) $(LABEL) $(HEPMC_PATH) $(Process) $(Cluster)
+
+universe = vanilla
+getenv   = False
+
+environment = "VAL_PTZ_PRE=45 VAL_MUVETO=20 VAL_PRE_PT=0 VAL_PRE_NJ=0 VAL_ZJET_VETO_PT=20 VAL_PTZ_CUTS=45,15,10,2"
+
+output = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/mix/logs/val_$(WORKER)_$(LABEL)_$(Process).$(Cluster).out
+error  = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/mix/logs/val_$(WORKER)_$(LABEL)_$(Process).$(Cluster).err
+log    = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/mix/logs/val.$(Cluster).log
+
+transfer_input_files  = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/mix/bin/run_validation.sh, \
+                         /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/mix/src/val_common.py, \
+                         /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/mix/src/val_zside_worker.py, \
+                         /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/mix/src/val_dijet_worker.py, \
+                         /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/mix/src/val_combined_worker.py, \
+                         /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/mix/src/val_mixcheck_worker.py
+transfer_output_files = ""
+
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+
+on_exit_remove = (ExitBySignal == False) && (ExitCode == 0)
+max_retries    = 1
+
+request_cpus   = 1
+# os workers leem os eventos em streaming; confira MemoryUsage no log do 1o job e reduza se sobrar
+request_memory = 8000 MB
+request_disk   = 10 GB
++JobFlavour    = "workday"
+
+queue WORKER, LABEL, HEPMC_PATH from /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/mix/job/file_list_validation.txt

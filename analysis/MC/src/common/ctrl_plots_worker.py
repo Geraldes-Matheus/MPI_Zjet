@@ -64,8 +64,10 @@ BINS = {
     'z_mass'     : np.linspace(60, 120, 41),        # 40 bins
     'z_pt'       : np.linspace(0, 100, 41),         # 40 bins
     'z_y'        : np.linspace(-3, 3, 31),          # 30 bins
-    'mu_pt'      : np.linspace(20, 100, 41),        # 40 bins
-    'mu_eta'     : np.linspace(-2.5, 2.5, 31),      # 30 bins
+    'lead_mu_pt'  : np.linspace(20, 100, 41),
+    'sublead_mu_pt': np.linspace(20, 100, 41),
+    'lead_mu_eta' : np.linspace(-2.5, 2.5, 31),
+    'sublead_mu_eta': np.linspace(-2.5, 2.5, 31),
     'jet_pt'     : np.linspace(20, 200, 37),        # 36 bins
     'jet_eta'    : np.linspace(-2.0, 2.0, 21),      # 20 bins
     'lead_jet_pt': np.linspace(20, 200, 37),
@@ -126,10 +128,13 @@ with pyhepmc.open(FILEPATH) as f:
         fill_hist('z_mass', z_boson.mass, w)
         fill_hist('z_pt',   z_boson.pt,   w)
         fill_hist('z_y',    z_boson.rapidity, w)
-        fill_hist('mu_pt',  m1.pt, w)
-        fill_hist('mu_pt',  m2.pt, w)        # both muons
-        fill_hist('mu_eta', m1.eta, w)
-        fill_hist('mu_eta', m2.eta, w)
+        # Leading muon
+        fill_hist('lead_mu_pt',  m1.pt,  w)
+        fill_hist('lead_mu_eta', m1.eta, w)
+
+        # Subleading muon
+        fill_hist('sublead_mu_pt',  m2.pt,  w)
+        fill_hist('sublead_mu_eta', m2.eta, w)
 
         total_weight += w
 

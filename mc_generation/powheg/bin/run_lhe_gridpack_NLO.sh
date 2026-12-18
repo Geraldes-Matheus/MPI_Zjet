@@ -45,7 +45,7 @@ CMSSW_BASE_DIR="/afs/cern.ch/user/m/mgeralde/CMSSW_13_3_3/src"
 NEVENTS=10000
 
 # Unique seed per job
-SEED=$((1000 + PROCESS_ID))
+SEED=$((12345 + 10000 * PROCESS_ID))
 
 echo "Gridpack   : $GRIDPACK_EOS"
 echo "EOS LHE    : $EOS_LHE"
@@ -167,7 +167,7 @@ grep -A3 "<init>" cmsgrid_final.lhe | head -4
 echo ""
 echo "=== Transferring to EOS ==="
 
-LHE_NAME="zjets_prd_NLO_${NEVENTS}evts_${PROCESS_ID}.lhe"
+LHE_NAME="zj_zmumu_prd_NLO_${NEVENTS}evts_${PROCESS_ID}.lhe"
 cp cmsgrid_final.lhe "$LHE_NAME"
 
 xrdcp -f "$LHE_NAME" "${EOS_LHE}/${LHE_NAME}"

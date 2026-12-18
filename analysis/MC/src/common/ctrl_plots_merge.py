@@ -1,14 +1,23 @@
 #!/usr/bin/env python3
 """
 ctrl_plots_merge.py
-Collects all ctrl_<sample>_*.npz files, sums histograms, normalises,
-and produces control plots.
+
+Collects all ctrl_<sample>_*.npz files, sums histograms and
+produces control plots.
+
+The plots show:
+  - Weighted number of events on the Y axis
+  - Logarithmic Y scale
+  - MPI ON  : black
+  - MPI OFF : red
+  - Step-style histograms
+  - Statistical uncertainties as transparent bands
 
 Usage:
   python3 ctrl_plots_merge.py <folder_with_npz> [output_prefix]
 
-  folder_with_npz : directory containing the ctrl_*.npz files
-  output_prefix   : optional prefix for output PNG (default: "control_plots")
+Example:
+  python3 ctrl_plots_merge.py ./npz control_plots
 """
 
 import sys
@@ -17,236 +26,854 @@ import glob
 import numpy as np
 import matplotlib.pyplot as plt
 
+
 # =============================================================================
 # ARGUMENTS
 # =============================================================================
+
 NPZ_DIR = sys.argv[1] if len(sys.argv) > 1 else "."
 OUT_PREFIX = sys.argv[2] if len(sys.argv) > 2 else "control_plots"
 
-# List of observables (must match worker)
+
+# =============================================================================
+# OBSERVABLES
+# =============================================================================
+
 OBS_LIST = [
-    'z_mass', 'z_pt', 'z_y',
-    'mu_pt', 'mu_eta',
-    'jet_pt', 'jet_eta', 'lead_jet_pt', 'subjet_pt', 'n_jets'
+    'z_mass',
+    'z_pt',
+    'z_y',
+
+    'lead_mu_pt',
+    'sublead_mu_pt',
+    'lead_mu_eta',
+    'sublead_mu_eta',
+
+    'jet_pt',
+    'jet_eta',
+    'lead_jet_pt',
+    'subjet_pt',
+    'n_jets'
 ]
 
-# Define which observables are continuous (need division by bin width)
-# For discrete ones like n_jets, we do NOT divide by bin width.
-CONTINUOUS_OBS = [
-    'z_mass', 'z_pt', 'z_y',
-    'mu_pt', 'mu_eta',
-    'jet_pt', 'jet_eta', 'lead_jet_pt', 'subjet_pt'
-]
 
-# Plot styling
+# =============================================================================
+# PLOT LABELS
+# =============================================================================
+
 LABELS = {
-    'z_mass'      : r'$M_{\mu\mu}$ [GeV]',
-    'z_pt'        : r'$p_T(Z)$ [GeV]',
-    'z_y'         : r'$y(Z)$',
-    'mu_pt'       : r'$p_T(\mu)$ [GeV]',
-    'mu_eta'      : r'$\eta(\mu)$',
-    'jet_pt'      : r'$p_T(\text{jet})$ [GeV]',
-    'jet_eta'     : r'$\eta(\text{jet})$',
-    'lead_jet_pt' : r'$p_T(\text{leading jet})$ [GeV]',
-    'subjet_pt'   : r'$p_T(\text{subleading jet})$ [GeV]',
-    'n_jets'      : r'Jet multiplicity',
+    'z_mass'        : r'$M_{\mu\mu}$ [GeV]',
+    'z_pt'          : r'$p_T(Z)$ [GeV]',
+    'z_y'           : r'$y(Z)$',
+
+    'lead_mu_pt'   : r'$p_T(\mathrm{leading\ }\mu)$ [GeV]',
+    'sublead_mu_pt': r'$p_T(\mathrm{subleading\ }\mu)$ [GeV]',
+    'lead_mu_eta'  : r'$\eta(\mathrm{leading\ }\mu)$',
+    'sublead_mu_eta': r'$\eta(\mathrm{subleading\ }\mu)$',
+
+    'jet_pt'        : r'$p_T(\mathrm{jet})$ [GeV]',
+    'jet_eta'       : r'$\eta(\mathrm{jet})$',
+    'lead_jet_pt'   : r'$p_T(\mathrm{leading\ jet})$ [GeV]',
+    'subjet_pt'     : r'$p_T(\mathrm{subleading\ jet})$ [GeV]',
+    'n_jets'        : r'Jet multiplicity',
 }
+
 
 TITLES = {
-    'z_mass'      : 'Z boson mass',
-    'z_pt'        : 'Z boson $p_T$',
-    'z_y'         : 'Z boson rapidity',
-    'mu_pt'       : 'Muon $p_T$',
-    'mu_eta'      : 'Muon $\eta$',
-    'jet_pt'      : 'Jet $p_T$ (all jets)',
-    'jet_eta'     : 'Jet $\eta$ (all jets)',
-    'lead_jet_pt' : 'Leading jet $p_T$',
-    'subjet_pt'   : 'Subleading jet $p_T$',
-    'n_jets'      : 'Jet multiplicity',
+    'z_mass'        : r'$Z$ boson mass ($\sqrt{s}=13$ TeV)',
+    'z_pt'          : r'$Z$ boson $p_T$ ($\sqrt{s}=13$ TeV)',
+    'z_y'           : r'$Z$ boson rapidity ($\sqrt{s}=13$ TeV)',
+
+    'lead_mu_pt'    : r'Leading muon $p_T$ ($\sqrt{s}=13$ TeV)',
+    'sublead_mu_pt' : r'Subleading muon $p_T$ ($\sqrt{s}=13$ TeV)',
+    'lead_mu_eta'   : r'Leading muon $\eta$ ($\sqrt{s}=13$ TeV)',
+    'sublead_mu_eta': r'Subleading muon $\eta$ ($\sqrt{s}=13$ TeV)',
+
+    'jet_pt'        : r'Jet $p_T$ (all jets, $\sqrt{s}=13$ TeV)',
+    'jet_eta'       : r'Jet $\eta$ (all jets, $\sqrt{s}=13$ TeV)',
+    'lead_jet_pt'   : r'Leading jet $p_T$ ($\sqrt{s}=13$ TeV)',
+    'subjet_pt'     : r'Subleading jet $p_T$ ($\sqrt{s}=13$ TeV)',
+    'n_jets'        : r'Jet multiplicity ($\sqrt{s}=13$ TeV)',
 }
 
-# Common cuts used in the analysis (to display on plots)
-CUTS_TEXT = ( 
-    r"$p_T(\mu) > 20$ GeV, $|\eta(\mu)| < 2.5$" + "\n" 
-    r"$60 < M_{\mu\mu} < 120$ GeV" + "\n" 
-    r"$p_T(\text{jet}) > 20$ GeV, $|\eta(\text{jet})| < 2.0$" + "\n" 
-    r"Anti-$k_T$, $R=0.5$, charged particles only" 
-    )
+
+# =============================================================================
+# ANALYSIS INFORMATION
+# =============================================================================
+
+CUTS_TEXT = (
+    r"$p_T(\mu) > 20$ GeV, $|\eta(\mu)| < 2.5$" + "\n"
+    r"$60 < M_{\mu\mu} < 120$ GeV" + "\n"
+    r"$p_T(\mathrm{jet}) > 20$ GeV, $|\eta(\mathrm{jet})| < 2.0$" + "\n"
+    r"Anti-$k_T$, $R=0.5$, charged particles only"
+)
+
+
+# =============================================================================
+# COLORS
+# =============================================================================
+
+# Keep the requested colors:
+# MPI ON  = black
+# MPI OFF = red
+
+COLOR_ON = 'black'
+COLOR_OFF = 'red'
+
+
+# =============================================================================
+# MATPLOTLIB STYLE
+# =============================================================================
+
+plt.rcParams.update({
+    'font.size': 12,
+    'axes.labelsize': 13,
+    'axes.titlesize': 13,
+    'legend.fontsize': 11,
+
+    'xtick.labelsize': 11,
+    'ytick.labelsize': 11,
+
+    'axes.linewidth': 1.2,
+
+    # Ticks inside the plot, common in HEP figures
+    'xtick.direction': 'in',
+    'ytick.direction': 'in',
+
+    # Ticks also on top/right
+    'xtick.top': True,
+    'ytick.right': True,
+
+    # White background
+    'figure.facecolor': 'white',
+    'axes.facecolor': 'white',
+})
+
 
 # =============================================================================
 # COLLECT NPZ FILES
 # =============================================================================
+
 def collect_files(npz_dir, sample):
-    pattern = os.path.join(npz_dir, f"ctrl_{sample}_*.npz")
+    """
+    Find all ctrl_<sample>_*.npz files.
+    """
+
+    pattern = os.path.join(
+        npz_dir,
+        f"ctrl_{sample}_*.npz"
+    )
+
     files = sorted(glob.glob(pattern))
+
     if not files:
-        raise FileNotFoundError(f"No files found for sample '{sample}': {pattern}")
-    print(f"Sample '{sample}': {len(files)} files")
+        raise FileNotFoundError(
+            f"No files found for sample '{sample}': {pattern}"
+        )
+
+    print(
+        f"Sample '{sample}': {len(files)} files"
+    )
+
     return files
 
-# We assume there are two samples: mpi_on and mpi_off (or you can modify)
-try:
-    files_on  = collect_files(NPZ_DIR, "mpi_on")
-    files_off = collect_files(NPZ_DIR, "mpi_off")
-except FileNotFoundError as e:
-    print(e)
-    print("Will only process available samples (maybe just one).")
-    files_on = files_off = []
-    # Try to get any sample
-    all_files = glob.glob(os.path.join(NPZ_DIR, "ctrl_*.npz"))
-    if all_files:
-        # extract unique sample names
-        samples = set()
-        for f in all_files:
-            base = os.path.basename(f)
-            parts = base.split('_')
-            if len(parts) >= 2:
-                samples.add(parts[1])
-        for s in samples:
-            if "on" in s:
-                files_on = collect_files(NPZ_DIR, s)
-            elif "off" in s:
-                files_off = collect_files(NPZ_DIR, s)
 
 # =============================================================================
 # MERGE FUNCTION
 # =============================================================================
+
 def merge_control_files(file_list):
-    merged = {obs: {'sumw': None, 'sumw2': None, 'bins': None}
-              for obs in OBS_LIST}
+    """
+    Merge all NPZ files belonging to one sample.
+
+    For every histogram:
+        sumw  = sum of event weights
+        sumw2 = sum of squared event weights
+
+    No normalization is performed here.
+    """
+
+    merged = {
+        obs: {
+            'sumw': None,
+            'sumw2': None,
+            'bins': None
+        }
+        for obs in OBS_LIST
+    }
+
     total_weight = 0.0
 
     for fpath in file_list:
+
         d = np.load(fpath)
 
-        # First file: store bin edges
+        # -------------------------------------------------------------
+        # Store binning
+        # -------------------------------------------------------------
+
         for obs in OBS_LIST:
+
             if merged[obs]['bins'] is None:
-                merged[obs]['bins'] = d[f'{obs}_bins']
+                merged[obs]['bins'] = d[f'{obs}_bins'].copy()
 
-        # Sum total weight
-        total_weight += float(d['total_weight'])
+        # -------------------------------------------------------------
+        # Total event weight
+        # -------------------------------------------------------------
 
-        # Sum histograms
+        file_weight = d['total_weight'].item()
+
+        total_weight += file_weight
+
+        # -------------------------------------------------------------
+        # Merge histograms
+        # -------------------------------------------------------------
+
         for obs in OBS_LIST:
+
             sumw = d[f'{obs}_sumw']
             sumw2 = d[f'{obs}_sumw2']
+
             if merged[obs]['sumw'] is None:
+
                 merged[obs]['sumw'] = sumw.copy()
                 merged[obs]['sumw2'] = sumw2.copy()
+
             else:
+
                 merged[obs]['sumw'] += sumw
                 merged[obs]['sumw2'] += sumw2
 
-        print(f"  {os.path.basename(fpath)}: weight={float(d['total_weight']):.0f}")
+        print(
+            f"  {os.path.basename(fpath)}: "
+            f"weight = {file_weight:.0f}"
+        )
 
     return merged, total_weight
 
+
 # =============================================================================
-# NORMALISE HISTOGRAM
-# -----------------------------------------------------------------------------
-# For continuous variables: returns (1/N) * dN/dx  (area = 1)
-# For discrete variables (n_jets): returns (1/N) * dN  (sum = 1)
+# GET HISTOGRAM
 # =============================================================================
-def normalise_hist(merged, obs, total_weight):
+
+def get_hist(merged, obs):
+    """
+    Return the weighted number of events and statistical uncertainty.
+
+    No normalization is applied.
+
+    hist = sum of event weights
+    err  = sqrt(sum of event weights squared)
+    """
+
     sumw = merged[obs]['sumw']
     sumw2 = merged[obs]['sumw2']
-    bins = merged[obs]['bins']
-    
-    if total_weight <= 0:
-        return sumw, sumw2
-    
-    if obs in CONTINUOUS_OBS:
-        # Bin widths
-        bin_widths = np.diff(bins)
-        norm = sumw / (total_weight * bin_widths)
-        err  = np.sqrt(sumw2) / (total_weight * bin_widths)
-    else:
-        # Discrete: n_jets (bin width = 1 implicitly, but we don't divide)
-        norm = sumw / total_weight
-        err  = np.sqrt(sumw2) / total_weight
-    
-    return norm, err
+
+    err = np.sqrt(sumw2)
+
+    return sumw, err
+
 
 # =============================================================================
-# PLOTTING
+# STEP-HISTOGRAM HELPER
 # =============================================================================
-def make_control_plot(obs, bins, hist_on, hist_off, err_on, err_off,
-                      total_weight_on, total_weight_off, out_prefix):
-    """Plot a single control observable, optionally comparing two samples."""
-    bin_centers = (bins[:-1] + bins[1:]) / 2
 
-    plt.figure(figsize=(6,5))
+def make_step_values(hist):
+    """
+    Convert N-bin histogram values into N+1 values suitable
+    for plt.step(..., where='post').
 
-    # If both samples exist, plot both
-    if hist_on is not None and hist_off is not None:
-        plt.errorbar(bin_centers, hist_on, yerr=err_on,
-                     fmt='o', color='black', label='MPI ON', markersize=3, capsize=2)
-        plt.errorbar(bin_centers, hist_off, yerr=err_off,
-                     fmt='^', color='red', label='MPI OFF', markersize=3, capsize=2)
-        plt.legend()
-    elif hist_on is not None:
-        plt.errorbar(bin_centers, hist_on, yerr=err_on,
-                     fmt='o', color='black', label='MPI ON', markersize=3, capsize=2)
-    elif hist_off is not None:
-        plt.errorbar(bin_centers, hist_off, yerr=err_off,
-                     fmt='^', color='red', label='MPI OFF', markersize=3, capsize=2)
+    Example:
 
-    plt.xlabel(LABELS.get(obs, obs), fontsize=12)
-    
-    # Y-axis label depends on normalisation
-    if obs in CONTINUOUS_OBS:
-        plt.ylabel(r'$(1/N) \, dN/dx$', fontsize=12)
-    else:
-        plt.ylabel(r'$(1/N) \, dN$', fontsize=12)
-    
-    plt.title(TITLES.get(obs, obs), fontsize=10)
-    plt.grid(True, alpha=0.3)
+        bins = [0, 1, 2]
+        hist = [10, 20]
 
-    # Add cuts text box
-    props = dict(boxstyle='round', facecolor='white', alpha=0.7)
-    plt.text(0.05, 0.95, CUTS_TEXT, transform=plt.gca().transAxes,
-             fontsize=8, verticalalignment='top', bbox=props)
+    returns:
 
-    # For multiplicity, use log scale if needed
-    if obs == 'n_jets':
-        plt.yscale('log')
-        # ensure y limits reasonable
-        ymin = min([min(h[ h>0 ]) for h in [hist_on, hist_off] if h is not None], default=1e-4)
-        plt.ylim(ymin*0.8, 1.0)
+        [10, 20, 20]
+    """
+
+    return np.r_[hist, hist[-1]]
+
+
+# =============================================================================
+# PLOT FUNCTION
+# =============================================================================
+
+def make_control_plot(
+    obs,
+    bins,
+    hist_on,
+    hist_off,
+    err_on,
+    err_off,
+    out_prefix
+):
+    """
+    Produce one control plot.
+
+    Y axis:
+        Weighted number of events
+
+    Scale:
+        Logarithmic
+
+    MPI ON:
+        Black
+
+    MPI OFF:
+        Red
+    """
+
+    fig, ax = plt.subplots(
+        figsize=(7, 5)
+    )
+
+    # -----------------------------------------------------------------
+    # MPI ON
+    # -----------------------------------------------------------------
+
+    if hist_on is not None:
+
+        y_on = make_step_values(hist_on)
+
+        # Step line
+        ax.step(
+            bins,
+            y_on,
+            where='post',
+            color=COLOR_ON,
+            linewidth=1.8,
+            label='MPI ON',
+            zorder=3
+        )
+
+        # Very light fill
+        ax.fill_between(
+            bins,
+            y_on,
+            step='post',
+            color=COLOR_ON,
+            alpha=0.08,
+            zorder=1
+        )
+
+        # Statistical uncertainty band
+        if err_on is not None:
+
+            upper_on = make_step_values(
+                hist_on + err_on
+            )
+
+            lower_on = make_step_values(
+                np.maximum(hist_on - err_on, 0)
+            )
+
+            ax.fill_between(
+                bins,
+                lower_on,
+                upper_on,
+                step='post',
+                color=COLOR_ON,
+                alpha=0.12,
+                linewidth=0
+            )
+
+
+    # -----------------------------------------------------------------
+    # MPI OFF
+    # -----------------------------------------------------------------
+
+    if hist_off is not None:
+
+        y_off = make_step_values(hist_off)
+
+        # Step line
+        ax.step(
+            bins,
+            y_off,
+            where='post',
+            color=COLOR_OFF,
+            linewidth=1.8,
+            label='MPI OFF',
+            zorder=4
+        )
+
+        # Very light fill
+        ax.fill_between(
+            bins,
+            y_off,
+            step='post',
+            color=COLOR_OFF,
+            alpha=0.08,
+            zorder=1
+        )
+
+        # Statistical uncertainty band
+        if err_off is not None:
+
+            upper_off = make_step_values(
+                hist_off + err_off
+            )
+
+            lower_off = make_step_values(
+                np.maximum(hist_off - err_off, 0)
+            )
+
+            ax.fill_between(
+                bins,
+                lower_off,
+                upper_off,
+                step='post',
+                color=COLOR_OFF,
+                alpha=0.12,
+                linewidth=0
+            )
+
+
+    # -----------------------------------------------------------------
+    # Axis labels
+    # -----------------------------------------------------------------
+
+    ax.set_xlabel(
+        LABELS.get(obs, obs)
+    )
+
+    # The Y axis is now the number of events
+    ax.set_ylabel(
+        'Number of events'
+    )
+
+
+    # -----------------------------------------------------------------
+    # Logarithmic Y axis
+    # -----------------------------------------------------------------
+
+    ax.set_yscale('log')
+
+
+    # -----------------------------------------------------------------
+    # Determine sensible Y limits
+    # -----------------------------------------------------------------
+
+    positive_values = []
+
+    if hist_on is not None:
+
+        positive_on = hist_on[
+            hist_on > 0
+        ]
+
+        if len(positive_on) > 0:
+            positive_values.extend(
+                positive_on
+            )
+
+
+    if hist_off is not None:
+
+        positive_off = hist_off[
+            hist_off > 0
+        ]
+
+        if len(positive_off) > 0:
+            positive_values.extend(
+                positive_off
+            )
+
+
+    if positive_values:
+
+        ymin = min(positive_values)
+        ymax = max(positive_values)
+
+        # Give some space above and below
+        ax.set_ylim(
+            ymin * 0.5,
+            ymax * 5.0
+        )
+
+
+    # -----------------------------------------------------------------
+    # X limits
+    # -----------------------------------------------------------------
+
+    ax.set_xlim(
+        bins[0],
+        bins[-1]
+    )
+
+
+    # -----------------------------------------------------------------
+    # Legend
+    # -----------------------------------------------------------------
+
+    ax.legend(
+        loc='upper left',
+        bbox_to_anchor=(0.75, 0.8),
+        frameon=False,
+        handlelength=2.5
+    )
+
+
+    # -----------------------------------------------------------------
+    # Analysis cuts
+    # -----------------------------------------------------------------
+
+    ax.text(
+        0.97,
+        0.97,
+        CUTS_TEXT,
+        transform=ax.transAxes,
+        fontsize=8.5,
+        verticalalignment='top',
+        horizontalalignment='right'
+    )
+
+
+    # -----------------------------------------------------------------
+    # Title
+    # -----------------------------------------------------------------
+
+    ax.set_title(
+        TITLES.get(obs, obs),
+        loc='left',
+        fontsize=13
+    )
+
+
+    # -----------------------------------------------------------------
+    # Grid
+    # -----------------------------------------------------------------
+
+    # Only a subtle horizontal grid.
+    # This is cleaner for HEP-style plots than a full grid.
+
+    ax.grid(
+        True,
+        which='major',
+        axis='y',
+        linestyle=':',
+        linewidth=0.7,
+        alpha=0.35
+    )
+
+
+    # -----------------------------------------------------------------
+    # Make ticks look more like HEP plots
+    # -----------------------------------------------------------------
+
+    ax.tick_params(
+        which='both',
+        direction='in',
+        top=True,
+        right=True,
+        length=5,
+        width=1.0
+    )
+
+    ax.tick_params(
+        which='minor',
+        length=3
+    )
+
+
+    # -----------------------------------------------------------------
+    # Save
+    # -----------------------------------------------------------------
 
     outfile = f"{out_prefix}_{obs}.png"
-    plt.savefig(outfile, dpi=150, bbox_inches='tight')
-    plt.close()
-    print(f"  -> Saved {outfile}")
+
+    fig.tight_layout()
+
+    fig.savefig(
+        outfile,
+        dpi=200,
+        bbox_inches='tight'
+    )
+
+    plt.close(fig)
+
+    print(
+        f"  -> Saved {outfile}"
+    )
+
 
 # =============================================================================
-# MAIN
+# FIND AVAILABLE SAMPLES
 # =============================================================================
-print("\nMerging MPI ON...")
-merged_on, w_on = merge_control_files(files_on) if files_on else (None, 0)
-print("\nMerging MPI OFF...")
-merged_off, w_off = merge_control_files(files_off) if files_off else (None, 0)
 
-print(f"\nTotal weights: MPI ON = {w_on:.1f}, MPI OFF = {w_off:.1f}")
+try:
+
+    files_on = collect_files(
+        NPZ_DIR,
+        "mpi_on"
+    )
+
+except FileNotFoundError:
+
+    files_on = []
+
+
+try:
+
+    files_off = collect_files(
+        NPZ_DIR,
+        "mpi_off"
+    )
+
+except FileNotFoundError:
+
+    files_off = []
+
+
+# =============================================================================
+# FALLBACK: FIND OTHER SAMPLE NAMES
+# =============================================================================
+
+if not files_on and not files_off:
+
+    print(
+        "\nStandard samples mpi_on/mpi_off not found."
+    )
+
+    print(
+        "Trying to discover samples automatically..."
+    )
+
+    all_files = glob.glob(
+        os.path.join(
+            NPZ_DIR,
+            "ctrl_*.npz"
+        )
+    )
+
+    if all_files:
+
+        samples = set()
+
+        for fpath in all_files:
+
+            base = os.path.basename(
+                fpath
+            )
+
+            parts = base.split('_')
+
+            if len(parts) >= 2:
+
+                samples.add(
+                    parts[1]
+                )
+
+        for sample in sorted(samples):
+
+            if 'on' in sample:
+
+                try:
+                    files_on = collect_files(
+                        NPZ_DIR,
+                        sample
+                    )
+                except FileNotFoundError:
+                    pass
+
+            elif 'off' in sample:
+
+                try:
+                    files_off = collect_files(
+                        NPZ_DIR,
+                        sample
+                    )
+                except FileNotFoundError:
+                    pass
+
+
+# =============================================================================
+# CHECK INPUT
+# =============================================================================
+
+if not files_on and not files_off:
+
+    print(
+        "\nERROR: no NPZ files found."
+    )
+
+    sys.exit(1)
+
+
+# =============================================================================
+# MERGE MPI ON
+# =============================================================================
+
+print(
+    "\n============================================================"
+)
+
+print(
+    "Merging MPI ON..."
+)
+
+print(
+    "============================================================"
+)
+
+if files_on:
+
+    merged_on, w_on = merge_control_files(
+        files_on
+    )
+
+else:
+
+    merged_on = None
+    w_on = 0.0
+
+
+# =============================================================================
+# MERGE MPI OFF
+# =============================================================================
+
+print(
+    "\n============================================================"
+)
+
+print(
+    "Merging MPI OFF..."
+)
+
+print(
+    "============================================================"
+)
+
+if files_off:
+
+    merged_off, w_off = merge_control_files(
+        files_off
+    )
+
+else:
+
+    merged_off = None
+    w_off = 0.0
+
+
+# =============================================================================
+# SUMMARY
+# =============================================================================
+
+print(
+    "\n============================================================"
+)
+
+print(
+    f"Total weighted events:"
+)
+
+print(
+    f"  MPI ON  = {w_on:.1f}"
+)
+
+print(
+    f"  MPI OFF = {w_off:.1f}"
+)
+
+print(
+    "============================================================"
+)
+
+
+# =============================================================================
+# PRODUCE PLOTS
+# =============================================================================
 
 for obs in OBS_LIST:
-    bins = None
-    hist_on = err_on = None
-    hist_off = err_off = None
 
-    if merged_on is not None and obs in merged_on:
+    bins = None
+
+    hist_on = None
+    err_on = None
+
+    hist_off = None
+    err_off = None
+
+
+    # -------------------------------------------------------------
+    # MPI ON
+    # -------------------------------------------------------------
+
+    if (
+        merged_on is not None
+        and obs in merged_on
+    ):
+
         bins = merged_on[obs]['bins']
-        hist_on, err_on = normalise_hist(merged_on, obs, w_on)
-    if merged_off is not None and obs in merged_off:
-        bins = merged_off[obs]['bins']  # use bins from either (should be identical)
-        hist_off, err_off = normalise_hist(merged_off, obs, w_off)
+
+        hist_on, err_on = get_hist(
+            merged_on,
+            obs
+        )
+
+
+    # -------------------------------------------------------------
+    # MPI OFF
+    # -------------------------------------------------------------
+
+    if (
+        merged_off is not None
+        and obs in merged_off
+    ):
+
+        # Use MPI OFF bins if MPI ON is unavailable
+        if bins is None:
+            bins = merged_off[obs]['bins']
+
+        hist_off, err_off = get_hist(
+            merged_off,
+            obs
+        )
+
+
+    # -------------------------------------------------------------
+    # Check
+    # -------------------------------------------------------------
 
     if bins is None:
-        print(f"Warning: no data for {obs}, skipping")
+
+        print(
+            f"Warning: no data for {obs}, skipping"
+        )
+
         continue
 
-    make_control_plot(obs, bins, hist_on, hist_off, err_on, err_off,
-                      w_on, w_off, OUT_PREFIX)
 
-print("\nAll control plots generated.")
+    # -------------------------------------------------------------
+    # Plot
+    # -------------------------------------------------------------
+
+    make_control_plot(
+        obs=obs,
+        bins=bins,
+        hist_on=hist_on,
+        hist_off=hist_off,
+        err_on=err_on,
+        err_off=err_off,
+        out_prefix=OUT_PREFIX
+    )
+
+
+# =============================================================================
+# DONE
+# =============================================================================
+
+print(
+    "\n============================================================"
+)
+
+print(
+    "All control plots generated."
+)
+
+print(
+    "============================================================"
+)

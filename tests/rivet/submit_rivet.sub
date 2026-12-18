@@ -1,0 +1,11 @@
+executable = run_rivet.sh
+arguments = $(Process)
+output = logs/out_$(Process).txt
+error = logs/err_$(Process).txt
+log = logs/analysis.log
++JobFlavour = "workday"
+request_cpus = 1
+request_memory = 2GB
+
+# Substitua N pelo número total de linhas do seu file_list_all.txt
+queue N

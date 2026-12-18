@@ -1,0 +1,38 @@
+===========================================================
+Pileup configuration
+CMS Run2 2017 UL
+===========================================================
+
+
+Pileup scenario:
+
+E7TeV_AVE_2_BX2808
+
+
+Number of pileup interactions:
+
+N = 3
+
+
+Pileup input:
+
+dbs:/MinBias_TuneCP5_13TeV-pythia8/RunIISummer20UL17SIM-106X_mc2017_realistic_v6-v2/GEN-SIM
+
+
+Dataset:
+
+/MinBias_TuneCP5_13TeV-pythia8/RunIISummer20UL17SIM-106X_mc2017_realistic_v6-v2/GEN-SIM
+
+
+Purpose:
+
+Minimum bias events used for pileup overlay
+during DIGI step.
+
+
+Used in:
+
+STEP2_DIGI_RAW
+
+
+===========================================================

@@ -1,0 +1,162 @@
+============================================================
+MPI ON
+============================================================
+Total events after Z selection (inclusive) : 22,423,442,128
+Total events after Z selection and pT(Z)<10 : 10,797,208,623
+Efficiency of pT(Z)<10 cut                 : 48.15%
+
+--- Inclusive scenario ---
+
+  Multiplicity:
+    Normalization denominator = 22,423,442,128
+    Bin  0 [-0.50, 0.50]: sum_w = 19,445,974,893, unc_rel =  0.08%, fraction = 86.722%
+    Bin  1 [0.50, 1.50]: sum_w = 2,331,181,177, unc_rel =  0.15%, fraction = 10.396%
+    Bin  2 [1.50, 2.50]: sum_w = 511,794,836, unc_rel =  0.32%, fraction =  2.282%
+    Bin  3 [2.50, 3.50]: sum_w = 104,905,609, unc_rel =  0.68%, fraction =  0.468%
+    Bin  4 [3.50, 4.50]: sum_w = 23,159,447, unc_rel =  1.43%, fraction =  0.103%
+    Bin  5 [4.50, 5.50]: sum_w =  5,180,091, unc_rel =  3.00%, fraction =  0.023%
+
+  Delta pt rel:
+    Normalization denominator = 646,286,059
+    Bin  0 [0.00, 0.10]: sum_w = 30,979,200, unc_rel =  1.49%, fraction =  4.793%
+    Bin  1 [0.10, 0.20]: sum_w = 64,212,143, unc_rel =  0.94%, fraction =  9.936%
+    Bin  2 [0.20, 0.30]: sum_w = 77,451,907, unc_rel =  0.82%, fraction = 11.984%
+    Bin  3 [0.30, 0.40]: sum_w = 80,757,552, unc_rel =  0.80%, fraction = 12.496%
+    Bin  4 [0.40, 0.50]: sum_w = 75,143,201, unc_rel =  0.82%, fraction = 11.627%
+    Bin  5 [0.50, 0.60]: sum_w = 65,665,146, unc_rel =  0.87%, fraction = 10.160%
+    Bin  6 [0.60, 0.70]: sum_w = 55,715,099, unc_rel =  0.95%, fraction =  8.621%
+    Bin  7 [0.70, 0.80]: sum_w = 47,704,352, unc_rel =  1.02%, fraction =  7.381%
+    Bin  8 [0.80, 0.90]: sum_w = 49,415,557, unc_rel =  1.00%, fraction =  7.646%
+    Bin  9 [0.90, 1.00]: sum_w = 99,241,901, unc_rel =  0.71%, fraction = 15.356%
+
+  Delta s:
+    Normalization denominator = 646,231,951
+    Bin  0 [0.00, 0.31]: sum_w = 14,459,302, unc_rel =  2.01%, fraction =  2.237%
+    Bin  1 [0.31, 0.63]: sum_w = 15,910,067, unc_rel =  1.89%, fraction =  2.462%
+    Bin  2 [0.63, 0.94]: sum_w = 16,789,788, unc_rel =  1.83%, fraction =  2.598%
+    Bin  3 [0.94, 1.26]: sum_w = 20,215,219, unc_rel =  1.66%, fraction =  3.128%
+    Bin  4 [1.26, 1.57]: sum_w = 24,526,365, unc_rel =  1.52%, fraction =  3.795%
+    Bin  5 [1.57, 1.88]: sum_w = 31,667,459, unc_rel =  1.30%, fraction =  4.900%
+    Bin  6 [1.88, 2.20]: sum_w = 46,202,406, unc_rel =  1.07%, fraction =  7.150%
+    Bin  7 [2.20, 2.51]: sum_w = 73,317,573, unc_rel =  0.84%, fraction = 11.345%
+    Bin  8 [2.51, 2.83]: sum_w = 133,492,594, unc_rel =  0.62%, fraction = 20.657%
+    Bin  9 [2.83, 3.14]: sum_w = 269,651,179, unc_rel =  0.43%, fraction = 41.727%
+
+--- Enhanced scenario ---
+
+  Multiplicity:
+    Normalization denominator = 10,797,208,623
+    Bin  0 [-0.50, 0.50]: sum_w = 10,648,008,989, unc_rel =  0.13%, fraction = 98.618%
+    Bin  1 [0.50, 1.50]: sum_w = 119,024,908, unc_rel =  0.91%, fraction =  1.102%
+    Bin  2 [1.50, 2.50]: sum_w = 27,346,772, unc_rel =  1.80%, fraction =  0.253%
+    Bin  3 [2.50, 3.50]: sum_w =  2,390,444, unc_rel =  4.65%, fraction =  0.022%
+    Bin  4 [3.50, 4.50]: sum_w =    373,016, unc_rel = 11.58%, fraction =  0.003%
+    Bin  5 [4.50, 5.50]: sum_w =     64,495, unc_rel = 26.94%, fraction =  0.001%
+
+  Delta pt rel:
+    Normalization denominator = 30,174,726
+    Bin  0 [0.00, 0.10]: sum_w =  7,363,493, unc_rel =  4.04%, fraction = 24.403%
+    Bin  1 [0.10, 0.20]: sum_w =  8,536,671, unc_rel =  3.25%, fraction = 28.291%
+    Bin  2 [0.20, 0.30]: sum_w =  5,690,935, unc_rel =  3.56%, fraction = 18.860%
+    Bin  3 [0.30, 0.40]: sum_w =  3,592,770, unc_rel =  4.23%, fraction = 11.907%
+    Bin  4 [0.40, 0.50]: sum_w =  1,795,117, unc_rel =  5.60%, fraction =  5.949%
+    Bin  5 [0.50, 0.60]: sum_w =    968,588, unc_rel =  7.27%, fraction =  3.210%
+    Bin  6 [0.60, 0.70]: sum_w =    514,843, unc_rel = 10.16%, fraction =  1.706%
+    Bin  7 [0.70, 0.80]: sum_w =    380,995, unc_rel = 12.01%, fraction =  1.263%
+    Bin  8 [0.80, 0.90]: sum_w =    386,091, unc_rel = 12.08%, fraction =  1.280%
+    Bin  9 [0.90, 1.00]: sum_w =    945,223, unc_rel =  7.51%, fraction =  3.132%
+
+  Delta s:
+    Normalization denominator = 30,130,205
+    Bin  0 [0.00, 0.31]: sum_w =  2,500,070, unc_rel =  6.35%, fraction =  8.298%
+    Bin  1 [0.31, 0.63]: sum_w =  2,736,949, unc_rel =  5.63%, fraction =  9.084%
+    Bin  2 [0.63, 0.94]: sum_w =  2,449,306, unc_rel =  6.07%, fraction =  8.129%
+    Bin  3 [0.94, 1.26]: sum_w =  2,970,163, unc_rel =  5.31%, fraction =  9.858%
+    Bin  4 [1.26, 1.57]: sum_w =  2,711,792, unc_rel =  5.72%, fraction =  9.000%
+    Bin  5 [1.57, 1.88]: sum_w =  2,865,189, unc_rel =  5.33%, fraction =  9.509%
+    Bin  6 [1.88, 2.20]: sum_w =  3,085,204, unc_rel =  5.39%, fraction = 10.240%
+    Bin  7 [2.20, 2.51]: sum_w =  3,473,854, unc_rel =  4.76%, fraction = 11.529%
+    Bin  8 [2.51, 2.83]: sum_w =  3,553,883, unc_rel =  4.59%, fraction = 11.795%
+    Bin  9 [2.83, 3.14]: sum_w =  3,783,796, unc_rel =  4.63%, fraction = 12.558%
+
+============================================================
+MPI OFF
+============================================================
+Total events after Z selection (inclusive) : 22,583,266,846
+Total events after Z selection and pT(Z)<10 : 10,941,137,199
+Efficiency of pT(Z)<10 cut                 : 48.45%
+
+--- Inclusive scenario ---
+
+  Multiplicity:
+    Normalization denominator = 22,583,266,846
+    Bin  0 [-0.50, 0.50]: sum_w = 19,951,325,885, unc_rel =  0.08%, fraction = 88.346%
+    Bin  1 [0.50, 1.50]: sum_w = 2,079,178,321, unc_rel =  0.16%, fraction =  9.207%
+    Bin  2 [1.50, 2.50]: sum_w = 440,252,028, unc_rel =  0.34%, fraction =  1.949%
+    Bin  3 [2.50, 3.50]: sum_w = 88,113,838, unc_rel =  0.74%, fraction =  0.390%
+    Bin  4 [3.50, 4.50]: sum_w = 19,071,753, unc_rel =  1.58%, fraction =  0.084%
+    Bin  5 [4.50, 5.50]: sum_w =  4,135,713, unc_rel =  3.32%, fraction =  0.018%
+
+  Delta pt rel:
+    Normalization denominator = 552,762,640
+    Bin  0 [0.00, 0.10]: sum_w = 20,652,003, unc_rel =  1.56%, fraction =  3.736%
+    Bin  1 [0.10, 0.20]: sum_w = 52,534,747, unc_rel =  0.98%, fraction =  9.504%
+    Bin  2 [0.20, 0.30]: sum_w = 67,709,554, unc_rel =  0.86%, fraction = 12.249%
+    Bin  3 [0.30, 0.40]: sum_w = 72,538,031, unc_rel =  0.83%, fraction = 13.123%
+    Bin  4 [0.40, 0.50]: sum_w = 67,415,676, unc_rel =  0.86%, fraction = 12.196%
+    Bin  5 [0.50, 0.60]: sum_w = 59,091,772, unc_rel =  0.91%, fraction = 10.690%
+    Bin  6 [0.60, 0.70]: sum_w = 47,984,928, unc_rel =  1.01%, fraction =  8.681%
+    Bin  7 [0.70, 0.80]: sum_w = 40,866,885, unc_rel =  1.10%, fraction =  7.393%
+    Bin  8 [0.80, 0.90]: sum_w = 41,354,869, unc_rel =  1.09%, fraction =  7.481%
+    Bin  9 [0.90, 1.00]: sum_w = 82,614,175, unc_rel =  0.77%, fraction = 14.946%
+
+  Delta s:
+    Normalization denominator = 552,742,230
+    Bin  0 [0.00, 0.31]: sum_w = 11,268,612, unc_rel =  2.09%, fraction =  2.039%
+    Bin  1 [0.31, 0.63]: sum_w = 12,013,738, unc_rel =  2.02%, fraction =  2.173%
+    Bin  2 [0.63, 0.94]: sum_w = 13,486,731, unc_rel =  1.93%, fraction =  2.440%
+    Bin  3 [0.94, 1.26]: sum_w = 15,659,485, unc_rel =  1.78%, fraction =  2.833%
+    Bin  4 [1.26, 1.57]: sum_w = 19,855,594, unc_rel =  1.58%, fraction =  3.592%
+    Bin  5 [1.57, 1.88]: sum_w = 26,397,918, unc_rel =  1.37%, fraction =  4.776%
+    Bin  6 [1.88, 2.20]: sum_w = 39,652,603, unc_rel =  1.12%, fraction =  7.174%
+    Bin  7 [2.20, 2.51]: sum_w = 62,253,091, unc_rel =  0.89%, fraction = 11.263%
+    Bin  8 [2.51, 2.83]: sum_w = 114,201,487, unc_rel =  0.66%, fraction = 20.661%
+    Bin  9 [2.83, 3.14]: sum_w = 237,952,973, unc_rel =  0.46%, fraction = 43.050%
+
+--- Enhanced scenario ---
+
+  Multiplicity:
+    Normalization denominator = 10,941,137,199
+    Bin  0 [-0.50, 0.50]: sum_w = 10,872,027,221, unc_rel =  0.13%, fraction = 99.368%
+    Bin  1 [0.50, 1.50]: sum_w = 52,253,226, unc_rel =  1.01%, fraction =  0.478%
+    Bin  2 [1.50, 2.50]: sum_w = 14,689,481, unc_rel =  1.88%, fraction =  0.134%
+    Bin  3 [2.50, 3.50]: sum_w =  1,826,993, unc_rel =  5.24%, fraction =  0.017%
+    Bin  4 [3.50, 4.50]: sum_w =    288,881, unc_rel = 13.21%, fraction =  0.003%
+    Bin  5 [4.50, 5.50]: sum_w =     51,398, unc_rel = 29.02%, fraction =  0.000%
+
+  Delta pt rel:
+    Normalization denominator = 16,856,752
+    Bin  0 [0.00, 0.10]: sum_w =  2,470,247, unc_rel =  4.56%, fraction = 14.654%
+    Bin  1 [0.10, 0.20]: sum_w =  4,461,958, unc_rel =  3.44%, fraction = 26.470%
+    Bin  2 [0.20, 0.30]: sum_w =  3,783,339, unc_rel =  3.72%, fraction = 22.444%
+    Bin  3 [0.30, 0.40]: sum_w =  2,641,647, unc_rel =  4.40%, fraction = 15.671%
+    Bin  4 [0.40, 0.50]: sum_w =  1,455,618, unc_rel =  5.96%, fraction =  8.635%
+    Bin  5 [0.50, 0.60]: sum_w =    789,394, unc_rel =  7.91%, fraction =  4.683%
+    Bin  6 [0.60, 0.70]: sum_w =    345,422, unc_rel = 11.83%, fraction =  2.049%
+    Bin  7 [0.70, 0.80]: sum_w =    291,965, unc_rel = 12.93%, fraction =  1.732%
+    Bin  8 [0.80, 0.90]: sum_w =    230,404, unc_rel = 15.05%, fraction =  1.367%
+    Bin  9 [0.90, 1.00]: sum_w =    386,759, unc_rel = 11.21%, fraction =  2.294%
+
+  Delta s:
+    Normalization denominator = 16,836,342
+    Bin  0 [0.00, 0.31]: sum_w =  1,351,316, unc_rel =  6.30%, fraction =  8.026%
+    Bin  1 [0.31, 0.63]: sum_w =  1,319,722, unc_rel =  6.22%, fraction =  7.839%
+    Bin  2 [0.63, 0.94]: sum_w =  1,369,981, unc_rel =  6.13%, fraction =  8.137%
+    Bin  3 [0.94, 1.26]: sum_w =  1,520,818, unc_rel =  5.85%, fraction =  9.033%
+    Bin  4 [1.26, 1.57]: sum_w =  1,545,046, unc_rel =  5.84%, fraction =  9.177%
+    Bin  5 [1.57, 1.88]: sum_w =  1,615,313, unc_rel =  5.68%, fraction =  9.594%
+    Bin  6 [1.88, 2.20]: sum_w =  1,798,720, unc_rel =  5.29%, fraction = 10.684%
+    Bin  7 [2.20, 2.51]: sum_w =  1,901,567, unc_rel =  5.17%, fraction = 11.294%
+    Bin  8 [2.51, 2.83]: sum_w =  2,175,008, unc_rel =  4.85%, fraction = 12.919%
+    Bin  9 [2.83, 3.14]: sum_w =  2,238,853, unc_rel =  4.84%, fraction = 13.298%
+

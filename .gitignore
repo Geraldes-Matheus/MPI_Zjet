@@ -1,12 +1,11 @@
-cat > .gitignore << 'EOF'
-# Pastas específicas (qualquer nível)
+# Pastas específicas
 logs/
 partial/
 
 # Arquivo específico
 mgeralde.cc
 
-# Artefatos comuns de compilação/execução
+# Artefatos de compilação e execução
 *.o
 *.so
 *.exe
@@ -20,7 +19,7 @@ mgeralde.cc
 *.pyc
 __pycache__/
 
-# Pastas de output que não devem ser versionadas
+# Outputs
 output/
 results/final/
 *.png
@@ -30,4 +29,7 @@ results/final/
 environment/
 *.swp
 .DS_Store
-EOF
+*.npz
+.ipynb_checkpoints/
+*.bak*
+.ipynb_checkpoints/

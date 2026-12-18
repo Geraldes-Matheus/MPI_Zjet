@@ -1,0 +1,98 @@
+===========================================================
+CMS Production Environment
+MPI Z+jets UL2017
+===========================================================
+
+
+CMSSW Release:
+
+CMSSW_10_6_48_patch1
+
+
+Architecture:
+
+slc7_amd64_gcc700
+
+
+CMS environment:
+
+cmsenv
+
+
+Container:
+
+Singularity / lxplus CERN
+
+
+===========================================================
+Physics configuration
+===========================================================
+
+
+GlobalTag:
+
+106X_mc2017_realistic_v9For2017H_v1
+
+
+Era:
+
+Run2_2017
+
+
+Geometry:
+
+DB:Extended
+
+
+Simulation:
+
+Geant4
+
+
+===========================================================
+Production chain
+===========================================================
+
+
+Input:
+
+HepMC2
+
+
+STEP0:
+
+HepMC2 -> GEN EDM ROOT
+
+
+STEP1:
+
+SIM
+Geant4 detector simulation
+
+
+STEP2:
+
+DIGI + L1 + DIGI2RAW + HLT fake
+
+
+STEP3:
+
+RAW2DIGI + RECO + RECOSIM + EI
+
+
+STEP4:
+
+PAT -> MINIAODSIM
+
+
+===========================================================
+Random seeds
+===========================================================
+
+
+generatorSmeared:
+
+12345
+
+
+===========================================================

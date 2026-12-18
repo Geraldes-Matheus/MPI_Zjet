@@ -22,9 +22,9 @@ echo "N arquivos : $N_FILES (on + off)"
 
 # ---------- ON ----------
 xrdfs eoscms.cern.ch ls "$EOS_HEPMC_ON" \
-    | grep "\.hepmc$" \
+    | grep -E '\.hepmc(\.gz)?$' \
     | sort \
-    | head -n $N_FILES \
+    | head -n "$N_FILES" \
     > on_raw.txt
 
 N_ON=$(wc -l < on_raw.txt)
@@ -35,7 +35,7 @@ fi
 
 # ---------- OFF ----------
 xrdfs eoscms.cern.ch ls "$EOS_HEPMC_OFF" \
-    | grep "\.hepmc$" \
+    | grep -E '\.hepmc(\.gz)?$' \
     | sort \
     | head -n $N_FILES \
     > off_raw.txt

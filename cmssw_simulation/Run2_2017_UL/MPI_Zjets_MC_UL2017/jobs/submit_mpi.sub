@@ -1,0 +1,29 @@
+# submit_mpi.sub
+executable            = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/cmssw_simulation/Run2_2017_UL/MPI_Zjets_MC_UL2017/jobs/run_sim.sh
+arguments             = $(mpi_type) $(input_file) $(ClusterId)_$(ProcId)
+
+output                = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/cmssw_simulation/Run2_2017_UL/MPI_Zjets_MC_UL2017/logs/job_$(mpi_type)_$(ClusterId)_$(ProcId).out
+error                 = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/cmssw_simulation/Run2_2017_UL/MPI_Zjets_MC_UL2017/logs/job_$(mpi_type)_$(ClusterId)_$(ProcId).err
+log                   = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/cmssw_simulation/Run2_2017_UL/MPI_Zjets_MC_UL2017/logs/job_$(ClusterId).log
+
+transfer_input_files = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/cmssw_simulation/Run2_2017_UL/MPI_Zjets_MC_UL2017/jobs/run_sim.sh, /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/cmssw_simulation/Run2_2017_UL/MPI_Zjets_MC_UL2017/configs/step0_GEN_cfg.py, /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/cmssw_simulation/Run2_2017_UL/MPI_Zjets_MC_UL2017/configs/step1_SIM_cfg.py, /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/cmssw_simulation/Run2_2017_UL/MPI_Zjets_MC_UL2017/configs/step2_DIGI_RAW_cfg.py, /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/cmssw_simulation/Run2_2017_UL/MPI_Zjets_MC_UL2017/configs/step3_RECO_cfg.py, /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/cmssw_simulation/Run2_2017_UL/MPI_Zjets_MC_UL2017/configs/step4_MINIAODSIM_cfg.py
+transfer_output_files = 
+
+
+should_transfer_files = YES
+
+on_exit_remove = (ExitBySignal == False) && (ExitCode == 0)
+max_retries    = 1
+
+request_cpus   = 1
+request_memory = 10000 MB
+request_disk   = 100 GB
++JobFlavour    = "nextweek"
+
+# Esta linha garante que o job rode num container CentOS 7, equivalente ao cmssw-el7
++SingularityImage     = "/cvmfs/unpacked.cern.ch/registry.hub.docker.com/cmssw/el7:x86_64"
+
+x509userproxy         = $ENV(X509_USER_PROXY)
+use_x509userproxy     = true
+
+queue mpi_type, input_file from file_list_all.txt

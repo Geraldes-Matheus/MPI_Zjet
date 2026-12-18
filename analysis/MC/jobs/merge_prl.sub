@@ -1,0 +1,29 @@
+# merge_prl.sub
+# HTCondor submission file for PRL merge job.
+
+executable            = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/bin/run_merge_prl.sh
+arguments = $(MODE)
+
+universe              = vanilla
+getenv                = False
+
+output                = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/output/logs/merge_prl.out
+error                 = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/output/logs/merge_prl.err
+log                   = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/output/logs/merge_prl.log
+
+transfer_input_files  = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/bin/run_merge_prl.sh, \
+                        /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/src/prl/ana_zjets_PRL_merge.py, \
+                        /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/src/eventmixing/ana_zjets_PRL_merge_mix.py
+transfer_output_files = 
+
+should_transfer_files = YES
+
+on_exit_remove = (ExitBySignal == False) && (ExitCode == 0)
+max_retries    = 2
+
+request_cpus   = 1
+request_memory = 2000 MB
+request_disk   = 1 GB
++JobFlavour    = "tomorrow"
+
+queue 1

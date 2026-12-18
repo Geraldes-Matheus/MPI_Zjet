@@ -10,8 +10,9 @@ log                   = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/outp
 
 transfer_input_files  = /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/bin/run_merge_prd.sh, \
                         /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/src/prd/ana_zjets_MPIobs_prd_merge.py, \
-                        /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/src/common/ctrl_plots_merge.py
-
+                        /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/src/common/ctrl_plots_merge.py, \
+                        /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/src/prd/stats_prd.py, \
+                        /afs/cern.ch/user/m/mgeralde/MPI_Z+jets/analysis/MC/src/eventmixing/ana_zjets_MPIobs_prd_merge_mix.py
 transfer_output_files =
 
 should_transfer_files   = YES

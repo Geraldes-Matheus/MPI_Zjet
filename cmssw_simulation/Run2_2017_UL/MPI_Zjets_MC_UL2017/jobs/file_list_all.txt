@@ -1,0 +1,4 @@
+on /eos/cms/store/group/phys_smp/ec/mgeralde/MPI/Data/MC_MPI/Pythia8/prd/on/zip_zj_mumu_prd_powhegpythia_mpion_0.hepmc.gz
+on /eos/cms/store/group/phys_smp/ec/mgeralde/MPI/Data/MC_MPI/Pythia8/prd/on/zip_zj_mumu_prd_powhegpythia_mpion_1000.hepmc.gz
+off /eos/cms/store/group/phys_smp/ec/mgeralde/MPI/Data/MC_MPI/Pythia8/prd/off/zip_zj_mumu_prd_powhegpythia_mpioff_5000.hepmc.gz
+off /eos/cms/store/group/phys_smp/ec/mgeralde/MPI/Data/MC_MPI/Pythia8/prd/off/zip_zj_mumu_prd_powhegpythia_mpioff_5001.hepmc.gz
