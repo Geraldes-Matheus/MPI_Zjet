@@ -104,7 +104,8 @@ def write(name, gen, n):
 os.chdir(W)
 
 # regressao: evento completo conserva momento -> somas de momento nao identificam o evento
-sys.path.insert(0, HERE)
+sys.path.insert(0, REPO_ROOT)
+sys.path.insert(0, EVENT_MIXING_SRC)
 from val_common import event_key
 _a = rng.normal(size=(60, 5)); _a[:, :3] -= _a[:, :3].mean(axis=0)
 _c = _a.copy(); _c[0, 0] += 1e-3; _c[1, 0] -= 1e-3          # mesma multiplicidade e mesmo momento total
@@ -186,7 +187,8 @@ print("mix ruins gerados")
 
 
 # ---------------------------------------------------------------- workers
-ENV = dict(os.environ, PYTHONPATH=REPO_ROOT + os.pathsep + EVENT_MIXING_SRC)
+_OLD_PP = os.environ.get("PYTHONPATH", "")
+ENV = dict(os.environ, PYTHONPATH=os.pathsep.join(p for p in (REPO_ROOT, EVENT_MIXING_SRC, _OLD_PP) if p))
 def run(worker, path, label, tag, outdir):
     os.makedirs(outdir, exist_ok=True)
     for ext in (".xsec.json", ".mix.json"):

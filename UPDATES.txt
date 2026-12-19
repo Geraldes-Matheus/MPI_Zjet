@@ -219,3 +219,17 @@ Arquivos criados/modificados:
   - [editado] analysis/dps_template_fit/src/extract_sigma_2j.py
   - [editado] analysis/dps_template_fit/src/extract_sigma_eff.py
   - [editado] tests/TEST_REPORT.md, UPDATES.txt, CONTEXT.txt
+
+[update008] - 2026-12-19
+Resumo:
+  Corrigidos 3 erros nos testes de integracao detectados na execucao no lxplus:
+  (1) `run_synthetic_e2e.py` passa a ignorar os arquivos locais ignorados pelo Git
+  (`config/cern.env` e `config/condor_paths.inc`) na checagem de hardcodes;
+  (2) `test_validation.py` corrigido para `EVENT_MIXING_SRC` (em vez de `HERE`)
+  e preservando o `PYTHONPATH` do LCG nos subprocessos; (3) `test_overlap.py`
+  corrigido para preservar o `PYTHONPATH` do LCG nos subprocessos.
+Arquivos criados/modificados:
+  - [editado] tests/integration/run_synthetic_e2e.py
+  - [editado] tests/integration/test_validation.py
+  - [editado] tests/integration/test_overlap.py
+  - [editado] UPDATES.txt, CONTEXT.txt

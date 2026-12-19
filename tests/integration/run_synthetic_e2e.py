@@ -143,6 +143,8 @@ def suite_1_paths_condor_and_scripts(tmp: Path) -> None:
                    "analysis/dps_template_fit", "analysis/prd_observables", "analysis/prl_observables",
                    "analysis/experimental", "mc_generation/validation"):
         for f in (REPO_ROOT / folder).rglob("*"):
+            if f.name in ("cern.env", "condor_paths.inc"):
+                continue
             if f.is_file() and f.suffix in (".py", ".sh", ".sub", ".env", ".example"):
                 content = f.read_text(encoding="utf-8", errors="ignore")
                 assert not bad_pat.search(content), f"Caminho pessoal hardcoded em {f}"

@@ -146,7 +146,8 @@ def sps_event(smear):
     return np.array(z_muons(math.hypot(px, py), math.atan2(-py, -px), rng.uniform(-1, 1)) + [j1, j2] + soft(10), float)
 
 
-ENV = dict(os.environ, PYTHONPATH=REPO_ROOT + os.pathsep + EVENT_MIXING_SRC, VAL_PTZ_CUTS="45,15,2")
+_OLD_PP = os.environ.get("PYTHONPATH", "")
+ENV = dict(os.environ, PYTHONPATH=os.pathsep.join(p for p in (REPO_ROOT, EVENT_MIXING_SRC, _OLD_PP) if p), VAL_PTZ_CUTS="45,15,2")
 for d in ("onoff", "emptyZ", "emptyD"):
     os.makedirs(d)
 
