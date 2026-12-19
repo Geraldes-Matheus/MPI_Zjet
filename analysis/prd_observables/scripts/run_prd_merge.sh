@@ -23,7 +23,7 @@ if [ -r "$LCG_SETUP" ] && [ -z "${LCG_VIEW_LOADED:-}" ]; then
     source "$LCG_SETUP"
     export LCG_VIEW_LOADED=1
 fi
-export PYTHONPATH="${REPO_ROOT}${PYTHON_LIBS:+:${PYTHON_LIBS}}${PYTHONPATH:+:${PYTHONPATH}}"
+export PYTHONPATH="${REPO_ROOT}${PYTHONPATH:+:${PYTHONPATH}}${PYTHON_LIBS:+:${PYTHON_LIBS}}"
 
 MODE="${1:-mpi}"
 OUT_BASE="${OUTPUT_BASE:-${REPO_ROOT}/output}"

@@ -233,3 +233,15 @@ Arquivos criados/modificados:
   - [editado] tests/integration/test_validation.py
   - [editado] tests/integration/test_overlap.py
   - [editado] UPDATES.txt, CONTEXT.txt
+
+[update009] - 2026-12-19
+Resumo:
+  Corrigida a ordem de `PYTHONPATH` em `worker_bootstrap.sh`, `run_prd_merge.sh`
+  e `run_prl_merge.sh`: `${PYTHONPATH}` (LCG_106) agora precede `${PYTHON_LIBS}`,
+  evitando que uma instalacao antiga de `matplotlib` em `PYTHON_LIBS` sombreie a
+  do LCG_106 no lxplus (`_c_internal_utils` ImportError).
+Arquivos criados/modificados:
+  - [editado] batch/scripts/worker_bootstrap.sh
+  - [editado] analysis/prd_observables/scripts/run_prd_merge.sh
+  - [editado] analysis/prl_observables/scripts/run_prl_merge.sh
+  - [editado] UPDATES.txt, CONTEXT.txt
