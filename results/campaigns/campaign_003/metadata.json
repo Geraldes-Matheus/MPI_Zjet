@@ -1,0 +1,29 @@
+{
+  "campaign_id": "campaign_003",
+  "status": "produced",
+  "git_commit": null,
+  "analysis": "dps_template_fit_v3",
+  "origin_path": "results/figures/sigma_eff_prd/",
+  "selection": {
+    "jet_radius": "A CONFIRMAR",
+    "jet_pt_min": "A CONFIRMAR",
+    "jet_eta_max": "A CONFIRMAR",
+    "ptz_windows": ["cz20", "cz10", "cz5", "cz2"],
+    "observables": ["dptrel", "ds"],
+    "sps_component": "off"
+  },
+  "method": {
+    "name": "multinomial_template_fit_and_rate_fit",
+    "multiplicity_definitions_present": ["ge2", "eq2"]
+  },
+  "notes": "cz2 ge2 rate_fit chi2/ndof=22.638 (p=0.0493) e shape_fit f=0.743 (p=0.319); cz10 ge2 rate_fit apresenta chi2/ndof=239.1/9.",
+  "inputs": ["A CONFIRMAR"],
+  "outputs": [
+    "summaries/fit_v3_results_all_ge2.json",
+    "summaries/fit_v3_results_all_eq2.json"
+  ],
+  "validation": {
+    "closure": "partial_tension_in_cz10",
+    "systematics": "pending"
+  }
+}

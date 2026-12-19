@@ -1,0 +1,39 @@
+{
+  "campaign_id": "campaign_001",
+  "status": "produced",
+  "git_commit": null,
+  "analysis": "sigma_eff_eq5_prl_r152",
+  "origin_path": "results/figures/plots_sigma_eff/",
+  "selection": {
+    "jet_radius": "A CONFIRMAR",
+    "jet_pt_min_grid": [15, 18, 20, 25, 30, 35, 40, 45, 50, 60],
+    "jet_rapidity_max": 2.0,
+    "muon_pt_min": "A CONFIRMAR",
+    "mll_window": "A CONFIRMAR",
+    "area_subtraction": "A CONFIRMAR"
+  },
+  "method": {
+    "name": "GLS_bootstrap",
+    "plateau_range_sigma_eff": [20, 50],
+    "plateau_range_r152": [20, 60],
+    "multiplicity_definition": "inclusive_jets"
+  },
+  "key_results_observed": {
+    "sigma_eff_cz2_mb": "34.9242 +/- 0.618922",
+    "sigma_eff_cz15_mb": "30.9234 +/- 0.192021",
+    "r152_absy_lt_2": "1.12589 +/- 0.0198812",
+    "r152_no_rap_cut": "1.11863 +/- 0.0189284"
+  },
+  "inputs": ["A CONFIRMAR nos arquivos .npz de EOS/AFS"],
+  "outputs": [
+    "summaries/r152_summary.txt",
+    "summaries/sigma_eff_summary_cz2.txt",
+    "summaries/sigma_eff_summary_cz15.txt",
+    "summaries/sigma_eff_cov_cz2.txt",
+    "summaries/sigma_eff_cov_cz15.txt"
+  ],
+  "validation": {
+    "closure": "not_applicable",
+    "systematics": "pending"
+  }
+}

@@ -1,0 +1,472 @@
+[
+ {
+  "status": "PASS",
+  "name": "n_eventos lidos == n_output_events do mix.json",
+  "detail": "2447859 vs 2447859"
+ },
+ {
+  "status": "PASS",
+  "name": "cada evento tem exatamente 1 vertice de Z (status 21)",
+  "detail": "hist [0,1,2,3,4+] = [0, 2447859, 0, 0, 0]"
+ },
+ {
+  "status": "PASS",
+  "name": "cada evento tem exatamente N=1 vertices de parceiro (status 31)",
+  "detail": "hist [0..4,5+] = [0, 2447859, 0, 0, 0, 0]"
+ },
+ {
+  "status": "PASS",
+  "name": "soma dos pesos == z_weight_sum * sigma_sel^N / N!",
+  "detail": "soma = 1.98509e+06, esperado = 1.98509e+06, desvio rel = 1.4e-13"
+ },
+ {
+  "status": "PASS",
+  "name": "pesos finitos e positivos",
+  "detail": "0 invalidos"
+ },
+ {
+  "status": "INFO",
+  "name": "pesos uniformes",
+  "detail": "min = 0.808406, max = 0.812831 (nao uniformes so e' esperado se o w_Z do Z-only variar)"
+ },
+ {
+  "status": "PASS",
+  "name": "pT(Z) < corte do mixer (VAL_PTZ_PRE)",
+  "detail": "0 violacoes"
+ },
+ {
+  "status": "PASS",
+  "name": "lado Z sem jato acima do veto",
+  "detail": "0 violacoes"
+ },
+ {
+  "status": "PASS",
+  "name": "parceiros sem muon acima do veto",
+  "detail": "0 violacoes"
+ },
+ {
+  "status": "PASS",
+  "name": "parceiros passam no prefiltro (se ligado)",
+  "detail": "0 violacoes"
+ },
+ {
+  "status": "PASS",
+  "name": "Z identificavel em todo evento",
+  "detail": "0 violacoes"
+ },
+ {
+  "status": "INFO",
+  "name": "reuso do Z",
+  "detail": "K efetivo = 3.00 copias por Z, VIF_Z = 3.00, maximo = 3"
+ },
+ {
+  "status": "PASS",
+  "name": "reuso dos parceiros",
+  "detail": "unicos/sorteios = 0.890, VIF_P = 1.24, maximo = 7 (VIF alto = poucos parceiros distintos)"
+ },
+ {
+  "status": "PASS",
+  "name": "[gerador] dphi(Z, jato lider do parceiro) plano",
+  "detail": "chi2/ndf = 4.8/19 = 0.25 (VIF_Z=3.0)"
+ },
+ {
+  "status": "PASS",
+  "name": "[gerador] <cos dphi(Z,j)> = 0",
+  "detail": "z = -0.12 (-0.0001 +- 0.0008)"
+ },
+ {
+  "status": "PASS",
+  "name": "[gerador] <cos 2dphi(Z,j)> = 0",
+  "detail": "z = -0.54 (-0.0004 +- 0.0008)"
+ },
+ {
+  "status": "PASS",
+  "name": "[gerador] correlacao de Pearson pT(Z) x pT(j1 do parceiro) = 0",
+  "detail": "z = +0.33 (r = +0.0004)"
+ },
+ {
+  "status": "PASS",
+  "name": "[gerador] correlacao de Pearson eta(Z) x eta(j1 do parceiro) = 0",
+  "detail": "z = +0.77 (r = +0.0009)"
+ },
+ {
+  "status": "PASS",
+  "name": "[Z-side] mix vs Zonly(veto, pTZ<corte): ptz",
+  "detail": "chi2/ndf = 8.5/14 = 0.61 "
+ },
+ {
+  "status": "PASS",
+  "name": "[Z-side] mix vs Zonly(veto, pTZ<corte): ptzlow",
+  "detail": "chi2/ndf = 34.7/29 = 1.20 "
+ },
+ {
+  "status": "PASS",
+  "name": "[Z-side] mix vs Zonly(veto, pTZ<corte): etaz",
+  "detail": "chi2/ndf = 38.1/49 = 0.78 "
+ },
+ {
+  "status": "PASS",
+  "name": "[Z-side] mix vs Zonly(veto, pTZ<corte): phiz",
+  "detail": "chi2/ndf = 16.8/23 = 0.73 "
+ },
+ {
+  "status": "PASS",
+  "name": "[Z-side] mix vs Zonly(veto, pTZ<corte): mass",
+  "detail": "chi2/ndf = 47.6/39 = 1.22 "
+ },
+ {
+  "status": "PASS",
+  "name": "[Z-side] mix vs Zonly(veto, pTZ<corte): mu1pt",
+  "detail": "chi2/ndf = 47.0/24 = 1.96 "
+ },
+ {
+  "status": "PASS",
+  "name": "[Z-side] mix vs Zonly(veto, pTZ<corte): mu2pt",
+  "detail": "chi2/ndf = 11.7/16 = 0.73 "
+ },
+ {
+  "status": "PASS",
+  "name": "[Z-side] eventos mix sem vertice de Z unico",
+  "detail": "0"
+ },
+ {
+  "status": "PASS",
+  "name": "[dijet-side] mix vs DijetOnly ponderado: ptj1",
+  "detail": "chi2/ndf = 42.1/48 = 0.88 "
+ },
+ {
+  "status": "PASS",
+  "name": "[dijet-side] mix vs DijetOnly ponderado: ptj2",
+  "detail": "chi2/ndf = 32.0/48 = 0.67 "
+ },
+ {
+  "status": "PASS",
+  "name": "[dijet-side] mix vs DijetOnly ponderado: etaj1",
+  "detail": "chi2/ndf = 39.8/45 = 0.88 "
+ },
+ {
+  "status": "PASS",
+  "name": "[dijet-side] mix vs DijetOnly ponderado: etaj2",
+  "detail": "chi2/ndf = 33.6/45 = 0.75 "
+ },
+ {
+  "status": "PASS",
+  "name": "[dijet-side] mix vs DijetOnly ponderado: dphi_jj",
+  "detail": "chi2/ndf = 24.1/19 = 1.27 "
+ },
+ {
+  "status": "PASS",
+  "name": "[dijet-side] mix vs DijetOnly ponderado: mjj",
+  "detail": "chi2/ndf = 40.6/49 = 0.83 "
+ },
+ {
+  "status": "PASS",
+  "name": "[normalizacao] sigma_sel do mix == soma dos bins do dijet-only",
+  "detail": "mix 2.4329 mb, dijet-only 2.432 mb, desvio +0.03% (z = +1.2)"
+ },
+ {
+  "status": "PASS",
+  "name": "[normalizacao] sigma_jet(pT>10, |eta|<2): mix/dijet-only",
+  "detail": "razao = 0.9994 +- 0.0010 (z = -0.6); esperado 1 para N=1"
+ },
+ {
+  "status": "PASS",
+  "name": "[normalizacao] sigma_jet(pT>15, |eta|<2): mix/dijet-only",
+  "detail": "razao = 0.9996 +- 0.0013 (z = -0.3); esperado 1 para N=1"
+ },
+ {
+  "status": "PASS",
+  "name": "[normalizacao] sigma_jet(pT>20, |eta|<2): mix/dijet-only",
+  "detail": "razao = 0.9970 +- 0.0018 (z = -1.7); esperado 1 para N=1"
+ },
+ {
+  "status": "PASS",
+  "name": "[normalizacao] sigma_jet(pT>30, |eta|<2): mix/dijet-only",
+  "detail": "razao = 0.9950 +- 0.0026 (z = -1.9); esperado 1 para N=1"
+ },
+ {
+  "status": "PASS",
+  "name": "[normalizacao] sigma_jet(pT>50, |eta|<2): mix/dijet-only",
+  "detail": "razao = 0.9894 +- 0.0065 (z = -1.6); esperado 1 para N=1"
+ },
+ {
+  "status": "INFO",
+  "name": "[funil] on",
+  "detail": "lidos 6,000,000 -> Z 2,398,350 (40.0%) -> Z+>=2 jatos 114,246 (4.8% dos Z, 1.90% dos lidos) | all: 114246, ptz45: 44501, ptz15: 9855, ptz10: 5948, ptz2: 488"
+ },
+ {
+  "status": "INFO",
+  "name": "[funil] off",
+  "detail": "lidos 6,000,000 -> Z 2,396,958 (39.9%) -> Z+>=2 jatos 84,205 (3.5% dos Z, 1.40% dos lidos) | all: 84205, ptz45: 24135, ptz15: 3100, ptz10: 1416, ptz2: 49"
+ },
+ {
+  "status": "INFO",
+  "name": "[funil] mix",
+  "detail": "lidos 2,447,859 -> Z 2,247,453 (91.8%) -> Z+>=2 jatos 92,879 (4.1% dos Z, 3.79% dos lidos) | all: 92879, ptz45: 92879, ptz15: 66476, ptz10: 48804, ptz2: 5916 | no mix, 'lidos' conta as K copias de cada Z"
+ },
+ {
+  "status": "INFO",
+  "name": "[analise all] controle de poder, on",
+  "detail": "chi2/ndf plano = 20133.9, <cos dphi(Z,JJ)> = -0.789 (z = 618)"
+ },
+ {
+  "status": "INFO",
+  "name": "[analise all] controle de poder, off",
+  "detail": "chi2/ndf plano = 36933.5, <cos dphi(Z,JJ)> = -0.871 (z = 816)"
+ },
+ {
+  "status": "PASS",
+  "name": "[analise all] mix (clusterizacao SEPARADA): dphi(Z,JJ) plano",
+  "detail": "chi2/ndf = 6.7/19 = 0.35 (VIF=3.0)"
+ },
+ {
+  "status": "PASS",
+  "name": "[analise all] mix (clusterizacao SEPARADA): <cos dphi(Z,JJ)> = 0",
+  "detail": "z = -0.24 (-0.0010 +- 0.0042)"
+ },
+ {
+  "status": "PASS",
+  "name": "[analise all] mix (clusterizacao SEPARADA): <cos 2dphi(Z,JJ)> = 0",
+  "detail": "z = -0.52 (-0.0022 +- 0.0042)"
+ },
+ {
+  "status": "PASS",
+  "name": "[analise all] mix (clusterizacao SEPARADA): Pearson(pTZ, pTJJ) = 0",
+  "detail": "z = -0.47 (r = -0.0027)"
+ },
+ {
+  "status": "WARN",
+  "name": "[analise all] mix: dphi(Z,JJ) plano",
+  "detail": "chi2/ndf = 53.9/19 = 2.84 (VIF=3.0)"
+ },
+ {
+  "status": "WARN",
+  "name": "[analise all] mix: <cos dphi(Z,JJ)> = 0",
+  "detail": "z = -6.78 (-0.0272 +- 0.0040) [rebaixado FAIL->WARN: a clusterizacao SEPARADA passa => sobreposicao Z-lado/parceiro]"
+ },
+ {
+  "status": "PASS",
+  "name": "[analise all] mix: <cos 2dphi(Z,JJ)> = 0",
+  "detail": "z = -0.42 (-0.0017 +- 0.0040)"
+ },
+ {
+  "status": "WARN",
+  "name": "[analise all] mix: Pearson(pTZ, pTJJ) = 0",
+  "detail": "z = +4.91 (r = +0.0279) [rebaixado FAIL->WARN: a clusterizacao SEPARADA passa => sobreposicao Z-lado/parceiro]"
+ },
+ {
+  "status": "INFO",
+  "name": "[analise ptz45] controle de poder, on",
+  "detail": "chi2/ndf plano = 2476.1, <cos dphi(Z,JJ)> = -0.591 (z = 217)"
+ },
+ {
+  "status": "INFO",
+  "name": "[analise ptz45] controle de poder, off",
+  "detail": "chi2/ndf plano = 3361.0, <cos dphi(Z,JJ)> = -0.732 (z = 249)"
+ },
+ {
+  "status": "PASS",
+  "name": "[analise ptz45] mix (clusterizacao SEPARADA): dphi(Z,JJ) plano",
+  "detail": "chi2/ndf = 6.7/19 = 0.35 (VIF=3.0)"
+ },
+ {
+  "status": "PASS",
+  "name": "[analise ptz45] mix (clusterizacao SEPARADA): <cos dphi(Z,JJ)> = 0",
+  "detail": "z = -0.24 (-0.0010 +- 0.0042)"
+ },
+ {
+  "status": "PASS",
+  "name": "[analise ptz45] mix (clusterizacao SEPARADA): <cos 2dphi(Z,JJ)> = 0",
+  "detail": "z = -0.52 (-0.0022 +- 0.0042)"
+ },
+ {
+  "status": "PASS",
+  "name": "[analise ptz45] mix (clusterizacao SEPARADA): Pearson(pTZ, pTJJ) = 0",
+  "detail": "z = -0.47 (r = -0.0027)"
+ },
+ {
+  "status": "WARN",
+  "name": "[analise ptz45] mix: dphi(Z,JJ) plano",
+  "detail": "chi2/ndf = 53.9/19 = 2.84 (VIF=3.0)"
+ },
+ {
+  "status": "WARN",
+  "name": "[analise ptz45] mix: <cos dphi(Z,JJ)> = 0",
+  "detail": "z = -6.78 (-0.0272 +- 0.0040) [rebaixado FAIL->WARN: a clusterizacao SEPARADA passa => sobreposicao Z-lado/parceiro]"
+ },
+ {
+  "status": "PASS",
+  "name": "[analise ptz45] mix: <cos 2dphi(Z,JJ)> = 0",
+  "detail": "z = -0.42 (-0.0017 +- 0.0040)"
+ },
+ {
+  "status": "WARN",
+  "name": "[analise ptz45] mix: Pearson(pTZ, pTJJ) = 0",
+  "detail": "z = +4.91 (r = +0.0279) [rebaixado FAIL->WARN: a clusterizacao SEPARADA passa => sobreposicao Z-lado/parceiro]"
+ },
+ {
+  "status": "INFO",
+  "name": "[analise ptz15] controle de poder, on",
+  "detail": "chi2/ndf plano = 41.2, <cos dphi(Z,JJ)> = -0.191 (z = 27)"
+ },
+ {
+  "status": "INFO",
+  "name": "[analise ptz15] controle de poder, off",
+  "detail": "chi2/ndf plano = 71.5, <cos dphi(Z,JJ)> = -0.418 (z = 36)"
+ },
+ {
+  "status": "PASS",
+  "name": "[analise ptz15] mix (clusterizacao SEPARADA): dphi(Z,JJ) plano",
+  "detail": "chi2/ndf = 4.5/19 = 0.24 (VIF=3.0)"
+ },
+ {
+  "status": "PASS",
+  "name": "[analise ptz15] mix (clusterizacao SEPARADA): <cos dphi(Z,JJ)> = 0",
+  "detail": "z = -0.30 (-0.0015 +- 0.0048)"
+ },
+ {
+  "status": "PASS",
+  "name": "[analise ptz15] mix (clusterizacao SEPARADA): <cos 2dphi(Z,JJ)> = 0",
+  "detail": "z = -0.28 (-0.0013 +- 0.0048)"
+ },
+ {
+  "status": "PASS",
+  "name": "[analise ptz15] mix (clusterizacao SEPARADA): Pearson(pTZ, pTJJ) = 0",
+  "detail": "z = -0.81 (r = -0.0055)"
+ },
+ {
+  "status": "PASS",
+  "name": "[analise ptz15] mix: dphi(Z,JJ) plano",
+  "detail": "chi2/ndf = 14.7/19 = 0.77 (VIF=3.0)"
+ },
+ {
+  "status": "PASS",
+  "name": "[analise ptz15] mix: <cos dphi(Z,JJ)> = 0",
+  "detail": "z = -2.72 (-0.0129 +- 0.0047)"
+ },
+ {
+  "status": "PASS",
+  "name": "[analise ptz15] mix: <cos 2dphi(Z,JJ)> = 0",
+  "detail": "z = -0.52 (-0.0025 +- 0.0047)"
+ },
+ {
+  "status": "PASS",
+  "name": "[analise ptz15] mix: Pearson(pTZ, pTJJ) = 0",
+  "detail": "z = +0.16 (r = +0.0011)"
+ },
+ {
+  "status": "INFO",
+  "name": "[analise ptz10] controle de poder, on",
+  "detail": "chi2/ndf plano = 9.0, <cos dphi(Z,JJ)> = -0.107 (z = 12)"
+ },
+ {
+  "status": "INFO",
+  "name": "[analise ptz10] controle de poder, off",
+  "detail": "chi2/ndf plano = 18.8, <cos dphi(Z,JJ)> = -0.310 (z = 18)"
+ },
+ {
+  "status": "PASS",
+  "name": "[analise ptz10] mix (clusterizacao SEPARADA): dphi(Z,JJ) plano",
+  "detail": "chi2/ndf = 5.4/19 = 0.28 (VIF=3.0)"
+ },
+ {
+  "status": "PASS",
+  "name": "[analise ptz10] mix (clusterizacao SEPARADA): <cos dphi(Z,JJ)> = 0",
+  "detail": "z = -0.57 (-0.0032 +- 0.0056)"
+ },
+ {
+  "status": "PASS",
+  "name": "[analise ptz10] mix (clusterizacao SEPARADA): <cos 2dphi(Z,JJ)> = 0",
+  "detail": "z = -0.42 (-0.0024 +- 0.0056)"
+ },
+ {
+  "status": "PASS",
+  "name": "[analise ptz10] mix (clusterizacao SEPARADA): Pearson(pTZ, pTJJ) = 0",
+  "detail": "z = -0.77 (r = -0.0062)"
+ },
+ {
+  "status": "PASS",
+  "name": "[analise ptz10] mix: dphi(Z,JJ) plano",
+  "detail": "chi2/ndf = 8.9/19 = 0.47 (VIF=3.0)"
+ },
+ {
+  "status": "PASS",
+  "name": "[analise ptz10] mix: <cos dphi(Z,JJ)> = 0",
+  "detail": "z = -1.77 (-0.0098 +- 0.0055)"
+ },
+ {
+  "status": "PASS",
+  "name": "[analise ptz10] mix: <cos 2dphi(Z,JJ)> = 0",
+  "detail": "z = -0.50 (-0.0028 +- 0.0055)"
+ },
+ {
+  "status": "PASS",
+  "name": "[analise ptz10] mix: Pearson(pTZ, pTJJ) = 0",
+  "detail": "z = -0.63 (r = -0.0049)"
+ },
+ {
+  "status": "INFO",
+  "name": "[analise ptz2] controle de poder, on",
+  "detail": "chi2/ndf plano = 0.7, <cos dphi(Z,JJ)> = -0.050 (z = 2)"
+ },
+ {
+  "status": "WARN",
+  "name": "[analise ptz2] on tambem parece plano",
+  "detail": "o teste de independencia nao tem poder neste cenario"
+ },
+ {
+  "status": "INFO",
+  "name": "[analise ptz2] controle de poder, off",
+  "detail": "chi2/ndf plano = 0.4, <cos dphi(Z,JJ)> = -0.156 (z = 2)"
+ },
+ {
+  "status": "WARN",
+  "name": "[analise ptz2] off tambem parece plano",
+  "detail": "o teste de independencia nao tem poder neste cenario"
+ },
+ {
+  "status": "PASS",
+  "name": "[analise ptz2] mix (clusterizacao SEPARADA): dphi(Z,JJ) plano",
+  "detail": "chi2/ndf = 7.2/19 = 0.38 (VIF=3.0)"
+ },
+ {
+  "status": "PASS",
+  "name": "[analise ptz2] mix (clusterizacao SEPARADA): <cos dphi(Z,JJ)> = 0",
+  "detail": "z = +0.13 (+0.0020 +- 0.0160)"
+ },
+ {
+  "status": "PASS",
+  "name": "[analise ptz2] mix (clusterizacao SEPARADA): <cos 2dphi(Z,JJ)> = 0",
+  "detail": "z = -0.13 (-0.0020 +- 0.0161)"
+ },
+ {
+  "status": "PASS",
+  "name": "[analise ptz2] mix (clusterizacao SEPARADA): Pearson(pTZ, pTJJ) = 0",
+  "detail": "z = -0.02 (r = -0.0005)"
+ },
+ {
+  "status": "PASS",
+  "name": "[analise ptz2] mix: dphi(Z,JJ) plano",
+  "detail": "chi2/ndf = 9.5/19 = 0.50 (VIF=3.0)"
+ },
+ {
+  "status": "PASS",
+  "name": "[analise ptz2] mix: <cos dphi(Z,JJ)> = 0",
+  "detail": "z = +0.01 (+0.0001 +- 0.0159)"
+ },
+ {
+  "status": "PASS",
+  "name": "[analise ptz2] mix: <cos 2dphi(Z,JJ)> = 0",
+  "detail": "z = -0.18 (-0.0030 +- 0.0160)"
+ },
+ {
+  "status": "PASS",
+  "name": "[analise ptz2] mix: Pearson(pTZ, pTJJ) = 0",
+  "detail": "z = +0.10 (r = +0.0022)"
+ },
+ {
+  "status": "PASS",
+  "name": "[analise ptz15] mix: pTZ x pTJJ fatoriza (H = marg x marg)",
+  "detail": "chi2/ndf = 12.3/22 = 0.56 (celulas com erro rel < 50%)"
+ }
+]

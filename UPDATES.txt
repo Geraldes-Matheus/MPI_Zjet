@@ -1,0 +1,221 @@
+# ==============================================================================
+# UPDATES.txt — Histórico cronológico de atualizações do projeto MPI_Zjet
+# ==============================================================================
+
+[update001] - 2026-12-18
+Resumo:
+  Execução das Etapas 0 e 1 (Governança, Configuração Centralizada, Inventário
+  Científico e Auditoria Técnica Comparativa), sem mover ou remover arquivos
+  existentes.
+Arquivos criados/modificados:
+  - [criado]  UPDATES.txt
+  - [criado]  CONTEXT.txt
+  - [criado]  PROJECT_STATUS.md
+  - [criado]  DECISIONS.md
+  - [editado] .gitignore
+  - [criado]  config/paths.example.env
+  - [criado]  config/cern.env.example
+  - [criado]  config/condor_paths.inc.example
+  - [criado]  config/paths.py
+  - [criado]  docs/inventory.md
+  - [criado]  docs/audit_comparisons.md
+
+[update002] - 2026-12-18
+Resumo:
+  Etapa 2 (Parte 1): Criada biblioteca pura `analysis/common/` (sem workers),
+  empacotamento HTCondor em `batch/`, migração incremental do pipeline
+  `analysis/sigma_eff_prl/` (com `default=None` e validação estrita de
+  metadados) e estrutura de testes em 9 níveis (`tests/unit/` + `TEST_REPORT.md`).
+  O diretório original `analysis/MC/src/sigma_eff_prl/` foi mantido intacto
+  para fallback e regressão numérica.
+Arquivos criados/modificados:
+  - [editado] config/paths.example.env
+  - [editado] config/cern.env.example
+  - [editado] config/condor_paths.inc.example
+  - [criado]  analysis/__init__.py
+  - [criado]  analysis/common/__init__.py
+  - [criado]  analysis/common/physics/__init__.py
+  - [criado]  analysis/common/physics/selections.py
+  - [criado]  analysis/common/physics/jets.py
+  - [criado]  analysis/common/physics/observables.py
+  - [criado]  analysis/common/statistics/__init__.py
+  - [criado]  analysis/common/statistics/bootstrap.py
+  - [criado]  analysis/common/statistics/uncertainties.py
+  - [criado]  analysis/common/statistics/histogram_merge.py
+  - [criado]  analysis/common/io/__init__.py
+  - [criado]  analysis/common/io/hepmc.py
+  - [criado]  analysis/common/io/metadata.py
+  - [criado]  analysis/common/plotting/__init__.py
+  - [criado]  analysis/common/plotting/style.py
+  - [criado]  batch/scripts/build_job_package.sh
+  - [criado]  batch/scripts/worker_bootstrap.sh
+  - [criado]  batch/templates/condor_base.sub.example
+  - [criado]  analysis/sigma_eff_prl/__init__.py
+  - [criado]  analysis/sigma_eff_prl/src/__init__.py
+  - [criado]  analysis/sigma_eff_prl/src/ana_sigma_eff_worker.py
+  - [criado]  analysis/sigma_eff_prl/src/sigma_jet_worker.py
+  - [criado]  analysis/sigma_eff_prl/src/merge_sigma_eff.py
+  - [criado]  analysis/sigma_eff_prl/src/extract_sigma_eff.py
+  - [criado]  analysis/sigma_eff_prl/src/extract_r152.py
+  - [criado]  analysis/sigma_eff_prl/src/check_onoff.py
+  - [criado]  analysis/sigma_eff_prl/scripts/run_sigma_eff.sh
+  - [criado]  analysis/sigma_eff_prl/scripts/run_sigma_jet.sh
+  - [criado]  analysis/sigma_eff_prl/condor/submit_sigma_eff.sub
+  - [criado]  analysis/sigma_eff_prl/condor/submit_sigma_jet.sub
+  - [criado]  tests/unit/test_common_modules.py
+  - [criado]  tests/integration/README.md
+  - [criado]  tests/physics/README.md
+  - [criado]  tests/condor/README.md
+  - [criado]  tests/regression/README.md
+  - [criado]  tests/TEST_REPORT.md
+
+[update003] - 2026-12-19
+Resumo:
+  Etapa 2 (Parte 2): Promovido `onoff_common.py` para `analysis/common/io/`,
+  migrados os pipelines `analysis/event_mixing/` (mixer + suite `val_*` +
+  correção de `tests/integration/test_{validation,overlap}.py`) e
+  `analysis/dps_template_fit/` (com consistência estrita `eq2`/`ge2` e
+  propagação geral de covariância em `extract_sigma_eff.py`, além do fix de
+  `edge_*` no plot de `fit_fdps.py`). Diretórios originais mantidos para
+  regressão numérica no lxplus.
+Arquivos criados/modificados:
+  - [criado]  analysis/common/io/onoff_common.py
+  - [criado]  analysis/event_mixing/__init__.py
+  - [criado]  analysis/event_mixing/src/__init__.py
+  - [criado]  analysis/event_mixing/src/mix_events_worker.py
+  - [criado]  analysis/event_mixing/src/val_common.py
+  - [criado]  analysis/event_mixing/src/val_zside_worker.py
+  - [criado]  analysis/event_mixing/src/val_dijet_worker.py
+  - [criado]  analysis/event_mixing/src/val_combined_worker.py
+  - [criado]  analysis/event_mixing/src/val_mixcheck_worker.py
+  - [criado]  analysis/event_mixing/src/val_merge.py
+  - [criado]  analysis/event_mixing/scripts/make_file_list_mixing.py
+  - [criado]  analysis/event_mixing/scripts/run_mixing.sh
+  - [criado]  analysis/event_mixing/scripts/run_validation.sh
+  - [criado]  analysis/event_mixing/condor/submit_mixing.sub
+  - [criado]  analysis/event_mixing/condor/submit_validation.sub
+  - [criado]  tests/integration/test_validation.py
+  - [criado]  tests/integration/test_overlap.py
+  - [criado]  analysis/dps_template_fit/__init__.py
+  - [criado]  analysis/dps_template_fit/src/__init__.py
+  - [criado]  analysis/dps_template_fit/src/ana_onoffmix_worker_v2.py
+  - [criado]  analysis/dps_template_fit/src/ana_onoffmix_merge_v2.py
+  - [criado]  analysis/dps_template_fit/src/fit_fdps.py
+  - [criado]  analysis/dps_template_fit/src/extract_sigma_eff.py
+  - [criado]  analysis/dps_template_fit/src/extract_sigma_2j.py
+  - [criado]  analysis/dps_template_fit/scripts/run_onoffmix.sh
+  - [criado]  analysis/dps_template_fit/condor/submit_onoffmix.sub
+  - [editado] tests/unit/test_common_modules.py
+  - [editado] tests/TEST_REPORT.md
+
+[update004] - 2026-12-19
+Resumo:
+  Etapa 2 (Parte 3): Unificado `prepare_hepmc_list.sh` em `batch/scripts/`,
+  migrados os pipelines `analysis/prd_observables/` (corrigindo `stats_prd.py`,
+  `yticks` e `run_prd_merge.sh`) e `analysis/prl_observables/` (preservando
+  fórmulas físicas para auditoria na Etapa 3), criada documentação de dados reais
+  `analysis/data_das/README.md`, organizados `analysis/experimental/` (ML +
+  estudos exploratórios, com `--mpi on|off` e checagem de `.xsec.json` em
+  `calc_sigma_second_scatter.py`, além de `run_features.sh` preservando
+  `ntuple_features_*.npz`) e `mc_generation/validation/`.
+Arquivos criados/modificados:
+  - [criado]  batch/scripts/prepare_hepmc_list.sh
+  - [criado]  analysis/prd_observables/__init__.py
+  - [criado]  analysis/prd_observables/src/__init__.py
+  - [criado]  analysis/prd_observables/src/ana_zjets_MPIobs_prd_worker.py
+  - [criado]  analysis/prd_observables/src/ana_zjets_MPIobs_prd_merge.py
+  - [criado]  analysis/prd_observables/src/ana_zjets_MPIobs_prd_merge_compare.py
+  - [criado]  analysis/prd_observables/src/ana_zjets_MPIobs_prd_merge_mix.py
+  - [criado]  analysis/prd_observables/src/stats_prd.py
+  - [criado]  analysis/prd_observables/src/ctrl_plots_worker.py
+  - [criado]  analysis/prd_observables/src/ctrl_plots_merge.py
+  - [criado]  analysis/prd_observables/scripts/run_prd_worker.sh
+  - [criado]  analysis/prd_observables/scripts/run_prd_merge.sh
+  - [criado]  analysis/prd_observables/condor/submit_prd_worker.sub
+  - [criado]  analysis/prd_observables/condor/submit_prd_merge.sub
+  - [criado]  analysis/prl_observables/__init__.py
+  - [criado]  analysis/prl_observables/src/__init__.py
+  - [criado]  analysis/prl_observables/src/ana_zjets_PRL_worker.py
+  - [criado]  analysis/prl_observables/src/ana_zjets_PRL_merge.py
+  - [criado]  analysis/prl_observables/src/ana_zjets_PRL_merge_compare.py
+  - [criado]  analysis/prl_observables/src/ana_zjets_PRL_merge_mix.py
+  - [criado]  analysis/prl_observables/scripts/run_prl_worker.sh
+  - [criado]  analysis/prl_observables/scripts/run_prl_merge.sh
+  - [criado]  analysis/prl_observables/condor/submit_prl_worker.sub
+  - [criado]  analysis/prl_observables/condor/submit_prl_merge.sub
+  - [criado]  analysis/data_das/README.md
+  - [criado]  analysis/experimental/machine_learning/features/parquet_gen.py
+  - [criado]  analysis/experimental/machine_learning/features/ana_zjets_features_worker.py
+  - [criado]  analysis/experimental/machine_learning/features/run_features.sh
+  - [criado]  analysis/experimental/machine_learning/models/README.md
+  - [criado]  analysis/experimental/machine_learning/notebooks/README.md
+  - [criado]  analysis/experimental/exploratory_studies/fit_mpi_dps.py
+  - [criado]  analysis/experimental/exploratory_studies/calc_sigma_second_scatter.py
+  - [criado]  mc_generation/validation/verify_truth.py
+  - [criado]  mc_generation/validation/check_lhe_zjets.py
+  - [editado] tests/TEST_REPORT.md
+
+[update005] - 2026-12-19
+Resumo:
+  Etapa 3: Auditoria física/estatística item a item e correções isoladas:
+  - Documentada auditoria completa em `docs/physics_audit_etapa3.md`.
+  - Criado harness isolado `tests/physics/powheg_hooks_validation/` para
+    validar `PowhegHooks.h` (`hooks=on` vs `hooks=off`) sem alterar a produção.
+  - Atualizado `fit_fdps.py` com propagação conjunta via jackknife de `f0`
+    no `rate_fit` (preservando `--no-f0-cov` para regressão).
+  - Corrigidos `rho_chg` em `ana_zjets_features_worker.py` e os itens PRL
+    (`fig2_sumw2`/N_eff, `fig4_ally`, cumulativa por evento, `fig5_cls_sumw_highpt`,
+    proteção `pure_15==0` e bootstrap correlacionado de `r_15/2`).
+  - Criado `step0_GEN_seeded_cfg.py` determinístico com metadado JSON por job.
+Arquivos criados/modificados:
+  - [criado]  docs/physics_audit_etapa3.md
+  - [criado]  tests/physics/powheg_hooks_validation/shower_powheg_validation.cc
+  - [criado]  tests/physics/powheg_hooks_validation/run_hooks_comparison.sh
+  - [criado]  tests/physics/powheg_hooks_validation/README.md
+  - [editado] analysis/dps_template_fit/src/fit_fdps.py
+  - [editado] analysis/experimental/machine_learning/features/ana_zjets_features_worker.py
+  - [editado] analysis/prl_observables/src/ana_zjets_PRL_worker.py
+  - [criado]  analysis/prl_observables/src/prl_stats_utils.py
+  - [editado] analysis/prl_observables/src/ana_zjets_PRL_merge.py
+  - [editado] analysis/prl_observables/src/ana_zjets_PRL_merge_compare.py
+  - [editado] analysis/prl_observables/src/ana_zjets_PRL_merge_mix.py
+  - [criado]  cmssw_simulation/Run2_2017_UL/MPI_Zjets_MC_UL2017/configs/step0_GEN_seeded_cfg.py
+  - [criado]  tests/unit/test_etapa3_physics.py
+  - [editado] tests/TEST_REPORT.md
+
+[update006] - 2026-12-19
+Resumo:
+  Etapa 4 concluida: criada documentacao hierarquica em `docs/` (`physics_definitions.md`,
+  `statistical_methods.md`, `workflows.md`, `datasets_eos.md`, `reproducibility.md`),
+  atualizados `README.md`, `analysis/README.md`, `data/README.md` e `mc_generation/README.md`,
+  organizados os resultados existentes em `results/campaigns/campaign_001..005/` com
+  `metadata.json` estrito (sem apagar originais), criado `results/legacy/README.md` e
+  `legacy/README.md` com politica `DECISION-001` e criterios de gate (niveis 1-7) no lxplus.
+Arquivos criados/modificados:
+  - [criado]  docs/physics_definitions.md
+  - [criado]  docs/statistical_methods.md
+  - [criado]  docs/workflows.md
+  - [criado]  docs/datasets_eos.md
+  - [criado]  docs/reproducibility.md
+  - [editado] README.md
+  - [editado] analysis/README.md
+  - [editado] data/README.md
+  - [editado] mc_generation/README.md
+  - [criado]  results/campaigns/campaign_001..005/metadata.json (+ copias em summaries/ e tables/)
+  - [criado]  results/legacy/README.md
+  - [criado]  legacy/README.md
+  - [editado] UPDATES.txt, CONTEXT.txt, PROJECT_STATUS.md
+
+[update007] - 2026-12-19
+Resumo:
+  Testes completos com dados sinteticos ("fakes") e auditoria estatica de caminhos,
+  scripts `.sh` e arquivos `.sub`. Corrigida compatibilidade NumPy 2.x (arrays 1D
+  vs escalar 0D) em `extract_sigma_eff.py` (PRL e DPS) e `extract_sigma_2j.py`.
+  Suítes `py_compile` (74 arquivos), `tests/unit/` (12/12) e `run_synthetic_e2e.py`
+  (6/6 suítes com verdade conhecida) aprovadas.
+Arquivos criados/modificados:
+  - [criado]  tests/integration/run_synthetic_e2e.py
+  - [editado] analysis/sigma_eff_prl/src/extract_sigma_eff.py
+  - [editado] analysis/dps_template_fit/src/extract_sigma_2j.py
+  - [editado] analysis/dps_template_fit/src/extract_sigma_eff.py
+  - [editado] tests/TEST_REPORT.md, UPDATES.txt, CONTEXT.txt

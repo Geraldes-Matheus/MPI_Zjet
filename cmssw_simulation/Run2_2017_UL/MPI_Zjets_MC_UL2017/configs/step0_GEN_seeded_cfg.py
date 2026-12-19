@@ -1,0 +1,105 @@
+# -*- coding: utf-8 -*-
+"""Configuração determinística de step0 GEN com seed parametrizada por jobId."""
+
+import json
+import os
+import FWCore.ParameterSet.Config as cms
+from FWCore.ParameterSet.VarParsing import VarParsing
+
+options = VarParsing("analysis")
+options.register(
+    "jobId",
+    int(os.environ.get("CMSSW_JOB_ID", "0")),
+    VarParsing.multiplicity.singleton,
+    VarParsing.varType.int,
+    "ID numerico do job para derivacao deterministica da seed",
+)
+options.register(
+    "baseSeed",
+    12345,
+    VarParsing.multiplicity.singleton,
+    VarParsing.varType.int,
+    "Seed base para calculo deterministico",
+)
+options.register(
+    "inputFile",
+    "file:input_stream.hepmc",
+    VarParsing.multiplicity.singleton,
+    VarParsing.varType.string,
+    "Arquivo HepMC de entrada",
+)
+options.register(
+    "outputFile",
+    "step0_GEN.root",
+    VarParsing.multiplicity.singleton,
+    VarParsing.varType.string,
+    "Arquivo ROOT de saida",
+)
+options.register(
+    "seedMetaOut",
+    "",
+    VarParsing.multiplicity.singleton,
+    VarParsing.varType.string,
+    "Caminho opcional para JSON com metadados da seed",
+)
+options.parseArguments()
+
+initial_seed = (int(options.baseSeed) + 10007 * int(options.jobId)) % 900000000 + 1
+meta_path = options.seedMetaOut or f"seed_metadata_step0_job{int(options.jobId)}.json"
+with open(meta_path, "w") as mf:
+    json.dump(
+        {
+            "job_id": int(options.jobId),
+            "base_seed": int(options.baseSeed),
+            "initial_seed": int(initial_seed),
+            "configuration": "step0_GEN_seeded_cfg.py",
+            "engine": "HepJamesRandom",
+            "modules": ["generatorSmeared"],
+        },
+        mf,
+        indent=2,
+    )
+
+process = cms.Process("GEN")
+
+process.source = cms.Source(
+    "MCFileSource",
+    fileNames=cms.untracked.vstring(options.inputFile),
+    firstRun=cms.untracked.uint32(1),
+    firstLuminosityBlockForEachRun=cms.untracked.VLuminosityBlockID(
+        cms.untracked.LuminosityBlockID(1, 1)
+    ),
+    firstEvent=cms.untracked.uint32(1),
+)
+
+process.maxEvents = cms.untracked.PSet(input=cms.untracked.int32(-1))
+
+process.load("Configuration.StandardSequences.Services_cff")
+process.load("FWCore.MessageService.MessageLogger_cfi")
+process.MessageLogger.cerr.FwkReport.reportEvery = 1000
+process.load("SimGeneral.HepPDTESSource.pythiapdt_cfi")
+
+process.RandomNumberGeneratorService = cms.Service(
+    "RandomNumberGeneratorService",
+    generatorSmeared=cms.PSet(
+        initialSeed=cms.untracked.uint32(initial_seed),
+        engineName=cms.untracked.string("HepJamesRandom"),
+    ),
+)
+
+process.load("IOMC.EventVertexGenerators.VtxSmearedRealistic25ns13TeVEarly2017Collision_cfi")
+process.generatorSmeared = process.VtxSmeared.clone(
+    src=cms.InputTag("source", "generator")
+)
+
+process.load("PhysicsTools.HepMCCandAlgos.genParticles_cfi")
+process.genParticles.src = cms.InputTag("generatorSmeared")
+
+process.out = cms.OutputModule(
+    "PoolOutputModule",
+    fileName=cms.untracked.string(options.outputFile),
+    outputCommands=cms.untracked.vstring("keep *"),
+)
+
+process.p = cms.Path(process.generatorSmeared * process.genParticles)
+process.end = cms.EndPath(process.out)

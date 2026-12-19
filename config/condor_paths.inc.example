@@ -1,0 +1,10 @@
+# Modelo de macros HTCondor (sintaxe nativa .sub; NÃO usar 'export').
+# Copie para config/condor_paths.inc (listado no .gitignore) e use nos .sub com:
+#   include : ../../config/condor_paths.inc
+
+PROJECT_BASE = /afs/cern.ch/user/<CERN_USER>/MPI_Z+jets
+AFS_BASE     = /afs/cern.ch/user/<CERN_USER>/MPI_Z+jets
+EOS_BASE     = /eos/cms/store/group/phys_smp/ec/<CERN_USER>/MPI
+OUTPUT_BASE  = $(AFS_BASE)/output
+LOGS_DIR     = $(OUTPUT_BASE)/logs
+JOB_PACKAGE  = $(PROJECT_BASE)/job_package.tar.gz

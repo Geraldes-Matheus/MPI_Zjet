@@ -1,0 +1,34 @@
+{
+  "campaign_id": "campaign_004",
+  "status": "produced",
+  "git_commit": null,
+  "analysis": "event_mixing_validation",
+  "origin_path": "analysis/mix/plots/validation/plots/",
+  "selection": {
+    "ptz_max": 45.0,
+    "mixing_K": 3,
+    "mixing_N": 1,
+    "n_events": 2447859
+  },
+  "method": {
+    "name": "mixing_diagnostic_suite",
+    "K_eff": 3.00,
+    "VIF_Z": 3.00,
+    "VIF_P": 1.24
+  },
+  "key_results_observed": {
+    "PASS": 71,
+    "WARN": 8,
+    "FAIL": 0,
+    "INFO": 15
+  },
+  "inputs": ["A CONFIRMAR"],
+  "outputs": [
+    "summaries/VAL_summary.json",
+    "summaries/VAL_summary.txt"
+  ],
+  "validation": {
+    "closure": "passed_with_8_warns",
+    "systematics": "pending"
+  }
+}

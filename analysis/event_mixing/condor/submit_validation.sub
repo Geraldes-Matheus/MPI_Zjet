@@ -1,0 +1,35 @@
+# =============================================================================
+# submit_validation.sub (analysis/event_mixing)
+# Submete jobs de validacao do event mixing usando job_package.tar.gz.
+# =============================================================================
+
+include : ../../../config/condor_paths.inc
+
+executable = ../scripts/run_validation.sh
+arguments  = $(WORKER) $(LABEL) $(HEPMC_PATH) $(Process) $(Cluster)
+
+universe = vanilla
+getenv   = False
+
+environment = "VAL_PTZ_PRE=45 VAL_MUVETO=20 VAL_PRE_PT=0 VAL_PRE_NJ=0 VAL_ZJET_VETO_PT=20 VAL_PTZ_CUTS=45,15,10,2"
+
+output = $(LOGS_DIR)/val_$(WORKER)_$(LABEL)_$(Process).$(Cluster).out
+error  = $(LOGS_DIR)/val_$(WORKER)_$(LABEL)_$(Process).$(Cluster).err
+log    = $(LOGS_DIR)/val.$(Cluster).log
+
+transfer_input_files    = ../scripts/run_validation.sh, \
+                          $(JOB_PACKAGE), \
+                          ../../../batch/scripts/worker_bootstrap.sh
+transfer_output_files   = ""
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+
+on_exit_remove = (ExitBySignal == False) && (ExitCode == 0)
+max_retries    = 1
+
+request_cpus   = 1
+request_memory = 8000 MB
+request_disk   = 10 GB
++JobFlavour    = "workday"
+
+queue WORKER, LABEL, HEPMC_PATH from $(PROJECT_BASE)/analysis/mix/job/file_list_validation.txt

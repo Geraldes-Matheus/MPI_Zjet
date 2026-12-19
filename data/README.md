@@ -1,66 +1,22 @@
-# Data
+# `data/` — Referência de Dados e Armazenamento
 
-**No data files are stored in this repository.**
+Os arquivos pesados de entrada e saída (`.hepmc.gz`, `.lhe.gz`, `.root`, `.parquet`) **não são versionados no Git** e ficam armazenados no EOS (`$EOS_BASE`, configurado em `config/cern.env`).
 
-All Monte Carlo samples and CMS data files are stored on EOS CMS at CERN.
-This document describes all datasets and their locations.
-
-Access requires a valid CERN account with CMS computing rights.
+Consulte [`../docs/datasets_eos.md`](../docs/datasets_eos.md) para a lista completa de amostras MC e o checklist de confirmação dos dados reais do CMS.
 
 ---
 
-## EOS Base Path
+## Dados Reais CMS (Run 2017H Low-PU — Status: A CONFIRMAR)
 
-```
-/eos/cms/store/group/phys_smp/ec/mgeralde/MPI/
-```
+Antes de executar ou documentar a análise em dados reais com o **DasAnalysisSystem (DAS)**, confirmar nos logs e ntuples efetivos do Summer Student / DAS:
 
----
-
-## Monte Carlo Samples
-
-### PRD samples — ATLAS A14 tune
-- Generated with `mc_generation/pyhtia8/src/gen_zjets_prd.cc`.  
-- Settings: Pythia8 standalone, `Tune:pp = 21` (ATLAS A14 + NNPDF2.3LO), `WeakSingleBoson:ffbar2gmZ`, Z→μμ, √s = 13 TeV.
-
-|    Sample   |                          Path                                |     Events     |
-|-------------|--------------------------------------------------------------|----------------|
-| PRD MPI on  | `.../Data/MC/Pythia8/prd/on/zjets_prd_mpi_on_{0..9}.hepmc`   | 2M (10 × 200k) |
-| PRD MPI off | `.../Data/MC/Pythia8/prd/off/zjets_prd_mpi_off_{0..9}.hepmc` | 2M (10 × 200k) |
-
-
-### PRL samples — Monash tune
-
-Generated with `mc_generation/pyhtia8/src/gen_zjets_prl.cc`.  
-Settings: Pythia8 standalone, `Tune:pp = 14` (Monash 2013 + NNPDF2.3LO), `WeakSingleBoson:ffbar2gmZ`, Z→μμ, √s = 13 TeV.
-
-|    Sample   |                           Path                               |     Events     |
-|-------------|--------------------------------------------------------------|----------------|
-| PRL MPI on  | `.../Data/MC/Pythia8/prl/on/zjets_prl_mpi_on_{0..9}.hepmc`   | 2M (10 × 200k) |
-| PRL MPI off | `.../Data/MC/Pythia8/prl/off/zjets_prl_mpi_off_{0..9}.hepmc` | 2M (10 × 200k) | 
+- **Primary Dataset ($Z$):** `data/README.md` anterior citava `/DoubleMuon/Run2017H-17Nov2017-v2/MINIAOD`, enquanto o relatório de Summer Student (12 set 2025) cita `/SingleMuon/Run2017H-09Aug2019_UL2017_LowPU-v1/MINIAOD` (**A CONFIRMAR**).
+- **Primary Datasets (Dijet / Mixing):** `/HighEGJet` e `/LowEGJet` (Run2017H Low-PU) (**A CONFIRMAR**).
+- **Luminosidade integrada, triggers e Golden JSON:** relatório cita `219.04 /pb` (**A CONFIRMAR**).
 
 ---
 
-## CMS Data
+## Amostras Monte Carlo
 
-### Run 2017H — Low Pileup
-
-|                     Dataset                 |  Era  |
-|---------------------------------------------|-------|
-| `/DoubleMuon/Run2017H-17Nov2017-v2/MINIAOD` | 2017H |
-
-The 2017H Low-PU run is ideal for MPI studies because the low pileup (⟨μ⟩ ≈ 2)
-minimizes contamination from additional pp interactions in the same bunch crossing,
-making MPI identification cleaner.
-
-Processing framework: DasAnalysisSystem (CMS internal).
-
----
-
-## Access
-
-```bash
-# List EOS directory
-eos ls /eos/cms/store/group/phys_smp/ec/mgeralde/MPI/
-
-```
+- **Pythia8 (`pythia8`):** $Z \to \mu\mu$ (`MPI ON` e `MPI OFF`), $Z$-only e HardQCD em bins de $\hat{p}_T$.
+- **POWHEG + Pythia8:** eventos LHE `Zj` chuveirados com Pythia8.

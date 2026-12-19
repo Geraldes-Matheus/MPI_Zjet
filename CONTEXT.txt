@@ -1,0 +1,48 @@
+# CONTEXT.txt — Memória viva do projeto e da conversa (MPI / DPS em Z+jatos)
+Última atualização: 2026-12-18
+
+## 1. Identidade e Objetivo do Projeto
+- Autor: Matheus Da Costa Geraldes (Mestrado no Brasil, colaboração CMS / CERN).
+- Objetivo central: Estudar MPI/DPS em eventos Z(->mumu)+jatos no MC Pythia8 (e POWHEG+Pythia8) em ambiente onde a verdade é conhecida, extrair f_DPS e sigma_eff por múltiplos métodos, testar a pocket formula (r_15/2), validar o event mixing em MC e preparar a aplicação em dados reais do CMS (Run 2017H Low-PU) via DasAnalysisSystem (DAS).
+- Ambiente de produção: lxplus (CERN), HTCondor, EOS/AFS, Python (numpy/scipy/matplotlib/pyhepmc/fastjet), C++, ROOT, HepMC2, FastJet, CMSSW.
+
+## 2. Referências Verificadas nos PDFs
+1. PRD 93, 054019 (2016) — R. Kumar, M. Bansal, S. Bansal, J. B. Singh (corrigir autoria em `Kumar2016` na nota interna).
+   - POWHEG + Pythia8 (ATLAS A14), 13 TeV, Z->mumu (pT>20, |eta|<2.5, 60<m<120), jatos carregados anti-kT R=0.5, |eta|<2, pT>20 (e 5/10/15 na Fig. 7).
+   - Corte pT_Z < 10 GeV amplia 3-4x a sensibilidade da multiplicidade de jatos, mas reduz sensibilidade de Delta pT^rel e Delta S.
+2. PRL 132, 041901 (2024) + Supplementary Material — J. R. Andersen, P. F. Monni, L. Rottoli, G. P. Salam, A. Soto-Ontoso.
+   - Z->mumu (pT>27, |eta|<2.5, 66<m<116), 13.6 TeV, pT_Z < 2 GeV (cz2).
+   - Eq. 5: <n(ptj,min)>^pure-MPI = ON - OFF; sigma_eff = sigma_jet / <n>_pure (~30 mb no Pythia min-bias).
+   - Eq. 6 / Fig. 4: r_15/2 = n_pure(cz15)/n_pure(cz2). Desvio de 25-30% no dShower vem de **interconexão perturbativa** (g->qqbar, Fig. 1b), NÃO de color reconnection não-perturbativo; Pythia8+MiNNLO é consistente com 1.
+   - Figs. 3-4: anti-kT R=0.4 com subtração de área (sem |y_j| na Fig. 4). Fig. 5 (e Fig. 11): charged-track jets (pT>0.5, |eta|<2.4), sqrt(pT1*pT2) > 9*f_chg (f_chg=0.65), pT2 > 0.6*pT1.
+3. CMS JHEP 10 (2021) 176 (arXiv:2105.14511) — "Study of Z boson plus jets events using variables sensitive to double-parton scattering in pp collisions at 13 TeV".
+4. Relatório Summer Student (12 set 2025) — Matheus Da Costa Geraldes (orient. P. L. S. Connor, A. Mehta, K. Cormier).
+   - Event mixing em CMS Run2017H Low-PU via DAS (`applyPVshift`, `applyEventMixing`, `getDPSobservable`). Nota: Fig. 7(a) do relatório mostra plot de Kumar et al. [2], embora a legenda cite CMS [1].
+
+## 3. Decisões Arquiteturais Ativas (ver DECISIONS.md)
+- DECISION-001: Classificação em 4 categorias (principal, validacao, experimental, legado) baseada em função e dependências; pasta `legacy/` única na raiz.
+- DECISION-002: `analysis/common/` apenas para biblioteca pura (sem workers Condor); jobs Condor empacotarão `analysis/` + `config/` em `job_package.tar.gz`.
+- DECISION-003: Separação explícita de seleções (PRD vs PRL vs CMS DAS) e consistência estrita eq2 vs ge2; propagação geral de covariância Var(sigma_eff) = grad(g)^T C grad(g).
+- DECISION-004: Paths pessoais fora do Git (`config/*.example` no Git; `config/cern.env` e `config/condor_paths.inc` no `.gitignore`).
+- DECISION-005: `.gitignore` seletivo preservando `*.xsec.json`, `*.mix.json`, JSONs de resultados e `step2_DIGI_RAW_cfg.py`; `.yoda` avaliados caso a caso.
+- DECISION-006: Resultados por campanha (`results/campaigns/campaign_XXX/`) com `metadata.json` rigoroso (sem suposições) e relatório `tests/TEST_REPORT.md` em 9 níveis.
+
+## 4. Pendências Críticas de Física e Código (Resumo)
+- POWHEG+Pythia8 shower: os 3 arquivos C++ definem `POWHEG:*` sem incluir `PowhegHooks.h` nem `setUserHooksPtr(...)` (auditar antes de alterar produção).
+- `fit_prd/extract_sigma_eff.py`: inconsistência eq2 (R, sigma_B) vs ge2 (JSON padrão), dR sem pesos e falta de propagação de delta(f_DPS) e delta(sigma_B).
+- `fit_prd/fit_fdps.py`: `rate_fit` trata f0 como exato; plot usa EDGES do módulo em vez do `.npz`.
+- `prl`: sobre-subtração de rho full-particle em jatos carregados (`ana_zjets_MPIobs_prl.py` e `features`); divergência entre standalone e `PRL_worker`; erros sem N_eff / sum(wn)^2 / correlação cz2-cz15.
+- `analysis/mix/src/extract_sigma_eff.py`: bug de grid padrão + crash de 5-tupla sem `--partials`; `ana_onoffmix_merge.py` (1/Delta) e `compare_mpi_dps.py` (on-off de densidades unitárias).
+- `calc_sigma_second_scatter.py`: não filtra `mpi=on/off` na pasta HardQCD.
+- CMSSW `step0_GEN_cfg.py`: `initialSeed=12345` fixo para todos os jobs.
+- Datasets CMS (`data/README.md`): confirmar Primary Dataset (`/DoubleMuon/` vs `/SingleMuon/` + `HighEGJet`/`LowEGJet`), triggers, runs, Golden JSON e overlap.
+
+## 5. Log Resumido de Sessão / Q&As
+- [2026-12-18] Auditoria completa dos 4 PDFs e do repositório `MPI_Zjet`. Usuário revisou os 8 grupos de problemas, validou a estrutura com ajustes (inventário prévio, `common/` puro, empacotamento Condor, `legacy/` único, metadados rigorosos de campanha, `CHANGELOG/UPDATES/CONTEXT/PROJECT_STATUS/DECISIONS`, testes em 9 níveis) e autorizou iniciar a implementação pelas Etapas 0 e 1 (sem mover arquivos ainda).
+- [2026-12-18] Etapas 0 e 1 concluídas (`update001`): criados `UPDATES.txt`, `CONTEXT.txt`, `PROJECT_STATUS.md`, `DECISIONS.md`, `config/`, `docs/inventory.md`, `docs/audit_comparisons.md` e `.gitignore` seletivo.
+- [2026-12-18] Etapa 2 Parte 1 concluída (`update002`): criada biblioteca pura `analysis/common/` (physics, statistics, io, plotting), empacotamento Condor `batch/` (`job_package.tar.gz`), migração incremental de `analysis/sigma_eff_prl/` (sem remover `analysis/MC/src/sigma_eff_prl/`) e `tests/` em 9 níveis (`tests/unit/test_common_modules.py` + `tests/TEST_REPORT.md`). Próxima etapa: migrar `event_mixing/` e `dps_template_fit/` (Etapa 2 Parte 2).
+- [2026-12-19] Etapa 2 Parte 2 concluída (`update003`): promovido `onoff_common.py` para `analysis/common/io/`, migrados `analysis/event_mixing/` (com testes de integração corrigidos em `tests/integration/`) e `analysis/dps_template_fit/` (`extract_sigma_eff.py` com consistência estrita `eq2`/`ge2` e propagação por covariância; `fit_fdps.py` lendo `edge_*` do `.npz`). Próxima etapa: migrar `prd_observables/`, `prl_observables/`, `mc_generation/`, `cmssw_simulation/` e `experimental/machine_learning/` (Etapa 2 Parte 3).
+- [2026-12-19] Etapa 2 Parte 3 concluída (`update004`): unificado `prepare_hepmc_list.sh`, migrados `analysis/prd_observables/`, `analysis/prl_observables/`, `analysis/data_das/`, `analysis/experimental/` (ML + `calc_sigma_second_scatter.py` com `--mpi on|off` validado) e `mc_generation/validation/`. Próxima etapa: Etapa 3 (auditoria física/estatística: `PowhegHooks`, `rate_fit` f0, PRL `rho`/erros/cz2-cz15, CMSSW seed, e correção de scripts quebrados em `mc_generation/`).
+- [2026-12-19] Etapa 3 concluída (`update005`): criada auditoria `docs/physics_audit_etapa3.md`, harness isolado `PowhegHooks` (`tests/physics/powheg_hooks_validation/`), propagação conjunta de `f0` no `rate_fit` (`fit_fdps.py`), `rho_chg` em `ana_zjets_features_worker.py`, correções item-a-item no pipeline PRL (`prl_stats_utils.py`, `N_eff`, cumulativa por evento, `fig4_ally`, `fig5_cls_sumw_highpt`, `r_15/2` correlacionado), `step0_GEN_seeded_cfg.py` e `tests/unit/test_etapa3_physics.py`. Próxima etapa: Etapa 4 (documentação final `docs/` + `README.md`, organização de `results/campaigns/`, correção/documentação de `mc_generation/` e limpeza final).
+- [2026-12-19] Etapa 4 concluída (`update006`): criada documentação hierárquica em `docs/` (`physics_definitions.md`, `statistical_methods.md`, `workflows.md`, `datasets_eos.md`, `reproducibility.md`), atualizados `README.md`, `analysis/README.md`, `data/README.md` e `mc_generation/README.md`, populado `results/campaigns/campaign_001..005/` com `metadata.json` estrito (preservando originais), criados `results/legacy/README.md` e `legacy/README.md` com critérios de gate (níveis 1–7) para transição no `lxplus`. Reestruturação completa (Etapas 0–4).
+- [2026-12-19] Testes com dados sintéticos concluídos (`update007`): criada suíte `tests/integration/run_synthetic_e2e.py` (6/6 suítes PASS: auditoria de `10 .sub`, `14 .sh`, `config/paths.py` e 0 hardcodes; `sigma_eff_prl` recuperando `29.78 mb` / `r15/2=1.000`; `dps_template_fit` recuperando `f_DPS=0.799` / `30.20 mb` + guarda `eq2/ge2`; `event_mixing`; `prd`/`prl` merges; `check_lhe_zjets.py`). Corrigido cast escalar NumPy 2.x em `extract_sigma_eff.py` e `extract_sigma_2j.py`. `py_compile` (74 arquivos) e `tests/unit/` (12/12) aprovados; testes dependentes de `pyhepmc`/`fastjet`/HTCondor seguem pendentes para o `lxplus`.

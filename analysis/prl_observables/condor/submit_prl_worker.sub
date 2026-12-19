@@ -1,0 +1,32 @@
+# =============================================================================
+# submit_prl_worker.sub (analysis/prl_observables)
+# =============================================================================
+
+include : ../../../config/condor_paths.inc
+
+executable = ../scripts/run_prl_worker.sh
+arguments  = $(LABEL) $(HEPMC_PATH) $(Process) $(Cluster)
+
+universe = vanilla
+getenv   = False
+
+output = $(LOGS_DIR)/prl_$(LABEL)_$(Process).$(Cluster).out
+error  = $(LOGS_DIR)/prl_$(LABEL)_$(Process).$(Cluster).err
+log    = $(LOGS_DIR)/prl.$(Cluster).log
+
+transfer_input_files    = ../scripts/run_prl_worker.sh, \
+                          $(JOB_PACKAGE), \
+                          ../../../batch/scripts/worker_bootstrap.sh
+transfer_output_files   = ""
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+
+on_exit_remove = (ExitBySignal == False) && (ExitCode == 0)
+max_retries    = 1
+
+request_cpus   = 1
+request_memory = 8000 MB
+request_disk   = 10 GB
++JobFlavour    = "workday"
+
+queue LABEL, HEPMC_PATH from $(PROJECT_BASE)/analysis/MC/jobs/file_list_all.txt

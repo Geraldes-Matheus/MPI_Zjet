@@ -1,0 +1,25 @@
+{
+  "campaign_id": "campaign_005",
+  "status": "produced",
+  "git_commit": null,
+  "analysis": "fit_mpi_dps_and_prd_tables",
+  "origin_path": "analysis/mix/plots/fit_mpi_dps/ e results/tables/",
+  "selection": {
+    "jet_radius": "A CONFIRMAR",
+    "observables_in_fit_mpi_dps": 16
+  },
+  "method": {
+    "name": "template_fit_and_event_yield_tables"
+  },
+  "notes": "fit_mpi_dps_summary.txt mostra boa descricao em ds_cz10 (chi2/ndof=0.85) e ds_cz2 (0.43), mas tensao em dptrel_cz10/dphijj_cz10/ptj1_cz10. tables/statistics_summary.txt contem yields unweighted (~7.8M ON) e tables/98.txt contem yields weighted POWHEG (~2.2e10 sum_w).",
+  "inputs": ["A CONFIRMAR"],
+  "outputs": [
+    "summaries/fit_mpi_dps_summary.txt",
+    "tables/statistics_summary.txt",
+    "tables/98.txt"
+  ],
+  "validation": {
+    "closure": "pending",
+    "systematics": "pending"
+  }
+}

@@ -25,6 +25,21 @@ results/final/
 *.png
 *.pdf
 
+# Dados gerados / binários grandes (regeneráveis)
+*.hepmc.gz
+*.lhe.gz
+*.parquet
+job_package.tar.gz
+
+# Configurações locais / pessoais (use os *.example como modelo)
+config/cern.env
+config/condor_paths.inc
+
+# NOTA (DECISION-005):
+# - *.xsec.json, *.mix.json e JSONs de resultados científicos NÃO são ignorados (metadados de reprodutibilidade).
+# - cmssw_simulation/.../step2_DIGI_RAW_cfg.py é preservado intencionalmente.
+# - *.yoda (ex.: tests/rivet/teste_{on,off}.yoda, 15 MB cada) está em avaliação individual.
+
 # Ambiente local
 environment/
 *.swp
@@ -32,4 +47,3 @@ environment/
 *.npz
 .ipynb_checkpoints/
 *.bak*
-.ipynb_checkpoints/

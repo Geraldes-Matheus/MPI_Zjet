@@ -1,0 +1,31 @@
+# =============================================================================
+# submit_sigma_jet.sub (analysis/sigma_eff_prl)
+# Submete jobs do sigma_jet_worker.py usando job_package.tar.gz.
+# =============================================================================
+
+include : ../../../config/condor_paths.inc
+
+universe   = vanilla
+getenv     = False
+
+executable = ../scripts/run_sigma_jet.sh
+arguments  = $(filepath) $(ProcId) $(ClusterId)
+
+transfer_input_files    = ../scripts/run_sigma_jet.sh, \
+                          $(JOB_PACKAGE), \
+                          ../../../batch/scripts/worker_bootstrap.sh
+transfer_output_files   = ""
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+
+output = $(LOGS_DIR)/sjet_$(ClusterId).$(ProcId).out
+error  = $(LOGS_DIR)/sjet_$(ClusterId).$(ProcId).err
+log    = $(LOGS_DIR)/sjet_$(ClusterId).log
+
+request_cpus   = 1
+request_memory = 8000 MB
++JobFlavour    = "longlunch"
+max_retries    = 1
+on_exit_remove = (ExitBySignal == False) && (ExitCode == 0)
+
+queue filepath from $(PROJECT_BASE)/analysis/MC/src/sigma_eff_prl/files_sjet.txt

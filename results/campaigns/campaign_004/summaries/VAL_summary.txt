@@ -1,0 +1,192 @@
+RESUMO DA VALIDACAO DO EVENT MIXING
+==============================================================================
+[PASS] n_eventos lidos == n_output_events do mix.json
+        2447859 vs 2447859
+[PASS] cada evento tem exatamente 1 vertice de Z (status 21)
+        hist [0,1,2,3,4+] = [0, 2447859, 0, 0, 0]
+[PASS] cada evento tem exatamente N=1 vertices de parceiro (status 31)
+        hist [0..4,5+] = [0, 2447859, 0, 0, 0, 0]
+[PASS] soma dos pesos == z_weight_sum * sigma_sel^N / N!
+        soma = 1.98509e+06, esperado = 1.98509e+06, desvio rel = 1.4e-13
+[PASS] pesos finitos e positivos
+        0 invalidos
+[INFO] pesos uniformes
+        min = 0.808406, max = 0.812831 (nao uniformes so e' esperado se o w_Z do Z-only variar)
+[PASS] pT(Z) < corte do mixer (VAL_PTZ_PRE)
+        0 violacoes
+[PASS] lado Z sem jato acima do veto
+        0 violacoes
+[PASS] parceiros sem muon acima do veto
+        0 violacoes
+[PASS] parceiros passam no prefiltro (se ligado)
+        0 violacoes
+[PASS] Z identificavel em todo evento
+        0 violacoes
+[INFO] reuso do Z
+        K efetivo = 3.00 copias por Z, VIF_Z = 3.00, maximo = 3
+[PASS] reuso dos parceiros
+        unicos/sorteios = 0.890, VIF_P = 1.24, maximo = 7 (VIF alto = poucos parceiros distintos)
+[PASS] [gerador] dphi(Z, jato lider do parceiro) plano
+        chi2/ndf = 4.8/19 = 0.25 (VIF_Z=3.0)
+[PASS] [gerador] <cos dphi(Z,j)> = 0
+        z = -0.12 (-0.0001 +- 0.0008)
+[PASS] [gerador] <cos 2dphi(Z,j)> = 0
+        z = -0.54 (-0.0004 +- 0.0008)
+[PASS] [gerador] correlacao de Pearson pT(Z) x pT(j1 do parceiro) = 0
+        z = +0.33 (r = +0.0004)
+[PASS] [gerador] correlacao de Pearson eta(Z) x eta(j1 do parceiro) = 0
+        z = +0.77 (r = +0.0009)
+[PASS] [Z-side] mix vs Zonly(veto, pTZ<corte): ptz
+        chi2/ndf = 8.5/14 = 0.61 
+[PASS] [Z-side] mix vs Zonly(veto, pTZ<corte): ptzlow
+        chi2/ndf = 34.7/29 = 1.20 
+[PASS] [Z-side] mix vs Zonly(veto, pTZ<corte): etaz
+        chi2/ndf = 38.1/49 = 0.78 
+[PASS] [Z-side] mix vs Zonly(veto, pTZ<corte): phiz
+        chi2/ndf = 16.8/23 = 0.73 
+[PASS] [Z-side] mix vs Zonly(veto, pTZ<corte): mass
+        chi2/ndf = 47.6/39 = 1.22 
+[PASS] [Z-side] mix vs Zonly(veto, pTZ<corte): mu1pt
+        chi2/ndf = 47.0/24 = 1.96 
+[PASS] [Z-side] mix vs Zonly(veto, pTZ<corte): mu2pt
+        chi2/ndf = 11.7/16 = 0.73 
+[PASS] [Z-side] eventos mix sem vertice de Z unico
+        0
+[PASS] [dijet-side] mix vs DijetOnly ponderado: ptj1
+        chi2/ndf = 42.1/48 = 0.88 
+[PASS] [dijet-side] mix vs DijetOnly ponderado: ptj2
+        chi2/ndf = 32.0/48 = 0.67 
+[PASS] [dijet-side] mix vs DijetOnly ponderado: etaj1
+        chi2/ndf = 39.8/45 = 0.88 
+[PASS] [dijet-side] mix vs DijetOnly ponderado: etaj2
+        chi2/ndf = 33.6/45 = 0.75 
+[PASS] [dijet-side] mix vs DijetOnly ponderado: dphi_jj
+        chi2/ndf = 24.1/19 = 1.27 
+[PASS] [dijet-side] mix vs DijetOnly ponderado: mjj
+        chi2/ndf = 40.6/49 = 0.83 
+[PASS] [normalizacao] sigma_sel do mix == soma dos bins do dijet-only
+        mix 2.4329 mb, dijet-only 2.432 mb, desvio +0.03% (z = +1.2)
+[PASS] [normalizacao] sigma_jet(pT>10, |eta|<2): mix/dijet-only
+        razao = 0.9994 +- 0.0010 (z = -0.6); esperado 1 para N=1
+[PASS] [normalizacao] sigma_jet(pT>15, |eta|<2): mix/dijet-only
+        razao = 0.9996 +- 0.0013 (z = -0.3); esperado 1 para N=1
+[PASS] [normalizacao] sigma_jet(pT>20, |eta|<2): mix/dijet-only
+        razao = 0.9970 +- 0.0018 (z = -1.7); esperado 1 para N=1
+[PASS] [normalizacao] sigma_jet(pT>30, |eta|<2): mix/dijet-only
+        razao = 0.9950 +- 0.0026 (z = -1.9); esperado 1 para N=1
+[PASS] [normalizacao] sigma_jet(pT>50, |eta|<2): mix/dijet-only
+        razao = 0.9894 +- 0.0065 (z = -1.6); esperado 1 para N=1
+[INFO] [funil] on
+        lidos 6,000,000 -> Z 2,398,350 (40.0%) -> Z+>=2 jatos 114,246 (4.8% dos Z, 1.90% dos lidos) | all: 114246, ptz45: 44501, ptz15: 9855, ptz10: 5948, ptz2: 488
+[INFO] [funil] off
+        lidos 6,000,000 -> Z 2,396,958 (39.9%) -> Z+>=2 jatos 84,205 (3.5% dos Z, 1.40% dos lidos) | all: 84205, ptz45: 24135, ptz15: 3100, ptz10: 1416, ptz2: 49
+[INFO] [funil] mix
+        lidos 2,447,859 -> Z 2,247,453 (91.8%) -> Z+>=2 jatos 92,879 (4.1% dos Z, 3.79% dos lidos) | all: 92879, ptz45: 92879, ptz15: 66476, ptz10: 48804, ptz2: 5916 | no mix, 'lidos' conta as K copias de cada Z
+[INFO] [analise all] controle de poder, on
+        chi2/ndf plano = 20133.9, <cos dphi(Z,JJ)> = -0.789 (z = 618)
+[INFO] [analise all] controle de poder, off
+        chi2/ndf plano = 36933.5, <cos dphi(Z,JJ)> = -0.871 (z = 816)
+[PASS] [analise all] mix (clusterizacao SEPARADA): dphi(Z,JJ) plano
+        chi2/ndf = 6.7/19 = 0.35 (VIF=3.0)
+[PASS] [analise all] mix (clusterizacao SEPARADA): <cos dphi(Z,JJ)> = 0
+        z = -0.24 (-0.0010 +- 0.0042)
+[PASS] [analise all] mix (clusterizacao SEPARADA): <cos 2dphi(Z,JJ)> = 0
+        z = -0.52 (-0.0022 +- 0.0042)
+[PASS] [analise all] mix (clusterizacao SEPARADA): Pearson(pTZ, pTJJ) = 0
+        z = -0.47 (r = -0.0027)
+[WARN] [analise all] mix: dphi(Z,JJ) plano
+        chi2/ndf = 53.9/19 = 2.84 (VIF=3.0)
+[WARN] [analise all] mix: <cos dphi(Z,JJ)> = 0
+        z = -6.78 (-0.0272 +- 0.0040) [rebaixado FAIL->WARN: a clusterizacao SEPARADA passa => sobreposicao Z-lado/parceiro]
+[PASS] [analise all] mix: <cos 2dphi(Z,JJ)> = 0
+        z = -0.42 (-0.0017 +- 0.0040)
+[WARN] [analise all] mix: Pearson(pTZ, pTJJ) = 0
+        z = +4.91 (r = +0.0279) [rebaixado FAIL->WARN: a clusterizacao SEPARADA passa => sobreposicao Z-lado/parceiro]
+[INFO] [analise ptz45] controle de poder, on
+        chi2/ndf plano = 2476.1, <cos dphi(Z,JJ)> = -0.591 (z = 217)
+[INFO] [analise ptz45] controle de poder, off
+        chi2/ndf plano = 3361.0, <cos dphi(Z,JJ)> = -0.732 (z = 249)
+[PASS] [analise ptz45] mix (clusterizacao SEPARADA): dphi(Z,JJ) plano
+        chi2/ndf = 6.7/19 = 0.35 (VIF=3.0)
+[PASS] [analise ptz45] mix (clusterizacao SEPARADA): <cos dphi(Z,JJ)> = 0
+        z = -0.24 (-0.0010 +- 0.0042)
+[PASS] [analise ptz45] mix (clusterizacao SEPARADA): <cos 2dphi(Z,JJ)> = 0
+        z = -0.52 (-0.0022 +- 0.0042)
+[PASS] [analise ptz45] mix (clusterizacao SEPARADA): Pearson(pTZ, pTJJ) = 0
+        z = -0.47 (r = -0.0027)
+[WARN] [analise ptz45] mix: dphi(Z,JJ) plano
+        chi2/ndf = 53.9/19 = 2.84 (VIF=3.0)
+[WARN] [analise ptz45] mix: <cos dphi(Z,JJ)> = 0
+        z = -6.78 (-0.0272 +- 0.0040) [rebaixado FAIL->WARN: a clusterizacao SEPARADA passa => sobreposicao Z-lado/parceiro]
+[PASS] [analise ptz45] mix: <cos 2dphi(Z,JJ)> = 0
+        z = -0.42 (-0.0017 +- 0.0040)
+[WARN] [analise ptz45] mix: Pearson(pTZ, pTJJ) = 0
+        z = +4.91 (r = +0.0279) [rebaixado FAIL->WARN: a clusterizacao SEPARADA passa => sobreposicao Z-lado/parceiro]
+[INFO] [analise ptz15] controle de poder, on
+        chi2/ndf plano = 41.2, <cos dphi(Z,JJ)> = -0.191 (z = 27)
+[INFO] [analise ptz15] controle de poder, off
+        chi2/ndf plano = 71.5, <cos dphi(Z,JJ)> = -0.418 (z = 36)
+[PASS] [analise ptz15] mix (clusterizacao SEPARADA): dphi(Z,JJ) plano
+        chi2/ndf = 4.5/19 = 0.24 (VIF=3.0)
+[PASS] [analise ptz15] mix (clusterizacao SEPARADA): <cos dphi(Z,JJ)> = 0
+        z = -0.30 (-0.0015 +- 0.0048)
+[PASS] [analise ptz15] mix (clusterizacao SEPARADA): <cos 2dphi(Z,JJ)> = 0
+        z = -0.28 (-0.0013 +- 0.0048)
+[PASS] [analise ptz15] mix (clusterizacao SEPARADA): Pearson(pTZ, pTJJ) = 0
+        z = -0.81 (r = -0.0055)
+[PASS] [analise ptz15] mix: dphi(Z,JJ) plano
+        chi2/ndf = 14.7/19 = 0.77 (VIF=3.0)
+[PASS] [analise ptz15] mix: <cos dphi(Z,JJ)> = 0
+        z = -2.72 (-0.0129 +- 0.0047)
+[PASS] [analise ptz15] mix: <cos 2dphi(Z,JJ)> = 0
+        z = -0.52 (-0.0025 +- 0.0047)
+[PASS] [analise ptz15] mix: Pearson(pTZ, pTJJ) = 0
+        z = +0.16 (r = +0.0011)
+[INFO] [analise ptz10] controle de poder, on
+        chi2/ndf plano = 9.0, <cos dphi(Z,JJ)> = -0.107 (z = 12)
+[INFO] [analise ptz10] controle de poder, off
+        chi2/ndf plano = 18.8, <cos dphi(Z,JJ)> = -0.310 (z = 18)
+[PASS] [analise ptz10] mix (clusterizacao SEPARADA): dphi(Z,JJ) plano
+        chi2/ndf = 5.4/19 = 0.28 (VIF=3.0)
+[PASS] [analise ptz10] mix (clusterizacao SEPARADA): <cos dphi(Z,JJ)> = 0
+        z = -0.57 (-0.0032 +- 0.0056)
+[PASS] [analise ptz10] mix (clusterizacao SEPARADA): <cos 2dphi(Z,JJ)> = 0
+        z = -0.42 (-0.0024 +- 0.0056)
+[PASS] [analise ptz10] mix (clusterizacao SEPARADA): Pearson(pTZ, pTJJ) = 0
+        z = -0.77 (r = -0.0062)
+[PASS] [analise ptz10] mix: dphi(Z,JJ) plano
+        chi2/ndf = 8.9/19 = 0.47 (VIF=3.0)
+[PASS] [analise ptz10] mix: <cos dphi(Z,JJ)> = 0
+        z = -1.77 (-0.0098 +- 0.0055)
+[PASS] [analise ptz10] mix: <cos 2dphi(Z,JJ)> = 0
+        z = -0.50 (-0.0028 +- 0.0055)
+[PASS] [analise ptz10] mix: Pearson(pTZ, pTJJ) = 0
+        z = -0.63 (r = -0.0049)
+[INFO] [analise ptz2] controle de poder, on
+        chi2/ndf plano = 0.7, <cos dphi(Z,JJ)> = -0.050 (z = 2)
+[WARN] [analise ptz2] on tambem parece plano
+        o teste de independencia nao tem poder neste cenario
+[INFO] [analise ptz2] controle de poder, off
+        chi2/ndf plano = 0.4, <cos dphi(Z,JJ)> = -0.156 (z = 2)
+[WARN] [analise ptz2] off tambem parece plano
+        o teste de independencia nao tem poder neste cenario
+[PASS] [analise ptz2] mix (clusterizacao SEPARADA): dphi(Z,JJ) plano
+        chi2/ndf = 7.2/19 = 0.38 (VIF=3.0)
+[PASS] [analise ptz2] mix (clusterizacao SEPARADA): <cos dphi(Z,JJ)> = 0
+        z = +0.13 (+0.0020 +- 0.0160)
+[PASS] [analise ptz2] mix (clusterizacao SEPARADA): <cos 2dphi(Z,JJ)> = 0
+        z = -0.13 (-0.0020 +- 0.0161)
+[PASS] [analise ptz2] mix (clusterizacao SEPARADA): Pearson(pTZ, pTJJ) = 0
+        z = -0.02 (r = -0.0005)
+[PASS] [analise ptz2] mix: dphi(Z,JJ) plano
+        chi2/ndf = 9.5/19 = 0.50 (VIF=3.0)
+[PASS] [analise ptz2] mix: <cos dphi(Z,JJ)> = 0
+        z = +0.01 (+0.0001 +- 0.0159)
+[PASS] [analise ptz2] mix: <cos 2dphi(Z,JJ)> = 0
+        z = -0.18 (-0.0030 +- 0.0160)
+[PASS] [analise ptz2] mix: Pearson(pTZ, pTJJ) = 0
+        z = +0.10 (r = +0.0022)
+[PASS] [analise ptz15] mix: pTZ x pTJJ fatoriza (H = marg x marg)
+        chi2/ndf = 12.3/22 = 0.56 (celulas com erro rel < 50%)
+==============================================================================
+PASS 71 | WARN 8 | FAIL 0 | INFO 15

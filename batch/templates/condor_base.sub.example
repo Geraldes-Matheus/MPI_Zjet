@@ -1,0 +1,32 @@
+# =============================================================================
+# condor_base.sub.example
+# Template de referencia para submissoes HTCondor usando job_package.tar.gz
+# e config/condor_paths.inc (DECISION-002 e DECISION-004).
+# =============================================================================
+
+include : ../../config/condor_paths.inc
+
+universe   = vanilla
+getenv     = False
+
+executable = run_worker.sh
+arguments  = $(ARG1) $(Process) $(Cluster)
+
+transfer_input_files    = $(JOB_PACKAGE), ../../batch/scripts/worker_bootstrap.sh
+transfer_output_files   = ""
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+
+output = $(LOGS_DIR)/job_$(Cluster)_$(Process).out
+error  = $(LOGS_DIR)/job_$(Cluster)_$(Process).err
+log    = $(LOGS_DIR)/job_$(Cluster).log
+
+on_exit_remove = (ExitBySignal == False) && (ExitCode == 0)
+max_retries    = 1
+
+request_cpus   = 1
+request_memory = 8000 MB
+request_disk   = 10 GB
++JobFlavour    = "workday"
+
+# queue ARG1 from file_list.txt

@@ -1,0 +1,37 @@
+# =============================================================================
+# submit_sigma_eff.sub (analysis/sigma_eff_prl)
+# Submete jobs do ana_sigma_eff_worker.py usando job_package.tar.gz.
+# Antes de submeter:
+#   1) Copie config/condor_paths.inc.example -> config/condor_paths.inc
+#   2) Gere o pacote: bash batch/scripts/build_job_package.sh --include-local-env
+#   3) condor_submit analysis/sigma_eff_prl/condor/submit_sigma_eff.sub
+# =============================================================================
+
+include : ../../../config/condor_paths.inc
+
+executable = ../scripts/run_sigma_eff.sh
+arguments  = $(LABEL) $(HEPMC_PATH) $(Process) $(Cluster)
+
+universe = vanilla
+getenv   = False
+
+output = $(LOGS_DIR)/sigeff_$(LABEL)_$(Process).$(Cluster).out
+error  = $(LOGS_DIR)/sigeff_$(LABEL)_$(Process).$(Cluster).err
+log    = $(LOGS_DIR)/sigeff.$(Cluster).log
+
+transfer_input_files    = ../scripts/run_sigma_eff.sh, \
+                          $(JOB_PACKAGE), \
+                          ../../../batch/scripts/worker_bootstrap.sh
+transfer_output_files   = ""
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+
+on_exit_remove = (ExitBySignal == False) && (ExitCode == 0)
+max_retries    = 1
+
+request_cpus   = 1
+request_memory = 8000 MB
+request_disk   = 10 GB
++JobFlavour    = "workday"
+
+queue LABEL, HEPMC_PATH from $(PROJECT_BASE)/analysis/MC/jobs/file_list_all.txt
