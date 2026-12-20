@@ -80,8 +80,9 @@ tar -xzf gridpack.tgz
 rm -f gridpack.tgz
 
 if [ "$DISABLE_RWL" -eq 1 ]; then
-    echo "Desativando reweighting extra (rwl_file) na copia local de powheg.input..."
+    echo "Desativando reweighting extra (rwl_file e bloco extra weights do runcmsgrid.sh)..."
     sed -i -E '/^(rwl_file|rwl_group_events|rwl_format_rwgt|lhapdf6maxsets|storeinfo_rwgt|compute_rwgt)\b/d' powheg.input
+    sed -i 's/MINNLO="true"/MINNLO="false"/g' runcmsgrid.sh
 fi
 
 RUN_LHE_CMD="unset PYTHONHOME PYTHONPATH; ./runcmsgrid.sh ${NEVENTS} ${LHE_SEED} 1"

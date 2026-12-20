@@ -257,3 +257,18 @@ Arquivos criados/modificados:
   - [criado]  mc_generation/powheg/scripts/run_minnlo_pythia_cp5.sh
   - [criado]  mc_generation/powheg/condor/submit_minnlo_cp5.sub
   - [editado] tests/integration/run_synthetic_e2e.py, PROJECT_STATUS.md, UPDATES.txt, CONTEXT.txt
+
+[update011] - 2026-12-20
+Resumo:
+  Correcoes pos-piloto MiNNLO + CP5 (job 4884730):
+  (1) `compile_shower_minnlo_cp5.sh` agora resolve `pythia8-config` / `PYTHIA8_BASE`
+  e `HEPMC_BASE` no `CMSSW_13_3_3` (em vez de `scram tool tag ... INCLUDE`);
+  (2) `run_minnlo_pythia_cp5.sh` desativa `MINNLO="true"` -> `"false"` na copia local
+  de `runcmsgrid.sh` quando `DISABLE_RWL=1`, evitando os 44 reweightings extras que
+  consumiam ~97% do tempo mantendo `minnlo 1` intacto em `powheg.input`;
+  (3) `submit_minnlo_cp5.sub` ajustado para `request_memory = 2500 MB`, `request_disk = 4 GB`.
+Arquivos criados/modificados:
+  - [editado] mc_generation/pythia8/scripts/compile_shower_minnlo_cp5.sh
+  - [editado] mc_generation/powheg/scripts/run_minnlo_pythia_cp5.sh
+  - [editado] mc_generation/powheg/condor/submit_minnlo_cp5.sub
+  - [editado] UPDATES.txt, CONTEXT.txt
