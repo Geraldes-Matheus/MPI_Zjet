@@ -7,20 +7,28 @@
 #   1) Garanta config/condor_paths.inc e config/cern.env configurados
 #   2) bash batch/scripts/build_job_package.sh --include-local-env
 #   3) cd mc_generation/powheg/condor && condor_submit submit_minnlo_cp5.sub
+#
+# Lotes para 40M (2000 jobs x 20000 eventos) sem repetir seeds (GLOBAL_ID):
+#   Lote 1 ( 2M): JOB_OFFSET = 0     | queue 100  (GLOBAL_ID 0..99)
+#   Lote 2 ( 8M): JOB_OFFSET = 100   | queue 400  (GLOBAL_ID 100..499)
+#   Lote 3 (10M): JOB_OFFSET = 500   | queue 500  (GLOBAL_ID 500..999)
+#   Lote 4 (10M): JOB_OFFSET = 1000  | queue 500  (GLOBAL_ID 1000..1499)
+#   Lote 5 (10M): JOB_OFFSET = 1500  | queue 500  (GLOBAL_ID 1500..1999)
 # =============================================================================
 
 include : ../../../config/condor_paths.inc
 
 executable = ../scripts/run_minnlo_pythia_cp5.sh
-NEVENTS    = 2000
-arguments  = $(Process) $(NEVENTS) $(Cluster)
+NEVENTS    = 20000
+JOB_OFFSET = 0
+arguments  = $(Process) $(NEVENTS) $(Cluster) $(JOB_OFFSET)
 
 universe = vanilla
 getenv   = False
 
-output = $(LOGS_DIR)/minnlo_cp5_$(Process).$(Cluster).out
-error  = $(LOGS_DIR)/minnlo_cp5_$(Process).$(Cluster).err
-log    = $(LOGS_DIR)/minnlo_cp5.$(Cluster).log
+output = $(LOGS_DIR)/minnlo_cp5_off$(JOB_OFFSET)_$(Process).$(Cluster).out
+error  = $(LOGS_DIR)/minnlo_cp5_off$(JOB_OFFSET)_$(Process).$(Cluster).err
+log    = $(LOGS_DIR)/minnlo_cp5_off$(JOB_OFFSET).$(Cluster).log
 
 transfer_input_files    = ../scripts/run_minnlo_pythia_cp5.sh, \
                           $(JOB_PACKAGE), \
@@ -36,12 +44,7 @@ max_retries    = 0
 request_cpus   = 1
 request_memory = 2500 MB
 request_disk   = 4 GB
-+JobFlavour    = "workday"
++JobFlavour    = "tomorrow"
 
-# Piloto inicial (1 job x 2000 eventos):
-queue 1
-
-# Para producao completa de 40M apos validar o piloto (ex.: 2000 x 20000):
-# NEVENTS     = 20000
-# +JobFlavour = "tomorrow"
-# queue 2000
+# Lote 1 (100 jobs x 20000 eventos = 2M eventos):
+queue 100

@@ -93,9 +93,13 @@ int main(int argc, char* argv[]) {
     Pythia pythia;
     Event& event = pythia.event;
 
-    // 1. Entrada LHE (POWHEG MiNNLO)
+    // 1. Entrada LHE (POWHEG MiNNLO) e logs enxutos para producao em lote
     pythia.readString("Beams:frameType = 4");
     pythia.readString("Beams:LHEF = " + lheFile);
+    pythia.readString("Next:numberShowInfo = 0");
+    pythia.readString("Next:numberShowProcess = 0");
+    pythia.readString("Next:numberShowEvent = 0");
+    pythia.readString("Next:numberCount = 5000");
 
     // 2. Tune oficial CMS CP5 (PythiaCP5Settings_cfi.py)
     pythia.readString("Tune:pp = 14");

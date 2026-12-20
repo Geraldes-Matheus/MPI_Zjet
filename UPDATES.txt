@@ -272,3 +272,22 @@ Arquivos criados/modificados:
   - [editado] mc_generation/powheg/scripts/run_minnlo_pythia_cp5.sh
   - [editado] mc_generation/powheg/condor/submit_minnlo_cp5.sub
   - [editado] UPDATES.txt, CONTEXT.txt
+
+[update012] - 2026-12-20
+Resumo:
+  Limpeza local de 4 artefatos pesados descartaveis (`tests/rivet/teste_{on,off}.yoda`,
+  `analysis/test/file_list_all.txt`, `mc_generation/pythia8/condor/file_list_lhe_all.txt`)
+  e melhorias de producao em lote no pipeline MiNNLO + CP5:
+  (1) `shower_minnlo_cp5_hepmc.cc`: logs enxutos (`Next:numberShowEvent/Process/Info = 0`);
+  (2) `compile_shower_minnlo_cp5.sh`: `-Wno-deprecated-declarations`;
+  (3) `run_minnlo_pythia_cp5.sh` e `submit_minnlo_cp5.sub`: suporte a `JOB_OFFSET`
+      (`GLOBAL_ID = JOB_OFFSET + Process`, garantindo seeds unicas por lote),
+      `NEVENTS = 20000`, `+JobFlavour = "tomorrow"` e lote 1 com `queue 100` (2M eventos).
+Arquivos criados/modificados/removidos:
+  - [removido] tests/rivet/teste_on.yoda, tests/rivet/teste_off.yoda
+  - [removido] analysis/test/file_list_all.txt, mc_generation/pythia8/condor/file_list_lhe_all.txt
+  - [editado]  mc_generation/pythia8/src/shower_minnlo_cp5_hepmc.cc
+  - [editado]  mc_generation/pythia8/scripts/compile_shower_minnlo_cp5.sh
+  - [editado]  mc_generation/powheg/scripts/run_minnlo_pythia_cp5.sh
+  - [editado]  mc_generation/powheg/condor/submit_minnlo_cp5.sub
+  - [editado]  UPDATES.txt, CONTEXT.txt

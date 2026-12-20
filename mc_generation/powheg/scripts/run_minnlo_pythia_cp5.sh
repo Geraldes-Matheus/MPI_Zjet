@@ -6,7 +6,7 @@
 # .hepmc.gz + .xsec.json para o EOS e apaga todo arquivo temporario (0 MB no AFS).
 #
 # Uso (piloto ou HTCondor):
-#   bash run_minnlo_pythia_cp5.sh <process_id> [nevents=2000] [cluster_id=0]
+#   bash run_minnlo_pythia_cp5.sh <process_id> [nevents=2000] [cluster_id=0] [job_offset=0]
 # =============================================================================
 set -e
 set -o pipefail
@@ -14,6 +14,8 @@ set -o pipefail
 PROCESS_ID="${1:-0}"
 NEVENTS="${2:-2000}"
 CLUSTER_ID="${3:-0}"
+JOB_OFFSET="${4:-0}"
+GLOBAL_ID=$((JOB_OFFSET + PROCESS_ID))
 
 # Desempacota job_package.tar.gz se estiver rodando no Condor
 if [ -f "job_package.tar.gz" ]; then
@@ -44,7 +46,7 @@ else
 fi
 
 # Scratch temporario local (NUNCA no AFS)
-SCRATCH_ROOT="${_CONDOR_SCRATCH_DIR:-/tmp/${USER}}/minnlo_cp5_p${PROCESS_ID}_c${CLUSTER_ID}_$$"
+SCRATCH_ROOT="${_CONDOR_SCRATCH_DIR:-/tmp/${USER}}/minnlo_cp5_g${GLOBAL_ID}_c${CLUSTER_ID}_$$"
 mkdir -p "$SCRATCH_ROOT"
 
 cleanup() {
@@ -52,15 +54,16 @@ cleanup() {
 }
 trap cleanup EXIT
 
-LHE_SEED=$((10000 + PROCESS_ID))
-SEED_ON=$((200000 + 2 * PROCESS_ID))
-SEED_OFF=$((200000 + 2 * PROCESS_ID + 1))
+LHE_SEED=$((10000 + GLOBAL_ID))
+SEED_ON=$((200000 + 2 * GLOBAL_ID))
+SEED_OFF=$((200000 + 2 * GLOBAL_ID + 1))
 
 echo "============================================================"
 echo "MiNNLO + Pythia8 CP5 (Opcao A: LHE -> ON & OFF)"
 echo "Host       : $(hostname)"
 echo "Date       : $(date)"
-echo "Process/Cl : $PROCESS_ID / $CLUSTER_ID"
+echo "Process/Cl : $PROCESS_ID / $CLUSTER_ID (JOB_OFFSET=$JOB_OFFSET -> GLOBAL_ID=$GLOBAL_ID)"
+echo "Seeds      : LHE=$LHE_SEED | ON=$SEED_ON | OFF=$SEED_OFF"
 echo "NEVENTS    : $NEVENTS"
 echo "DISABLE_RWL: $DISABLE_RWL"
 echo "Gridpack   : $GRIDPACK_EOS"
@@ -104,7 +107,7 @@ echo "LHE gerado: $LHE_FILE ($N_LHE_EV eventos)"
 T1=$(date +%s)
 
 if [ "$KEEP_LHE_EOS" -eq 1 ]; then
-    LHE_OUT_NAME="Zj_MiNNLO_13TeV_${NEVENTS}evts_p${PROCESS_ID}.lhe"
+    LHE_OUT_NAME="Zj_MiNNLO_13TeV_${NEVENTS}evts_p${GLOBAL_ID}.lhe"
     xrdcp -f "$LHE_FILE" "${EOS_LHE_DIR}/${LHE_OUT_NAME}"
 fi
 
@@ -125,7 +128,7 @@ cd "$SCRATCH_ROOT"
 run_one_mpi() {
     local MODE="$1"
     local SEED="$2"
-    local OUT_NAME="gen_zj_mumu_13TeV_minnlo_cp5_mpi${MODE}_seed${SEED}_p${PROCESS_ID}.hepmc.gz"
+    local OUT_NAME="gen_zj_mumu_13TeV_minnlo_cp5_mpi${MODE}_seed${SEED}_p${GLOBAL_ID}.hepmc.gz"
     local OUT_LOCAL="${SCRATCH_ROOT}/${OUT_NAME}"
 
     echo ""

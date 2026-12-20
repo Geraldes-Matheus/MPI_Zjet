@@ -77,7 +77,7 @@ echo "HEPMC_INC  : $HEPMC_INC"
 echo "HEPMC_LIB  : $HEPMC_LIB"
 echo "Compilando $SRC -> $OUT"
 
-g++ -O2 -std=c++17 "$SRC" -o "$OUT" \
+g++ -O2 -std=c++17 -Wno-deprecated-declarations "$SRC" -o "$OUT" \
     -I"${PYTHIA_INC}" -I"${HEPMC_INC}" \
     -L"${PYTHIA_LIB}" -Wl,-rpath,"${PYTHIA_LIB}" -lpythia8 \
     -L"${HEPMC_LIB}"  -Wl,-rpath,"${HEPMC_LIB}"  -lHepMC -lHepMCfio \
