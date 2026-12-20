@@ -87,6 +87,7 @@ def suite_1_paths_condor_and_scripts(tmp: Path) -> None:
     # 1b) Auditar todos os .sub migrados
     sub_files = sorted(
         list((REPO_ROOT / "analysis").glob("*/condor/*.sub"))
+        + list((REPO_ROOT / "mc_generation" / "powheg" / "condor").glob("*.sub"))
         + list((REPO_ROOT / "batch" / "templates").glob("*.sub*"))
     )
     assert sub_files, "Nenhum arquivo .sub encontrado"
@@ -119,6 +120,8 @@ def suite_1_paths_condor_and_scripts(tmp: Path) -> None:
     sh_files = (
         sorted((REPO_ROOT / "batch" / "scripts").glob("*.sh"))
         + sorted((REPO_ROOT / "analysis").glob("*/scripts/*.sh"))
+        + sorted((REPO_ROOT / "mc_generation" / "powheg" / "scripts").glob("*.sh"))
+        + sorted((REPO_ROOT / "mc_generation" / "pythia8" / "scripts").glob("*.sh"))
         + [
             REPO_ROOT / "analysis" / "experimental" / "machine_learning" / "features" / "run_features.sh",
             REPO_ROOT / "tests" / "physics" / "powheg_hooks_validation" / "run_hooks_comparison.sh",
@@ -141,7 +144,8 @@ def suite_1_paths_condor_and_scripts(tmp: Path) -> None:
     bad_pat = re.compile(r"/afs/cern\.ch/user/m/mgeralde|/eos/cms/store/group/phys_smp/ec/mgeralde")
     for folder in ("config", "batch", "analysis/common", "analysis/sigma_eff_prl", "analysis/event_mixing",
                    "analysis/dps_template_fit", "analysis/prd_observables", "analysis/prl_observables",
-                   "analysis/experimental", "mc_generation/validation"):
+                   "analysis/experimental", "mc_generation/validation",
+                   "mc_generation/powheg/condor", "mc_generation/powheg/scripts", "mc_generation/pythia8/scripts"):
         for f in (REPO_ROOT / folder).rglob("*"):
             if f.name in ("cern.env", "condor_paths.inc"):
                 continue

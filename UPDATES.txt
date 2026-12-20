@@ -245,3 +245,15 @@ Arquivos criados/modificados:
   - [editado] analysis/prd_observables/scripts/run_prd_merge.sh
   - [editado] analysis/prl_observables/scripts/run_prl_merge.sh
   - [editado] UPDATES.txt, CONTEXT.txt
+
+[update010] - 2026-12-19
+Resumo:
+  Fase 1 (Opcao A) implementada para producao POWHEG MiNNLO Zj + Pythia8 CMS CP5
+  (MPI ON e OFF sobre o mesmo LHE no scratch local, com PowhegHooks nFinal=-1 e
+  MPIveto=0, gravando apenas .hepmc.gz e .xsec.json no EOS e 0 MB no AFS).
+Arquivos criados/modificados:
+  - [criado]  mc_generation/pythia8/src/shower_minnlo_cp5_hepmc.cc
+  - [criado]  mc_generation/pythia8/scripts/compile_shower_minnlo_cp5.sh
+  - [criado]  mc_generation/powheg/scripts/run_minnlo_pythia_cp5.sh
+  - [criado]  mc_generation/powheg/condor/submit_minnlo_cp5.sub
+  - [editado] tests/integration/run_synthetic_e2e.py, PROJECT_STATUS.md, UPDATES.txt, CONTEXT.txt

@@ -10,6 +10,7 @@ Legenda de status: `Sim` | `Parcial` | `Não` | `Pendente` | `Em revisão` | `A 
 | Pipeline / Área | Implementado | Reproduzido | Validado (Física/Estat.) | Aprovado p/ Dissertação | Pendências Críticas |
 |---|---|---|---|---|---|
 | `mc_generation/powheg` (NLO & MiNNLO LHE) | Sim | Parcial (LHEs no EOS) | Pendente | Não | Padronizar cards (`mllmin=50` vs nome `60_120`); remover `powheg.input` obsoleto. |
+| `mc_generation/powheg` + `pythia8` (MiNNLO CP5 Opção A) | Sim (`shower_minnlo_cp5_hepmc.cc` + Condor) | Pendente (piloto 2k) | Pendente | Não | Rodar piloto de 2.000 eventos no `lxplus` para benchmark de CPU/MB antes de submeter 40M. |
 | `mc_generation/pythia8` (LO PRD/PRL/HardQCD/Z/SecondHard) | Sim | Sim (amostras no EOS) | Parcial (`verify_truth.py`) | Não | Unificar geradores ativos vs legados; corrigir `.sh`/`.sub` quebrados (`mini_bias`, `sps`, `$(SEED)`). |
 | `mc_generation/pythia8` (POWHEG shower) | Sim | Parcial | **Em revisão** (`PowhegHooks` harness pronto) | Não | Rodar `tests/physics/powheg_hooks_validation/run_hooks_comparison.sh` antes de alterar `shower_zjets_prd_sts1_zip.cc`. |
 | `cmssw_simulation` (Run2 UL2017 Low-PU) | Sim | Parcial (4 testes) | Pendente | Não | `step0_GEN_seeded_cfg.py` criado com seed determinística e metadado JSON; integrar em `run_sim.sh` após teste. |

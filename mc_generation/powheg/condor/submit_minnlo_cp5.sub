@@ -1,0 +1,47 @@
+# =============================================================================
+# submit_minnlo_cp5.sub (mc_generation/powheg/condor)
+# Opcao A: gera LHE MiNNLO no scratch, roda Pythia8 CMS CP5 ON e OFF sobre o
+# mesmo LHE, envia .hepmc.gz + .xsec.json para o EOS e apaga o scratch local.
+#
+# Antes de submeter:
+#   1) Garanta config/condor_paths.inc e config/cern.env configurados
+#   2) bash batch/scripts/build_job_package.sh --include-local-env
+#   3) cd mc_generation/powheg/condor && condor_submit submit_minnlo_cp5.sub
+# =============================================================================
+
+include : ../../../config/condor_paths.inc
+
+executable = ../scripts/run_minnlo_pythia_cp5.sh
+NEVENTS    = 2000
+arguments  = $(Process) $(NEVENTS) $(Cluster)
+
+universe = vanilla
+getenv   = False
+
+output = $(LOGS_DIR)/minnlo_cp5_$(Process).$(Cluster).out
+error  = $(LOGS_DIR)/minnlo_cp5_$(Process).$(Cluster).err
+log    = $(LOGS_DIR)/minnlo_cp5.$(Cluster).log
+
+transfer_input_files    = ../scripts/run_minnlo_pythia_cp5.sh, \
+                          $(JOB_PACKAGE), \
+                          ../../../mc_generation/pythia8/src/shower_minnlo_cp5_hepmc.cc, \
+                          ../../../mc_generation/pythia8/scripts/compile_shower_minnlo_cp5.sh
+transfer_output_files   = ""
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+
+on_exit_remove = (ExitBySignal == False) && (ExitCode == 0)
+max_retries    = 1
+
+request_cpus   = 1
+request_memory = 4000 MB
+request_disk   = 8 GB
++JobFlavour    = "workday"
+
+# Piloto inicial (1 job x 2000 eventos):
+queue 1
+
+# Para producao completa de 40M apos validar o piloto (ex.: 2000 x 20000):
+# NEVENTS     = 20000
+# +JobFlavour = "tomorrow"
+# queue 2000
