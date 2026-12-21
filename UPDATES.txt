@@ -291,3 +291,13 @@ Arquivos criados/modificados/removidos:
   - [editado]  mc_generation/powheg/scripts/run_minnlo_pythia_cp5.sh
   - [editado]  mc_generation/powheg/condor/submit_minnlo_cp5.sub
   - [editado]  UPDATES.txt, CONTEXT.txt
+
+[update013] - 2026-12-21
+Resumo:
+  `submit_minnlo_cp5.sub` atualizado com condicionais nativas HTCondor (`batch1=1`,
+  `batch2=1`, `batch3=1`, `pilot=1`, `JOB_OFFSET=<id>`) para submissao direta via
+  CLI sem editar o `.sub` no lxplus. Registrada `DECISION-007` sobre protecao
+  contra spikes raros de `ubexcess` (`|w| > 1e7`) observados no Lote 1 (`p50`).
+Arquivos criados/modificados:
+  - [editado] mc_generation/powheg/condor/submit_minnlo_cp5.sub
+  - [editado] DECISIONS.md (`DECISION-007`), UPDATES.txt, CONTEXT.txt

@@ -62,3 +62,12 @@ Este documento registra decisões arquiteturais, estatísticas e físicas do pro
 - **Decisão:** Organizar resultados em `results/campaigns/campaign_XXX/` com `metadata.json` explícito (sem suposições para campos desconhecidos, distinguindo *preliminar*, *produzido*, *reproduzido*, *validado* e *aprovado*). Separar testes em `tests/{unit,integration,physics,condor,regression}/` com `tests/TEST_REPORT.md` nos 9 níveis (sintaxe ≠ validação física).
 - **Motivo:** Garantir que todo número citado na dissertação tenha origem, seleção e status de validação auditáveis.
 - **Arquivos afetados:** `results/`, `tests/`.
+
+---
+
+## DECISION-007 — Tratamento de *spikes* numéricos (`ubexcess_correct`) no `Zj-MiNNLO`
+- **Data:** 2026-12-21
+- **Status:** Aprovada
+- **Contexto:** Na inspeção dos primeiros 2M eventos (Lote 1, `p0..p99`), 99 jobs tiveram $\sigma_{\mathrm{gen}} \approx 2016\text{ pb}$ (`median(|w|) = 2374.2`, `p99.9 ~ 4000`, máximo normal observado `4.24e5`), enquanto 1 único evento em `p50` apresentou *spike* numérico de `ubexcess_correct` com $w = 1.41 \times 10^{17}$ (sem afetar nenhum outro evento).
+- **Decisão:** Manter a geração uniforme (sem alterar o gerador entre lotes) e aplicar na etapa de análise de eventos `Zj-MiNNLO` uma guarda explícita contra *spikes* extremos (ex.: $|w| > 10^7$, contabilizando e reportando quantos eventos foram filtrados como sistemática/diagnóstico).
+- **Arquivos afetados:** pipelines de análise ao processar `MC_POWHEG/Zjets/minnlo/hepmc/`.
