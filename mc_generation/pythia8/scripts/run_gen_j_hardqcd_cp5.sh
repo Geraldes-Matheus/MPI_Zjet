@@ -92,8 +92,12 @@ pushd "$CMSSW_BASE" > /dev/null
 eval "$(scramv1 runtime -sh)"
 popd > /dev/null
 
-PYTHIA_BASE="$(pythia8-config --prefix 2>/dev/null || scram tool tag pythia8 PYTHIA8_BASE 2>/dev/null)"
-export PYTHIA8DATA="${PYTHIA_BASE}/share/Pythia8/xmldoc"
+if [ -z "${PYTHIA8DATA:-}" ]; then
+    PYTHIA8_XML="$(pythia8-config --xmldoc 2>/dev/null || true)"
+    if [ -n "$PYTHIA8_XML" ]; then
+        export PYTHIA8DATA="$PYTHIA8_XML"
+    fi
+fi
 
 OUT_BASE="gen_j_hardqcd_13TeV_cp5_mpi${MPI_LABEL}_pthat${PTHAT_TAG}_seed${SEED}_p${PROCESS_ID}.hepmc.gz"
 LOCAL_GZ="${SCRATCH_ROOT}/${OUT_BASE}"
@@ -110,6 +114,8 @@ if [ ! -f "$LOCAL_JSON" ]; then
     exit 1
 fi
 
+EOS_DIR_PATH="${EOS_BASE}/Data/MC_MPI/Pythia8/hardqcd_cp5/mpi${MPI_LABEL}"
+xrdfs eoscms.cern.ch mkdir -p "$EOS_DIR_PATH" || true
 xrdcp -f "$LOCAL_GZ"   "${EOS_OUT_DIR}/${OUT_BASE}"
 xrdcp -f "$LOCAL_JSON" "${EOS_OUT_DIR}/${OUT_BASE}.xsec.json"
 

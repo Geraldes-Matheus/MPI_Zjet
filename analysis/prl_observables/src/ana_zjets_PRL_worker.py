@@ -33,7 +33,7 @@ if len(sys.argv) != 4:
 
 FILEPATH  = sys.argv[1]
 MPI_LABEL = sys.argv[2]
-JOB_IDX   = int(sys.argv[3])
+JOB_IDX   = sys.argv[3]
 
 if not os.path.isfile(FILEPATH):
     print(f"ERROR: file not found: {FILEPATH}")
