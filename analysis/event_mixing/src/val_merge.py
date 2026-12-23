@@ -162,7 +162,11 @@ def flat_chi2(m, scn, obs, vif=1.0):
 def ratio_panel(axr, centers, c, e, rc, re, color, fmt="o"):
     with np.errstate(divide="ignore", invalid="ignore"):
         r = np.where(rc > 0, c / rc, np.nan)
-        rerr = r * np.sqrt((e / np.where(c > 0, c, 1)) ** 2 + (re / np.where(rc > 0, rc, 1)) ** 2)
+        rerr = np.where(
+            rc > 0,
+            np.sqrt((e / np.where(rc > 0, rc, 1)) ** 2 + (c * re / np.where(rc > 0, rc ** 2, 1)) ** 2),
+            np.nan,
+        )
     axr.errorbar(centers, r, yerr=rerr, fmt=fmt, color=color, ms=3, capsize=2)
 
 
