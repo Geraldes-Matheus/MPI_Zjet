@@ -336,3 +336,13 @@ Arquivos criados/modificados:
   - [criado]  mc_generation/pythia8/condor/submit_gen_j_hardqcd_cp5.sub
   - [editado] tests/unit/test_common_modules.py, tests/integration/run_synthetic_e2e.py
   - [editado] PROJECT_STATUS.md, UPDATES.txt, CONTEXT.txt
+
+[update016] - 2026-12-23
+Resumo:
+  Registrada `campaign_006_minnlo_cp5_40M` com os resultados oficiais da campanha
+  40M POWHEG MiNNLO + Pythia8 CMS CP5 + HardQCD CP5 (`sigma_eff(cz2) = 16.68 +/- 0.24 mb`,
+  `sigma_eff(cz15) = 13.70 +/- 0.07 mb`, `r_15/2 = 1.210 +/- 0.017`, merges PRD e PRL).
+Arquivos criados/modificados:
+  - [criado]  results/campaigns/campaign_006_minnlo_cp5_40M/metadata.json
+  - [criado]  results/campaigns/campaign_006_minnlo_cp5_40M/summary.md
+  - [editado] PROJECT_STATUS.md, UPDATES.txt, CONTEXT.txt
