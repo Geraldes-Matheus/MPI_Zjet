@@ -11,7 +11,7 @@ arguments  = $(Z_PATH) $(DIJET_PATHS) $(Process) $(Cluster)
 universe = vanilla
 getenv   = False
 
-environment = "MIX_K=3 MIX_N=1 MIX_PTZMAX=45"
+environment = "MIX_K=10 MIX_N=1 MIX_PTZMAX=45 MIX_PRE_PT=12 MIX_PRE_NJ=2"
 
 output = $(LOGS_DIR)/mix_$(Process).$(Cluster).out
 error  = $(LOGS_DIR)/mix_$(Process).$(Cluster).err

@@ -359,3 +359,14 @@ Arquivos criados/modificados:
   - [editado] analysis/sigma_eff_prl/src/extract_sigma_eff.py
   - [editado] analysis/sigma_eff_prl/src/extract_r152.py
   - [editado] UPDATES.txt
+
+[update018] - 2026-12-23
+Resumo:
+  Corrigida ordem de avaliacao de `OUT_BASE` em `run_validation.sh` (apos carregar
+  `worker_bootstrap.sh`) e atualizado `submit_mixing.sub` com pre-filtro conservador
+  (`MIX_PRE_PT=12 MIX_PRE_NJ=2`) e `MIX_K=10` para aumentar em ~1800x a estatistica
+  util do template MIX em `fit_fdps.py` sem perder exatidao de normalizacao.
+Arquivos criados/modificados:
+  - [editado] analysis/event_mixing/scripts/run_validation.sh
+  - [editado] analysis/event_mixing/condor/submit_mixing.sub
+  - [editado] UPDATES.txt
