@@ -42,91 +42,106 @@ request_memory = 2000 MB
 request_disk   = 4 GB
 
 if defined pilot
-    +JobFlavour = "espresso"
-    BIN_IDX     = 3
-    NEVENTS     = 5000
-    PTHAT_MIN   = 15
-    PTHAT_MAX   = 20
-    queue 1
+    FLAVOUR = "espresso"
+    N_PILOT = 1
+    N_LOW   = 0
+    N_HIGH  = 0
 elif defined prod
-    +JobFlavour = "workday"
-
-    # Bin 0: 2 - 5 GeV (cobertura para migracoes acima de pTj=5 GeV na Eq. 5)
-    BIN_IDX = 0
-    NEVENTS = 100000
-    PTHAT_MIN = 2
-    PTHAT_MAX = 5
-    queue 15
-
-    # Bin 1: 5 - 10 GeV
-    BIN_IDX = 1
-    NEVENTS = 100000
-    PTHAT_MIN = 5
-    PTHAT_MAX = 10
-    queue 15
-
-    # Bin 2: 10 - 15 GeV
-    BIN_IDX = 2
-    NEVENTS = 100000
-    PTHAT_MIN = 10
-    PTHAT_MAX = 15
-    queue 15
-
-    # Bin 3: 15 - 20 GeV
-    BIN_IDX = 3
-    NEVENTS = 100000
-    PTHAT_MIN = 15
-    PTHAT_MAX = 20
-    queue 15
-
-    # Bin 4: 20 - 30 GeV
-    BIN_IDX = 4
-    NEVENTS = 100000
-    PTHAT_MIN = 20
-    PTHAT_MAX = 30
-    queue 15
-
-    # Bin 5: 30 - 50 GeV
-    BIN_IDX = 5
-    NEVENTS = 100000
-    PTHAT_MIN = 30
-    PTHAT_MAX = 50
-    queue 15
-
-    # Bin 6: 50 - 80 GeV
-    BIN_IDX = 6
-    NEVENTS = 100000
-    PTHAT_MIN = 50
-    PTHAT_MAX = 80
-    queue 15
-
-    # Bin 7: 80 - 120 GeV
-    BIN_IDX = 7
-    NEVENTS = 100000
-    PTHAT_MIN = 80
-    PTHAT_MAX = 120
-    queue 10
-
-    # Bin 8: 120 - 170 GeV
-    BIN_IDX = 8
-    NEVENTS = 50000
-    PTHAT_MIN = 120
-    PTHAT_MAX = 170
-    queue 10
-
-    # Bin 9: 170 - 250 GeV
-    BIN_IDX = 9
-    NEVENTS = 50000
-    PTHAT_MIN = 170
-    PTHAT_MAX = 250
-    queue 10
-
-    # Bin 10: 250 - inf GeV
-    BIN_IDX = 10
-    NEVENTS = 50000
-    PTHAT_MIN = 250
-    PTHAT_MAX = 250
-    queue 10
+    FLAVOUR = "workday"
+    N_PILOT = 0
+    N_LOW   = 15
+    N_HIGH  = 10
 else
     error "Informe o modo: condor_submit pilot=1 submit_gen_j_hardqcd_cp5.sub ou condor_submit prod=1 submit_gen_j_hardqcd_cp5.sub"
 endif
+
++JobFlavour = $(FLAVOUR)
+
+# =============================================================================
+# Piloto (1 job rapido, 5k eventos em 15-20 GeV)
+# =============================================================================
+BIN_IDX   = 3
+NEVENTS   = 5000
+PTHAT_MIN = 15
+PTHAT_MAX = 20
+queue $(N_PILOT)
+
+# =============================================================================
+# Producao (11 bins enxutos = 145 jobs = 13M eventos)
+# =============================================================================
+# Bin 0: 2 - 5 GeV (cobertura para migracoes acima de pTj=5 GeV na Eq. 5)
+BIN_IDX   = 0
+NEVENTS   = 100000
+PTHAT_MIN = 2
+PTHAT_MAX = 5
+queue $(N_LOW)
+
+# Bin 1: 5 - 10 GeV
+BIN_IDX   = 1
+NEVENTS   = 100000
+PTHAT_MIN = 5
+PTHAT_MAX = 10
+queue $(N_LOW)
+
+# Bin 2: 10 - 15 GeV
+BIN_IDX   = 2
+NEVENTS   = 100000
+PTHAT_MIN = 10
+PTHAT_MAX = 15
+queue $(N_LOW)
+
+# Bin 3: 15 - 20 GeV
+BIN_IDX   = 3
+NEVENTS   = 100000
+PTHAT_MIN = 15
+PTHAT_MAX = 20
+queue $(N_LOW)
+
+# Bin 4: 20 - 30 GeV
+BIN_IDX   = 4
+NEVENTS   = 100000
+PTHAT_MIN = 20
+PTHAT_MAX = 30
+queue $(N_LOW)
+
+# Bin 5: 30 - 50 GeV
+BIN_IDX   = 5
+NEVENTS   = 100000
+PTHAT_MIN = 30
+PTHAT_MAX = 50
+queue $(N_LOW)
+
+# Bin 6: 50 - 80 GeV
+BIN_IDX   = 6
+NEVENTS   = 100000
+PTHAT_MIN = 50
+PTHAT_MAX = 80
+queue $(N_LOW)
+
+# Bin 7: 80 - 120 GeV
+BIN_IDX   = 7
+NEVENTS   = 100000
+PTHAT_MIN = 80
+PTHAT_MAX = 120
+queue $(N_HIGH)
+
+# Bin 8: 120 - 170 GeV
+BIN_IDX   = 8
+NEVENTS   = 50000
+PTHAT_MIN = 120
+PTHAT_MAX = 170
+queue $(N_HIGH)
+
+# Bin 9: 170 - 250 GeV
+BIN_IDX   = 9
+NEVENTS   = 50000
+PTHAT_MIN = 170
+PTHAT_MAX = 250
+queue $(N_HIGH)
+
+# Bin 10: 250 - inf GeV
+BIN_IDX   = 10
+NEVENTS   = 50000
+PTHAT_MIN = 250
+PTHAT_MAX = 250
+queue $(N_HIGH)
