@@ -26,8 +26,6 @@ case "$WORKER" in
 esac
 
 JOB_TAG="${CLUSTER_ID}_${PROCESS_ID}"
-OUT_BASE="${OUTPUT_BASE:-./output}/event_mixing"
-OUT_PARTIAL="${OUT_BASE}/partial_val_${WORKER}"
 OUT_PREFIX="partial_val_${WORKER}_${LABEL}_${JOB_TAG}.npz"
 
 echo "===== VALIDATION WORKER START ====="
@@ -43,6 +41,9 @@ elif [ -f "batch/scripts/worker_bootstrap.sh" ]; then
 fi
 
 python3 -c "import pyhepmc, fastjet, numpy; print('imports OK')"
+
+OUT_BASE="${OUTPUT_BASE:-./output}/event_mixing"
+OUT_PARTIAL="${OUT_BASE}/partial_val_${WORKER}"
 
 HEPMC_LOCAL="input.hepmc.gz"
 xrdcp -f "root://eoscms.cern.ch/${HEPMC_EOS}" "$HEPMC_LOCAL"
