@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -15,7 +16,12 @@ if str(_REPO_ROOT) not in sys.path:
 import numpy as np
 
 import config.paths as cfg_paths
-from analysis.common.io.hepmc import partial_sjet_name, partial_stem
+from analysis.common.io.hepmc import (
+    get_max_abs_weight,
+    partial_sjet_name,
+    partial_stem,
+    read_event_weight,
+)
 from analysis.common.io.metadata import (
     extract_meta,
     resolve_and_validate_grid,
@@ -122,6 +128,31 @@ class TestMetadataAndHepmcIO(unittest.TestCase):
         self.assertEqual(extract_meta(npz)["jet_r"], 0.4)
         with self.assertRaises(ValueError):
             validate_metadata_match({"jet_r": 0.4}, {"jet_r": 0.5}, ["jet_r"])
+
+    def test_read_event_weight_guard(self):
+        class _DummyEv:
+            def __init__(self, weights):
+                self.weights = weights
+
+        self.assertEqual(read_event_weight(_DummyEv([])), (1.0, True))
+        self.assertEqual(read_event_weight(_DummyEv([2374.2])), (2374.2, True))
+        self.assertEqual(read_event_weight(_DummyEv([-52100.0])), (-52100.0, True))
+        self.assertEqual(read_event_weight(_DummyEv([1.41e17])), (1.41e17, False))
+        self.assertEqual(read_event_weight(_DummyEv([-1.0e12])), (-1.0e12, False))
+        w_nan, ok_nan = read_event_weight(_DummyEv([float("nan")]))
+        self.assertTrue(math.isnan(w_nan) and not ok_nan)
+        self.assertEqual(read_event_weight(_DummyEv([float("inf")])), (float("inf"), False))
+
+        old = os.environ.get("MAX_ABS_WEIGHT")
+        try:
+            os.environ["MAX_ABS_WEIGHT"] = "0"
+            self.assertTrue(math.isinf(get_max_abs_weight()))
+            self.assertEqual(read_event_weight(_DummyEv([1.41e17])), (1.41e17, True))
+        finally:
+            if old is None:
+                os.environ.pop("MAX_ABS_WEIGHT", None)
+            else:
+                os.environ["MAX_ABS_WEIGHT"] = old
 
     def test_onoff_common_acc_and_boundaries(self):
         edges = EDGES["ds"]

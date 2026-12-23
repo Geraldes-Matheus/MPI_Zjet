@@ -301,3 +301,38 @@ Resumo:
 Arquivos criados/modificados:
   - [editado] mc_generation/powheg/condor/submit_minnlo_cp5.sub
   - [editado] DECISIONS.md (`DECISION-007`), UPDATES.txt, CONTEXT.txt
+
+[update014] - 2026-12-23
+Resumo:
+  `.agents/` e `docs/` adicionados ao `.gitignore`. Documentacao atualizada
+  registrando conclusao com sucesso do Lote 3 (`p1050..p1999`), totalizando
+  40M ON + 40M OFF da campanha POWHEG MiNNLO `Zj` + Pythia8 CMS CP5.
+Arquivos criados/modificados:
+  - [editado] .gitignore
+  - [editado] PROJECT_STATUS.md
+  - [editado] docs/datasets_eos.md
+  - [editado] UPDATES.txt
+  - [editado] CONTEXT.txt
+
+[update015] - 2026-12-23
+Resumo:
+  Implementada guarda contra spikes de peso `ubexcess` (`|w| > 1e7`, DECISION-007)
+  via `read_event_weight` em `analysis/common/io/hepmc.py` e aplicada nos 8 workers
+  de analise (`sigma_eff_prl`, `dps_template_fit`, `prd_observables`, `prl_observables`,
+  `event_mixing`). Criado gerador e pipeline Condor `HardQCD:all` em CMS CP5
+  (`MPI=OFF`, 11 bins de pTHat `2-5` ate `250-inf`, 145 jobs = 13M eventos).
+Arquivos criados/modificados:
+  - [editado] analysis/common/io/hepmc.py
+  - [editado] analysis/sigma_eff_prl/src/ana_sigma_eff_worker.py
+  - [editado] analysis/dps_template_fit/src/ana_onoffmix_worker_v2.py
+  - [editado] analysis/prd_observables/src/ana_zjets_MPIobs_prd_worker.py
+  - [editado] analysis/prd_observables/src/ctrl_plots_worker.py
+  - [editado] analysis/prl_observables/src/ana_zjets_PRL_worker.py
+  - [editado] analysis/event_mixing/src/mix_events_worker.py
+  - [editado] analysis/event_mixing/src/val_zside_worker.py
+  - [editado] analysis/event_mixing/src/val_combined_worker.py
+  - [criado]  mc_generation/pythia8/src/gen_j_hardqcd_cp5.cc
+  - [criado]  mc_generation/pythia8/scripts/run_gen_j_hardqcd_cp5.sh
+  - [criado]  mc_generation/pythia8/condor/submit_gen_j_hardqcd_cp5.sub
+  - [editado] tests/unit/test_common_modules.py, tests/integration/run_synthetic_e2e.py
+  - [editado] PROJECT_STATUS.md, UPDATES.txt, CONTEXT.txt

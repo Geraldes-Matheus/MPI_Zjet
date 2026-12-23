@@ -1,0 +1,51 @@
+# Visão Geral do Projeto — `MPI_Zjet`
+
+> **Modo operacional atual:** `PLANNING ONLY` (somente leitura; ver `.agents/rules/planning-only.md`).
+
+---
+
+## 1. Identidade e Objetivo Científico
+
+- **Projeto:** `MPI_Zjet` — Dissertação de Mestrado (Matheus Da Costa Geraldes, colaboração CMS / CERN; ver `CONTEXT.txt` e `README.md`).
+- **Objetivo central:** Estudar **Multiple Parton Interactions (MPI)** e **Double Parton Scattering (DPS)** em eventos $Z(\to\mu^+\mu^-) + \text{jatos}$ em amostras Monte Carlo (**Pythia8** e **POWHEG+Pythia8**) onde a verdade é conhecida, extrair $f_{\mathrm{DPS}}$ e $\sigma_{\mathrm{eff}}$ por múltiplos métodos, testar a *pocket formula* (incluindo a razão $r_{15/2}$), validar a técnica de **Event Mixing** em MC e preparar a aplicação em dados reais do **CMS (Run 2017H Low-PU)** via **DasAnalysisSystem (DAS)** (`README.md`, `CONTEXT.txt`).
+
+---
+
+## 2. Referências Científicas Verificadas (`CONTEXT.txt`, `docs/physics_definitions.md`)
+
+1. **PRD 93, 054019 (2016)** — R. Kumar, M. Bansal, S. Bansal, J. B. Singh: observáveis sensíveis a DPS ($\Delta p_T^{\mathrm{rel}}$, $\Delta S$, multiplicidade de jatos) e efeito do corte $p_T^Z < 10\text{ GeV}$ (amplia 3–4$\times$ a sensibilidade da multiplicidade, mas reduz sensibilidade de $\Delta p_T^{\mathrm{rel}}$ e $\Delta S$).
+2. **PRL 132, 041901 (2024) + Supplementary Material** — J. R. Andersen, P. F. Monni, L. Rottoli, G. P. Salam, A. Soto-Ontoso: subtração ON−OFF e Eq. (5) para $\langle n(p_{T,\min}^j)\rangle_{\text{MPI-puro}}$ e $\sigma_{\mathrm{eff}}$, razão $r_{15/2}$ (Eq. 6 / Fig. 4), e $\Delta\phi_{12}$ em jatos carregados (Fig. 5 / Fig. 11).
+3. **CMS Collaboration, JHEP 10 (2021) 176** (`arXiv:2105.14511`): estudo de $Z + \text{jatos}$ com variáveis sensíveis a DPS em colisões $pp$ a $13\text{ TeV}$.
+4. **Relatório Summer Student (12 set 2025)** — M. Geralde (orient. P. L. S. Connor, A. Mehta, K. Cormier): *Event mixing* em CMS Run 2017H Low-PU via DAS (`applyPVshift`, `applyEventMixing`, `getDPSobservable`; demonstração qualitativa).
+
+---
+
+## 3. Ambiente de Software e Infraestrutura (`README.md`, `CONTEXT.txt`, `UPDATES.txt`)
+
+- **Simulação e Física:** Pythia8 (`8.309`), HepMC2 (`2.06.10`), FastJet (`3.5.1.2`), POWHEG-BOX (NLO e MiNNLO), CMSSW (`CMSSW_10_6_48_patch1` para cadeia UL2017 em `cmssw_simulation/` e `CMSSW_13_3_3` para compilação MiNNLO+CP5 em `config/cern.env.example`), ROOT / DasAnalysisSystem (DAS).
+- **Análise Python:** `LCG_106` (`x86_64-el9-gcc13-opt`, Python `3.11.9` no `lxplus`), `numpy`, `scipy`, `matplotlib`, `pyhepmc` (`2.16.1`), `fastjet`.
+- **Produção e Armazenamento:** `lxplus` (CERN), HTCondor (empacotamento via `batch/scripts/build_job_package.sh` $\to$ `job_package.tar.gz`), EOS (`$EOS_BASE` para `.hepmc.gz`, `.lhe.gz`, `.root`, `.parquet`) e AFS (`$AFS_BASE` para código/logs).
+
+---
+
+## 4. Separação de Gerações/Campanhas MC no Projeto
+
+1. **Campanha Principal Ativa — CMS CP5 (`POWHEG MiNNLO Zj + Pythia8 CMS CP5`, Opção A):**
+   - Tune oficial **CMS CP5** (`Tune:pp=14`, `Tune:ee=7`, `LHAPDF6:NNPDF31_nnlo_as_0118`) com `PowhegHooks` ativo (`nFinal=-1`, `MPIveto=0`), chuveirando cada evento LHE em duas saídas (`MPI ON` e `MPI OFF`) sobre o **mesmo LHE** por `GLOBAL_ID`.
+   - Estado reportado em `22/12/2026`: **Lote 1** (`2M` LHE $\to$ `2M ON + 2M OFF`) e **Lote 2** (`19M` LHE $\to$ `19M ON + 19M OFF`) concluídos, totalizando **`21M ON + 21M OFF`** produzidos (`21M` LHE); **Lote 3** (`19M` LHE $\to$ `19M ON + 19M OFF`) pendente para a meta de **`40M ON + 40M OFF`** (`40M` LHE).
+   - **Verificações preliminares vs validação completa:** `check_onoff.py` já foi executado de forma preliminar em **`p0..p4`** da campanha MiNNLO+CP5; isso é distinto da validação completa dos pipelines de *Event Mixing*, *template fit* e extração de $\sigma_{\mathrm{eff}}$ (ainda pendente, assim como a implementação da `DECISION-007` nos workers e a definição/produção das amostras auxiliares CP5).
+2. **Campanhas Históricas Pré-CP5 e Códigos-Fonte Anteriores:**
+   - Resultados históricos preservados em `results/campaigns/campaign_001..005/` (todos classificados como **campanhas históricas pré-CP5**; geradores/tunes individuais só são identificados quando sustentados pelos metadados ou códigos).
+   - No código-fonte de `mc_generation/pythia8/src/`, permanecem configurados em **ATLAS A14** (`Tune:pp=21`: `gen_j_hardqcd.cc`, `gen_z.cc`, `gen_zj_secondhard.cc`, `gen_Zj_prd_sps_zip.cc`, `shower_zjets_prd_sts1_zip.cc`) e em **Monash 2013** (`Tune:pp=14` sem parâmetros CP5: `gen_zjets_prl.cc`). Não devem ser misturados fisicamente com a campanha ativa MiNNLO+CP5.
+
+---
+
+## 5. Arquitetura da Equipe de Agentes (`PLANNING ONLY`)
+
+A equipe em `.agents/agents/` segue a separação modular do repositório (`DECISION-001` a `DECISION-007`), devendo sempre consultar `docs/agent_context/` antes de iniciar qualquer análise:
+- **`hep-coordinator`** (agente principal): coordenação científica, governança de decisões/campanhas, delegação e consulta *read-only* ao Trello.
+- **`mc-generator-engineer`** (subagente *read-only*): `mc_generation/` e `cmssw_simulation/`.
+- **`event-mixing-specialist`** (subagente *read-only*): `analysis/event_mixing/` e ponte `analysis/data_das/`.
+- **`dps-stats-analyst`** (subagente *read-only*): `analysis/common/`, `sigma_eff_prl/`, `dps_template_fit/`, `prd_observables/`, `prl_observables/`, `experimental/`.
+- **`condor-ops-engineer`** (subagente *read-only*): `batch/`, `config/`, scripts `.sh`/`.sub` e convenções EOS/AFS.
+- **`qa-physics-auditor`** (subagente *read-only*): `tests/` (níveis 1–9), auditorias físicas/estatísticas e gate de transição `legacy/`.

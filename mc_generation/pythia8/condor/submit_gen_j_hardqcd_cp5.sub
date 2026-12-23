@@ -1,0 +1,132 @@
+# =============================================================================
+# submit_gen_j_hardqcd_cp5.sub (mc_generation/pythia8/condor)
+# Gera Pythia8 HardQCD:all em CMS CP5 (MPI=off por padrao) fatiado em pTHat
+# para:
+#   - sigma_jet(pT > pTj,min) na Eq. (5) do PRL
+#   - parceiros de jato para Event Mixing (com MiNNLO OFF como Z-only)
+#
+# Selecao via CLI:
+#   condor_submit pilot=1 submit_gen_j_hardqcd_cp5.sub   # 1 job teste (15-20 GeV, 5k ev)
+#   condor_submit prod=1  submit_gen_j_hardqcd_cp5.sub   # 11 bins enxutos (145 jobs = 13M ev)
+#
+# Antes de submeter:
+#   1) bash batch/scripts/build_job_package.sh --include-local-env
+#   2) cd mc_generation/pythia8/condor && condor_submit pilot=1 submit_gen_j_hardqcd_cp5.sub
+# =============================================================================
+
+include : ../../../config/condor_paths.inc
+
+executable = ../scripts/run_gen_j_hardqcd_cp5.sh
+arguments  = off $(NEVENTS) $(Process) $(Cluster) $(PTHAT_MIN) $(PTHAT_MAX) $(BIN_IDX)
+
+universe = vanilla
+getenv   = False
+
+output = $(LOGS_DIR)/hardqcd_cp5_b$(BIN_IDX)_$(Process).$(Cluster).out
+error  = $(LOGS_DIR)/hardqcd_cp5_b$(BIN_IDX)_$(Process).$(Cluster).err
+log    = $(LOGS_DIR)/hardqcd_cp5_b$(BIN_IDX).$(Cluster).log
+
+transfer_input_files    = ../scripts/run_gen_j_hardqcd_cp5.sh, \
+                          $(JOB_PACKAGE), \
+                          ../src/gen_j_hardqcd_cp5.cc, \
+                          ../scripts/compile_shower_minnlo_cp5.sh
+transfer_output_files   = ""
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+
+on_exit_remove = (ExitBySignal == False) && (ExitCode == 0)
+max_retries    = 0
+
+request_cpus   = 1
+request_memory = 2000 MB
+request_disk   = 4 GB
+
+if defined pilot
+    +JobFlavour = "espresso"
+    BIN_IDX     = 3
+    NEVENTS     = 5000
+    PTHAT_MIN   = 15
+    PTHAT_MAX   = 20
+    queue 1
+elif defined prod
+    +JobFlavour = "workday"
+
+    # Bin 0: 2 - 5 GeV (cobertura para migracoes acima de pTj=5 GeV na Eq. 5)
+    BIN_IDX = 0
+    NEVENTS = 100000
+    PTHAT_MIN = 2
+    PTHAT_MAX = 5
+    queue 15
+
+    # Bin 1: 5 - 10 GeV
+    BIN_IDX = 1
+    NEVENTS = 100000
+    PTHAT_MIN = 5
+    PTHAT_MAX = 10
+    queue 15
+
+    # Bin 2: 10 - 15 GeV
+    BIN_IDX = 2
+    NEVENTS = 100000
+    PTHAT_MIN = 10
+    PTHAT_MAX = 15
+    queue 15
+
+    # Bin 3: 15 - 20 GeV
+    BIN_IDX = 3
+    NEVENTS = 100000
+    PTHAT_MIN = 15
+    PTHAT_MAX = 20
+    queue 15
+
+    # Bin 4: 20 - 30 GeV
+    BIN_IDX = 4
+    NEVENTS = 100000
+    PTHAT_MIN = 20
+    PTHAT_MAX = 30
+    queue 15
+
+    # Bin 5: 30 - 50 GeV
+    BIN_IDX = 5
+    NEVENTS = 100000
+    PTHAT_MIN = 30
+    PTHAT_MAX = 50
+    queue 15
+
+    # Bin 6: 50 - 80 GeV
+    BIN_IDX = 6
+    NEVENTS = 100000
+    PTHAT_MIN = 50
+    PTHAT_MAX = 80
+    queue 15
+
+    # Bin 7: 80 - 120 GeV
+    BIN_IDX = 7
+    NEVENTS = 100000
+    PTHAT_MIN = 80
+    PTHAT_MAX = 120
+    queue 10
+
+    # Bin 8: 120 - 170 GeV
+    BIN_IDX = 8
+    NEVENTS = 50000
+    PTHAT_MIN = 120
+    PTHAT_MAX = 170
+    queue 10
+
+    # Bin 9: 170 - 250 GeV
+    BIN_IDX = 9
+    NEVENTS = 50000
+    PTHAT_MIN = 170
+    PTHAT_MAX = 250
+    queue 10
+
+    # Bin 10: 250 - inf GeV
+    BIN_IDX = 10
+    NEVENTS = 50000
+    PTHAT_MIN = 250
+    PTHAT_MAX = 250
+    queue 10
+else
+    error "Informe o modo: condor_submit pilot=1 submit_gen_j_hardqcd_cp5.sub ou condor_submit prod=1 submit_gen_j_hardqcd_cp5.sub"
+endif

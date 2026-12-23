@@ -1,6 +1,7 @@
 # Pastas específicas
 logs/
 partial/
+.agents/
 
 # Arquivo específico
 mgeralde.cc

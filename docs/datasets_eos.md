@@ -21,6 +21,7 @@ Este documento cataloga as amostras Monte Carlo do projeto e registra os pontos 
 | `Z -> mumu` ($Z$-only) | Pythia8 (veto de jatos) | OFF / controlado | Parceiro $Z$ no Event Mixing | Combinado com HardQCD |
 | HardQCD ($\hat{p}_T$ bins) | Pythia8 HardQCD | Conforme campanha | $\sigma_{\mathrm{jet}}$, $\sigma_B$ e parceiro dijet do MIX | Ponderado por seção de choque em bins de $\hat{p}_T$ |
 | POWHEG `Zj` + Pythia8 | POWHEG LHE + Pythia8 | ON / OFF | Comparação com ME de 1 jato real | Possui pesos positivos e negativos; verificar `PowhegHooks` em `tests/physics/powheg_hooks_validation/` |
+| POWHEG MiNNLO `Zj` + Pythia8 (CMS CP5) | POWHEG MiNNLO `Zj` (`bornktmin=0.26`, `m_ll` in `[50,130]`) + Pythia8 CP5 (`PowhegHooks nFinal=-1`, `MPIveto=0`) | ON / OFF (mesmo LHE) | Campanha principal (Eq. 5, `r_15/2`, PRD/PRL, `Z-only` p/ Event Mixing) | **40M ON + 40M OFF concluídos com sucesso** (Lotes 1, 2 e 3: `p0..p1999` em `$EOS_BASE/Data/MC_POWHEG/Zjets/minnlo/hepmc/{on,off}/`). Aplicar guarda `|w| < 1e7` para spikes raros de `ubexcess` (`DECISION-007`). |
 
 ---
 

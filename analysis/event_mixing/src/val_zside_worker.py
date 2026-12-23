@@ -24,6 +24,7 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 import numpy as np
 import pyhepmc
+from analysis.common.io.hepmc import get_max_abs_weight, read_event_weight
 try:
     from analysis.event_mixing.src.val_common import (Acc, to_array, split_mix_event, find_z_loose, cluster,
                             event_weight, z_kin, env_float)
@@ -58,6 +59,8 @@ for s in SCN:
     for o, b in BINS.items():
         acc.book1(s, o, b)
 n_bad = 0
+MAX_ABS_WEIGHT = get_max_abs_weight()
+n_weight_spikes = 0
 
 
 def fill(scn, w, ptz, etaz, phiz, mass, pt1, pt2):
@@ -69,7 +72,10 @@ def fill(scn, w, ptz, etaz, phiz, mass, pt1, pt2):
 
 with pyhepmc.open(FILEPATH) as f:
     for event in f:
-        w = event_weight(event)
+        w, ok = read_event_weight(event, MAX_ABS_WEIGHT)
+        if not ok:
+            n_weight_spikes += 1
+            continue
         if KIND == "mix":
             zs, _ = split_mix_event(event)
             if len(zs) != 1:
@@ -100,3 +106,5 @@ for s in SCN:
     print(f"  {s}: {int(acc.d['n__' + s][0])} eventos")
 if n_bad:
     print(f"  AVISO: {n_bad} eventos sem exatamente 1 vertice de Z (status 21)")
+if n_weight_spikes > 0:
+    print(f"[WARN] Ignorados {n_weight_spikes} evento(s) com |w| > {MAX_ABS_WEIGHT:g} (DECISION-007)")

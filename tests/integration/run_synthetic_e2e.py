@@ -88,6 +88,7 @@ def suite_1_paths_condor_and_scripts(tmp: Path) -> None:
     sub_files = sorted(
         list((REPO_ROOT / "analysis").glob("*/condor/*.sub"))
         + list((REPO_ROOT / "mc_generation" / "powheg" / "condor").glob("*.sub"))
+        + [REPO_ROOT / "mc_generation" / "pythia8" / "condor" / "submit_gen_j_hardqcd_cp5.sub"]
         + list((REPO_ROOT / "batch" / "templates").glob("*.sub*"))
     )
     assert sub_files, "Nenhum arquivo .sub encontrado"

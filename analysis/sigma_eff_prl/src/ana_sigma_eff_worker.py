@@ -30,6 +30,7 @@ import fastjet as fj
 import numpy as np
 import pyhepmc
 
+from analysis.common.io.hepmc import get_max_abs_weight, read_event_weight
 from analysis.common.physics.jets import jets_subtracted, make_tools
 from analysis.common.physics.selections import CHARGED_STABLE_PIDS
 
@@ -78,13 +79,18 @@ ncnt = {cz: 0 for cz in CZ}
 hist_w = np.zeros(len(PTZ_HIST_BINS) - 1)
 hist_n = np.zeros(len(PTZ_HIST_BINS) - 1)
 n_events_total = 0
+MAX_ABS_WEIGHT = get_max_abs_weight()
+n_weight_spikes = 0
 
 # ---------------------------------------------------------------------------
 # Loop de eventos
 # ---------------------------------------------------------------------------
 with pyhepmc.open(FILEPATH) as f:
     for event in f:
-        w = event.weights[0] if event.weights else 1.0
+        w, ok = read_event_weight(event, MAX_ABS_WEIGHT)
+        if not ok:
+            n_weight_spikes += 1
+            continue
 
         # ---- muons candidatos ----
         mu = []
@@ -208,3 +214,5 @@ print(
     f"  R={JET_R}  {'|y|' if USE_RAP else '|eta|'}<{JET_Y_MAX}  "
     f"area_sub={bool(AREA_SUB)}  grid={GRID.tolist()}"
 )
+if n_weight_spikes > 0:
+    print(f"[WARN] Ignorados {n_weight_spikes} evento(s) com |w| > {MAX_ABS_WEIGHT:g} (DECISION-007)")

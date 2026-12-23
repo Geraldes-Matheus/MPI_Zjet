@@ -36,6 +36,7 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 import numpy as np
 import pyhepmc
+from analysis.common.io.hepmc import get_max_abs_weight, read_event_weight
 try:
     from analysis.event_mixing.src.val_common import (Acc, to_array, split_mix_event, select_z_analysis, z_kin,
                             cluster, event_weight, dphi_abs, wrap_pi)
@@ -75,6 +76,8 @@ for s in SCN:
         acc.book_mom(s, m)
 
 n_read = n_z = n_2j = n_sep = 0
+MAX_ABS_WEIGHT = get_max_abs_weight()
+n_weight_spikes = 0
 
 
 def in_scenario(s, ptz):
@@ -84,7 +87,10 @@ def in_scenario(s, ptz):
 with pyhepmc.open(FILEPATH) as f:
     for event in f:
         n_read += 1
-        w = event_weight(event)
+        w, ok = read_event_weight(event, MAX_ABS_WEIGHT)
+        if not ok:
+            n_weight_spikes += 1
+            continue
         arr = to_array(event.particles)
 
         # ---- clusterizacao SEPARADA (so para o mix) ----
@@ -145,3 +151,5 @@ acc.save(out, fn__nread=n_read, fn__nz=n_z, fn__n2j=n_2j, fn__nsep=n_sep)
 print(f"Saved: {out}  " + ", ".join(f"{s}: {int(acc.d['n__' + s][0])}" for s in SCN))
 print(f"Funil: lidos {n_read} -> Z {n_z} ({n_z / max(n_read, 1):.1%}) -> Z+>=2 jatos {n_2j} "
       f"({n_2j / max(n_z, 1):.1%} dos Z)" + (f" | separado: {n_sep}" if LABEL == "mix" else ""))
+if n_weight_spikes > 0:
+    print(f"[WARN] Ignorados {n_weight_spikes} evento(s) com |w| > {MAX_ABS_WEIGHT:g} (DECISION-007)")

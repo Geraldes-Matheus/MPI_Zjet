@@ -24,6 +24,7 @@ import math
 import numpy as np
 import pyhepmc
 import fastjet as fj
+from analysis.common.io.hepmc import get_max_abs_weight, read_event_weight
 from analysis.common.io.onoff_common import Acc, THR
 from analysis.common.physics.observables import delta_phi_abs as dphi_abs
 from analysis.common.physics.selections import CHARGED_STABLE_PIDS as CHARGED
@@ -47,11 +48,16 @@ PTMIN_CLUSTER = min(JET_PT, float(THR.min()))
 
 acc = Acc()
 n_read = 0
+MAX_ABS_WEIGHT = get_max_abs_weight()
+n_weight_spikes = 0
 
 with pyhepmc.open(FILEPATH) as f:
     for event in f:
         n_read += 1
-        w = float(event.weights[0]) if len(event.weights) else 1.0
+        w, ok = read_event_weight(event, MAX_ABS_WEIGHT)
+        if not ok:
+            n_weight_spikes += 1
+            continue
         fin = [(p.id, p.pid, p.momentum.px, p.momentum.py, p.momentum.pz, p.momentum.e)
                for p in event.particles if p.status == 1]
 
@@ -123,3 +129,5 @@ out = os.path.join(OUTDIR, f"partial_onoffmix_{LABEL}_{TAG}.npz")
 acc.save(out, extra)
 nz = acc.d["nz_incl"]
 print(f"Salvo: {out} | lidos {n_read} | Z validos {int(nz[2])} | soma w = {nz[0]:.6g}")
+if n_weight_spikes > 0:
+    print(f"[WARN] Ignorados {n_weight_spikes} evento(s) com |w| > {MAX_ABS_WEIGHT:g} (DECISION-007)")

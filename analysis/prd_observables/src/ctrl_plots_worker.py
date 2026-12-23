@@ -12,10 +12,15 @@ Called by HTCondor with:
 
 import sys
 import os
+from pathlib import Path
+_REPO_ROOT = str(Path(__file__).resolve().parents[3])
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
 import pyhepmc
 import fastjet as fj
 import vector
 import numpy as np
+from analysis.common.io.hepmc import get_max_abs_weight, read_event_weight
 
 vector.register_awkward()
 
@@ -92,10 +97,15 @@ total_weight = 0.0
 # EVENT LOOP
 # =============================================================================
 jet_def = fj.JetDefinition(fj.antikt_algorithm, JET_R)
+MAX_ABS_WEIGHT = get_max_abs_weight()
+n_weight_spikes = 0
 
 with pyhepmc.open(FILEPATH) as f:
     for event in f:
-        w = event.weights[0] if event.weights else 1.0
+        w, ok = read_event_weight(event, MAX_ABS_WEIGHT)
+        if not ok:
+            n_weight_spikes += 1
+            continue
 
         # --- Muon selection (exactly two opposite-sign muons) ---
         muon_cands = []
@@ -200,3 +210,5 @@ for obs in OBS_LIST:
 np.savez(out_name, **save_dict)
 
 print(f"Saved: {out_name} | total_weight = {total_weight:.1f}")
+if n_weight_spikes > 0:
+    print(f"[WARN] Ignorados {n_weight_spikes} evento(s) com |w| > {MAX_ABS_WEIGHT:g} (DECISION-007)")

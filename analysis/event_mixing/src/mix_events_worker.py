@@ -53,6 +53,10 @@ Uso:
 
 import sys
 import os
+from pathlib import Path
+_REPO_ROOT = str(Path(__file__).resolve().parents[3])
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
 import json
 import math
 import argparse
@@ -61,6 +65,7 @@ from itertools import islice
 import numpy as np
 import pyhepmc
 import fastjet as fj
+from analysis.common.io.hepmc import get_max_abs_weight, read_event_weight
 
 # =============================================================================
 # ARGUMENTOS
@@ -235,11 +240,17 @@ def build_mixed_event(z_arr, partner_arrs, event_number, weight):
 # =============================================================================
 z_events = []   # (array, w_Z)
 n_z_read = 0
+MAX_ABS_WEIGHT = get_max_abs_weight()
+n_z_weight_spikes = 0
 for zfile in args.z_file:
     print(f"Lendo Z-only: {zfile}")
     with pyhepmc.open(zfile) as f:
         for event in f:
             n_z_read += 1
+            w_z, ok = read_event_weight(event, MAX_ABS_WEIGHT)
+            if not ok:
+                n_z_weight_spikes += 1
+                continue
             arr = read_final(event)
             res = find_loose_z(arr)
             if res is None:
@@ -249,7 +260,9 @@ for zfile in args.z_file:
                 continue
             if not z_side_clean(arr, (ia, ib)):
                 continue
-            z_events.append((arr, event_weight(event)))
+            z_events.append((arr, w_z))
+if n_z_weight_spikes > 0:
+    print(f"[WARN] Ignorados {n_z_weight_spikes} evento(s) Z-only com |w| > {MAX_ABS_WEIGHT:g} (DECISION-007)")
 print(f"  Z-only: {len(z_events)}/{n_z_read} sobreviventes")
 if not z_events:
     sys.exit("ERRO: nenhum Z sobreviveu.")
