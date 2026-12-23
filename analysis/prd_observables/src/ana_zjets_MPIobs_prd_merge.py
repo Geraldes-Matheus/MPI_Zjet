@@ -22,6 +22,8 @@ from matplotlib.ticker import LogLocator, NullFormatter, AutoMinorLocator
 # ARGUMENTS
 # =============================================================================
 NPZ_DIR = sys.argv[1] if len(sys.argv) > 1 else "."
+OUT_DIR = sys.argv[2] if len(sys.argv) > 2 else "."
+os.makedirs(OUT_DIR, exist_ok=True)
  
 OBS_LIST      = ['multiplicity', 'delta_pt_rel', 'delta_s']
 SCENARIO_LIST = ['inclusive', 'enhanced']
@@ -273,13 +275,14 @@ def fill_axes(
     ax_main.set_ylabel("dN/N", fontsize=label_fontsize)
 
     ax_main.set_title(
-        r"PYTHIA8 (LO)      pp $\rightarrow$ Z + jets      $\sqrt{s} = 13$ TeV",
+        r"POWHEG+Pythia8 (MiNNLO)   pp $\rightarrow$ Z + jets   $\sqrt{s} = 13$ TeV",
         fontsize=title_fontsize, loc='left'
     )
     ax_main.legend(frameon=False, fontsize=legend_fontsize)
     ax_main.grid(True, which='both', axis='y', alpha=0.1)
 
     common_cuts = (
+        "Tune CMS CP5\n"
         r"$60 < M_{\mu\mu} < 120$ GeV" + "\n"
         r"$p_T^\mu > 20$ GeV, $|\eta^\mu| < 2.5$" + "\n"
         r"$p_T^{\rm jet} > 20$ GeV, $|\eta^{\rm jet}| < 2.0$"
@@ -389,7 +392,7 @@ for row_idx, scenario in enumerate(['inclusive', 'enhanced']):
         ax_ratio.set_xlabel(labels_x[col_idx], fontsize=11)
         plt.setp(ax_main.get_xticklabels(), visible=False)
 
-OUTPUT = "ZJ_ZToMuMu_M60To120GeV_PowhegPythia8_MPIObs_ONxOFF_PRD.png"
+OUTPUT = os.path.join(OUT_DIR, "ZJ_ZToMuMu_M60To120GeV_PowhegPythia8_MPIObs_ONxOFF_PRD.png")
 #fig.tight_layout()
 fig.savefig(OUTPUT, dpi=200, bbox_inches='tight')
 plt.close(fig)
@@ -436,7 +439,7 @@ for scenario in SCENARIO_LIST:
         ax_ratio.set_xlabel(labels_x[obs_keys.index(key)], fontsize=18)
         
         # Salva o arquivo individual
-        individual_name = f"ZJ_ZToMuMu_{scenario}_{key}_MPIObs.png"
+        individual_name = os.path.join(OUT_DIR, f"ZJ_ZToMuMu_{scenario}_{key}_MPIObs.png")
         #fig_ind.tight_layout()
         fig_ind.savefig(individual_name, dpi=200, bbox_inches='tight')
         plt.close(fig_ind)

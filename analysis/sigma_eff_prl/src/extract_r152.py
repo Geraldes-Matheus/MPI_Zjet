@@ -40,7 +40,7 @@ ap.add_argument("--zprefix", default="partial_sigeff_")
 ap.add_argument("--xrange", type=float, nargs=2, default=[20.0, 60.0], help="eixo x da figura estilo-paper")
 ap.add_argument("--variant", choices=["ally", "y"], default="ally")
 ap.add_argument("--sqrts", default="13")
-ap.add_argument("--tag", default="Pythia8")
+ap.add_argument("--tag", default="POWHEG+Pythia8 (MiNNLO), CP5")
 args = ap.parse_args()
 os.makedirs(args.outdir, exist_ok=True)
 
@@ -127,7 +127,7 @@ fig, axs = plt.subplots(1, 2, figsize=(12, 4.6), constrained_layout=True, sharey
 for ax, (sfx, desc) in zip(axs, VAR):
     r = results[sfx]
     ok = np.isfinite(r["r"]) & (r["er"] > 0)
-    ax.errorbar(grid[ok], r["r"][ok], yerr=r["er"][ok], fmt="o", ms=5, color="k", capsize=2, label="Pythia8 (ON-OFF)")
+    ax.errorbar(grid[ok], r["r"][ok], yerr=r["er"][ok], fmt="o", ms=5, color="k", capsize=2, label="POWHEG+Pythia8 (MiNNLO, ON-OFF)")
     ax.axhline(1.0, color="0.5", ls="--", label="pocket formula (r=1)")
     if "mean" in r:
         ax.axhspan(
@@ -141,6 +141,7 @@ for ax, (sfx, desc) in zip(axs, VAR):
         )
     ax.set_xlabel(r"$p_{tj,\min}$ [GeV]")
     ax.set_title(desc, loc="left", fontsize=10)
+    ax.set_ylim(0.0, 2.0)
     ax.grid(alpha=0.3)
     ax.legend(frameon=False, fontsize=8)
 axs[0].set_ylabel(r"$r_{15/2}$")
@@ -159,7 +160,7 @@ x0, x1 = args.xrange
 okp = np.isfinite(r["r"]) & (r["er"] > 0) & (grid >= x0) & (grid <= x1)
 fig, ax = plt.subplots(figsize=(6.8, 5.3))
 ax.fill_between(grid[okp], (r["r"] - r["er"])[okp], (r["r"] + r["er"])[okp], color=PRL_PURPLE, alpha=0.22, lw=0)
-ax.plot(grid[okp], r["r"][okp], "-o", color=PRL_PURPLE, lw=2.4, ms=4.5, label=r"Pythia8 (ON$-$OFF), $\pm1\sigma$ bootstrap")
+ax.plot(grid[okp], r["r"][okp], "-o", color=PRL_PURPLE, lw=2.4, ms=4.5, label=r"POWHEG+Pythia8 (ON$-$OFF), $\pm1\sigma$ bootstrap")
 ax.axhline(1.0, color="k", ls="--", lw=2.2)
 ax.set_xlim(x0, x1)
 ax.set_ylim(0.0, 2.0)
@@ -169,7 +170,7 @@ ax.set_ylabel(r"$r_{15/2}$", fontsize=18)
 txt = [
     rf"$pp\to Z/\gamma\to\mu\mu$, $\sqrt{{s}}={args.sqrts}$ TeV",
     rf"anti-$k_t$ R={meta_jet_r:g}, charged-track jets",
-    rf"${meta_mz_lo:g}<m_{{\mu\mu}}<{meta_mz_hi:g}$ GeV",
+    rf"${meta_mz_lo:g}<m_{{\mu\mu}}<{meta_mz_hi:g}$ GeV, Tune CMS CP5",
     rf"$p_{{t\mu}}>{meta_mu_pt:g}$ GeV, $|\eta_\mu|<{meta_mu_eta:g}$",
 ]
 for k, t in enumerate(txt):

@@ -346,3 +346,16 @@ Arquivos criados/modificados:
   - [criado]  results/campaigns/campaign_006_minnlo_cp5_40M/metadata.json
   - [criado]  results/campaigns/campaign_006_minnlo_cp5_40M/summary.md
   - [editado] PROJECT_STATUS.md, UPDATES.txt, CONTEXT.txt
+
+[update017] - 2026-12-23
+Resumo:
+  Corrigido `OUT_DIR` nos merges PRD e PRL (antes salvavam no CWD), corrigido bug de
+  inconsistencia de rapidez (`fig4_ally` vs `fig3 |y|<2`) e truncamento acima de 60 GeV
+  em `ana_zjets_PRL_merge.py`, estabilizado eixo Y em `extract_sigma_eff.py` e
+  `extract_r152.py`, e atualizados todos os layouts para POWHEG+Pythia8 (MiNNLO) + CMS CP5.
+Arquivos criados/modificados:
+  - [editado] analysis/prd_observables/src/ana_zjets_MPIobs_prd_merge.py
+  - [editado] analysis/prl_observables/src/ana_zjets_PRL_merge.py
+  - [editado] analysis/sigma_eff_prl/src/extract_sigma_eff.py
+  - [editado] analysis/sigma_eff_prl/src/extract_r152.py
+  - [editado] UPDATES.txt

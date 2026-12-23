@@ -81,6 +81,7 @@ ap.add_argument(
 )
 ap.add_argument("--nboot", type=int, default=2000)
 ap.add_argument("--seed", type=int, default=1)
+ap.add_argument("--tag", default="POWHEG+Pythia8 (MiNNLO), Tune CMS CP5")
 args = ap.parse_args()
 os.makedirs(args.outdir, exist_ok=True)
 
@@ -320,12 +321,22 @@ if np.isfinite(sig_mean):
     a2.axhline(sig_mean, color="C1", ls="--", label=lab)
     if chi2_const:
         a2.axhspan(sig_mean - e_sig_mean, sig_mean + e_sig_mean, color="C1", alpha=0.2)
-a2.axhline(30, color="0.6", ls=":", label="PRL (Pythia): ~30 mb")
+a2.axhline(30, color="0.6", ls=":", label="PRL (Monash): ~30 mb")
 a2.set_xlabel(r"$p_{tj,\min}$ [GeV]")
 a2.set_ylabel(r"$\sigma_{\rm eff}$ [mb]")
 a2.set_title(rf"$\sigma_{{\rm eff}}$ por limiar  ($p_T^Z<{cz[2:]}$ GeV)", loc="left")
+if np.any(m):
+    ymax = max(35.0, float(np.nanmax(seff[m])) * 1.6)
+    a2.set_ylim(0.0, ymax)
 a2.legend(frameon=False)
 a2.grid(alpha=0.3)
+
+ylab_cut = "|y|" if args.jet_rap else "|\\eta|"
+fig.suptitle(
+    rf"$\sigma_{{\rm eff}}$ Eq. (5) — {args.tag}   "
+    rf"($p_T^Z<{cz[2:]}$ GeV, $R={args.jet_r:g}$, ${ylab_cut}<{args.jet_y_max:g}$)",
+    fontsize=11,
+)
 
 out_png = os.path.join(args.outdir, f"sigma_eff_extraction_{cz}.png")
 fig.savefig(out_png, dpi=170, bbox_inches="tight")
