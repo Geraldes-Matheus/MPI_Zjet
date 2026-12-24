@@ -485,3 +485,11 @@ Arquivos modificados:
   - [editado] tests/unit/test_common_modules.py
   - [editado] tests/integration/run_synthetic_e2e.py
   - [editado] UPDATES.txt, CONTEXT.txt
+
+[update024] - 2026-12-24
+Resumo:
+  Removida linha morta `weights_j` em `closure_test.py` (`build_pseudo_on`) que
+  causava `NameError` sobre `k`.
+Arquivos modificados:
+  - [editado] analysis/dps_template_fit/src/closure_test.py
+  - [editado] UPDATES.txt

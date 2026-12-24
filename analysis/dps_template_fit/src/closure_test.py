@@ -117,7 +117,6 @@ def build_pseudo_on(
     # IMPORTANTE: para `nj_*`, somamos APENAS nos bins de multiplicidade >= 2 (`[:, :, 2:]`),
     # nunca em `nj[:, :, 0]` (0 jatos) nem `1`, para nao inflar f0 acima de 1.0!
     scale_mix_total = g_true * f0_b * (nz_sps_tot / nz0_mix_tot)
-    weights_j = np.asarray([float(mix_b.stk[k][j % mix_b.J].sum()) if k.startswith("h_") else 1.0 for j in range(n_jobs)])
 
     for k, arr in sps_b.stk.items():
         if k.startswith("h_") or k.startswith("nj_"):
