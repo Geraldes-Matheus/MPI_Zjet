@@ -399,3 +399,26 @@ Arquivos criados/modificados:
   - [editado] analysis/event_mixing/src/val_mixcheck_worker.py, val_merge.py, submit_validation.sub
   - [editado] PROJECT_STATUS.md, docs/agent_context/{PRODUCTION_STATUS,OPEN_QUESTIONS,SCIENTIFIC_DECISIONS}.md
   - [editado] UPDATES.txt, CONTEXT.txt
+
+[update021] - 2026-12-24
+Resumo:
+  Fechamento oficial da Campanha 007 (`campaign_007_minnlo_cp5_40M_validated`, nivel de
+  particula validado em POWHEG MiNNLO + Pythia8 CMS CP5) e atualizacao do quadro Trello:
+  - Auditoria do pre-filtro (`check_prefilter_efficiency.py`): 347.534/347.534 eventos
+    (eff = 100.0000%, vies = 0.0000% entre R=0.4 full > 12 GeV e R=0.5 chg >= 20 GeV).
+  - Eq. (5) PRL com `HardQCD:all` CMS CP5 `MPI=on` (100 arquivos, 8.5M ev): resolveu
+    a inclinacao artificial e o Peelle's Pertinent Puzzle — `cz2 = 23.54 +- 0.33 mb`
+    (`chi2=11.61/8, p=0.17`) e `cz15 = 19.44 +- 0.11 mb` (`chi2=10.90/8, p=0.207`).
+  - Validacao Event Mixing (`prefilt=1`, 34 jobs MIX independentes, 2.18M ev):
+    `72 PASS | 7 WARN | 0 FAIL | 16 INFO` (pesos NLO 6.79% como `INFO`).
+  - Template Fit (`2000 ON / 2000 OFF / 34 MIX`, jackknife ativo em `rate+shape[dptrel]`):
+    `cz2 eq2 = 14.84 (-0.75/+0.82) mb` (`f_DPS = 71.1%, p = 0.333`),
+    `cz2 ge2 = 14.63 (-0.72/+0.78) mb` (`f_DPS = 69.2%, p = 0.077`).
+  - Quadro Trello atualizado: 3 cards de refinamento movidos para `Done — Particle-Level (Camp. 006 & 007)`.
+Arquivos criados/modificados:
+  - [criado]  results/campaigns/campaign_007_minnlo_cp5_40M_validated/metadata.json
+  - [criado]  results/campaigns/campaign_007_minnlo_cp5_40M_validated/summary.md
+  - [editado] PROJECT_STATUS.md
+  - [editado] docs/agent_context/PRODUCTION_STATUS.md
+  - [editado] UPDATES.txt
+  - [editado] CONTEXT.txt

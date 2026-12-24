@@ -1,0 +1,140 @@
+{
+  "campaign_id": "campaign_007_minnlo_cp5_40M_validated",
+  "date": "2026-12-24",
+  "status": "validated",
+  "supersedes": "campaign_006_minnlo_cp5_40M",
+  "generator_z": "POWHEG MiNNLO Zj (bornktmin=0.26, m_ll in [50,130] GeV) + Pythia8 8.309 CMS CP5 (NNPDF31_nnlo_as_0118, PowhegHooks nFinal=-1, MPIveto=0)",
+  "generator_jets_eq5": "Pythia8 8.309 HardQCD:all CMS CP5 (NNPDF31_nnlo_as_0118, MPI=on, 10 pTHat bins 5-10..250-inf, 100 files, 8.5M events)",
+  "generator_jets_mix": "Pythia8 8.309 HardQCD:all CMS CP5 (NNPDF31_nnlo_as_0118, MPI=off, 9 active bins 10-15..250-inf, 34-40 files/bin; bins 2-5 and 5-10 moved to mpioff_lowpthat/ with 0% contribution to R=0.5 chg >= 20)",
+  "events_z": {
+    "on": 39999999,
+    "off": 39999999,
+    "jobs_on": 2000,
+    "jobs_off": 2000,
+    "frac_neg_weight": 0.0768,
+    "median_sigma_gen_pb": 2014.70,
+    "weight_spike_guard": "MAX_ABS_WEIGHT=1e7 (DECISION-007); 36 occurrences filtered across 3 pipelines"
+  },
+  "prefilter_efficiency_audit": {
+    "prefilter_cuts": "R=0.4 full-particle pT>12.0 GeV, N>=2",
+    "analysis_cuts": "R=0.5 charged-particle pT>=20.0 GeV, |eta|<2.0, N>=2",
+    "events_read": 1100000,
+    "pass_analysis": 347534,
+    "pass_both": 347534,
+    "efficiency": 1.0,
+    "bias": 0.0
+  },
+  "sigma_eff_prl_mpion": {
+    "cuts": "R=0.4, |y|<2.0, charged tracks pT>0.5 |eta|<2.4, area_sub=True, muons pT>27 |eta|<2.5 66<m<116, sigma_jet from HardQCD CP5 MPI=on",
+    "cz2": {
+      "gls_15_50_mb": 23.54,
+      "gls_err_mb": 0.334,
+      "chi2_ndf": "11.61/8",
+      "p_value": 0.17,
+      "points_mb": {
+        "15": [23.50, 0.344],
+        "18": [23.20, 0.477],
+        "20": [22.96, 0.575],
+        "25": [22.73, 0.887],
+        "30": [21.49, 1.18],
+        "35": [22.58, 1.81],
+        "40": [25.13, 2.99],
+        "45": [25.59, 4.09],
+        "50": [26.79, 5.80],
+        "60": [31.79, 12.9]
+      }
+    },
+    "cz15": {
+      "gls_15_50_mb": 19.44,
+      "gls_err_mb": 0.108,
+      "chi2_ndf": "10.90/8",
+      "p_value": 0.207,
+      "points_mb": {
+        "15": [19.45, 0.119],
+        "18": [19.32, 0.168],
+        "20": [19.18, 0.207],
+        "25": [19.48, 0.352],
+        "30": [19.48, 0.542],
+        "35": [19.90, 0.819],
+        "40": [19.66, 1.11],
+        "45": [19.43, 1.46],
+        "50": [20.89, 2.19],
+        "60": [19.85, 3.19]
+      }
+    }
+  },
+  "event_mixing_validation_prefilt": {
+    "mix_config": "MIX_K=10, MIX_N=1, MIX_PTZMAX=45, MIX_PRE_PT=12, MIX_PRE_NJ=2",
+    "jobs_mix": 34,
+    "events_mix": 2182670,
+    "pass": 72,
+    "warn": 7,
+    "fail": 0,
+    "info": 16,
+    "weight_closure_rel_diff": 8.2e-14,
+    "frac_neg_weight_nlo": 0.0679,
+    "sigma_sel_mix_mb": 0.70521,
+    "sigma_sel_dijet_mb": 0.70495,
+    "sigma_sel_rel_diff": 0.0004,
+    "sigma_sel_z": 0.5,
+    "sigma_jet_ratios_mix_over_dijet": {
+      "10": [1.0001, 0.0012],
+      "15": [1.0005, 0.0013],
+      "20": [1.0000, 0.0016],
+      "30": [1.0024, 0.0024],
+      "50": [1.0060, 0.0051]
+    },
+    "z_side_pass": "7/7",
+    "dijet_side_pass": "6/6",
+    "factorization_2d_ptz15_chi2_ndf": "7.2/28"
+  },
+  "dps_template_fit_34mix": {
+    "mix_config": "MIX_K=10, MIX_N=1, MIX_PTZMAX=45, MIX_PRE_PT=12, MIX_PRE_NJ=2",
+    "jobs_on_off_mix": [2000, 2000, 34],
+    "cuts": "R=0.5, |eta|<2.0, charged-particle jets pT>=20, muons pT>20 |eta|<2.5 60<=m<=120",
+    "mix_sigma_sel_mb": 0.70521,
+    "cz2_eq2": {
+      "rate_shape_sigma_eff_mb": 14.84,
+      "err_minus": 0.75,
+      "err_plus": 0.82,
+      "f_dps": 0.7107,
+      "chi2_ndf": "10.2/9",
+      "p_value": 0.333,
+      "integral_sigma_eff_mb": [14.63, 0.77],
+      "integral_f_dps": 0.7209,
+      "excess_sigma": 20.8
+    },
+    "cz2_ge2": {
+      "rate_shape_sigma_eff_mb": 14.63,
+      "err_minus": 0.72,
+      "err_plus": 0.78,
+      "f_dps": 0.6921,
+      "chi2_ndf": "15.6/9",
+      "p_value": 0.0767,
+      "integral_sigma_eff_mb": [14.35, 0.74],
+      "integral_f_dps": 0.7058,
+      "excess_sigma": 21.3
+    },
+    "cz5_eq2": {
+      "rate_shape_sigma_eff_mb": 14.63,
+      "err_minus": 0.40,
+      "err_plus": 0.42,
+      "f_dps": 0.6016,
+      "chi2_ndf": "44.5/9"
+    },
+    "cz10_eq2": {
+      "rate_shape_sigma_eff_mb": 12.89,
+      "err_minus": 0.27,
+      "err_plus": 0.28,
+      "f_dps": 0.4600,
+      "chi2_ndf": "105.9/9"
+    },
+    "cz20_eq2": {
+      "rate_shape_sigma_eff_mb": 10.13,
+      "err_minus": 0.19,
+      "err_plus": 0.20,
+      "f_dps": 0.3049,
+      "chi2_ndf": "433.0/9"
+    }
+  }
+}
