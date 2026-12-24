@@ -464,3 +464,24 @@ Arquivos criados/modificados:
   - [editado] analysis/dps_template_fit/src/ana_onoffmix_worker_v2.py
   - [editado] tests/integration/test_validation.py
   - [editado] PROJECT_STATUS.md, UPDATES.txt, CONTEXT.txt
+
+[update023] - 2026-12-24
+Resumo:
+  Correcoes cirurgicas apos primeira execucao do Bloco 1 no lxplus:
+  (1) `closure_test.py` (`build_pseudo_on`): soma `mix_b` (e `sdps_b`) em `nj_*` apenas
+      nos bins `>= 2` jatos (evitando inflar `f0 = nj[0]/nz` acima de 1.0) e preserva
+      variancia job-a-job do MIX; adicionado diagnostico basal `z_split` (SPS A vs B).
+  (2) `tests/unit/test_bloco1_improvements.py`: contagens sinteticas por job geradas com
+      Flutuacao Poisson/Binomial para evitar matriz de covariancia jackknife singular.
+  (3) `merge_sigma_eff.py`: contagem sequencial fiel ao `$(Process)` do Condor em
+      `_load_file_list_map`, suporte a nomes `_(on|off)_<Process>.npz` e diagnostico
+      automatico quando `GLOBAL_IDs validos == 0`.
+  (4) `test_common_modules.py` e `run_synthetic_e2e.py`: isolam `os.environ` durante o
+      teste de `config/paths.py` quando `config/cern.env` esta ativo no shell.
+Arquivos modificados:
+  - [editado] analysis/dps_template_fit/src/closure_test.py
+  - [editado] analysis/sigma_eff_prl/src/merge_sigma_eff.py
+  - [editado] tests/unit/test_bloco1_improvements.py
+  - [editado] tests/unit/test_common_modules.py
+  - [editado] tests/integration/run_synthetic_e2e.py
+  - [editado] UPDATES.txt, CONTEXT.txt

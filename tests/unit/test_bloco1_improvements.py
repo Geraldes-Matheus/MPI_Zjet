@@ -139,16 +139,20 @@ class TestBloco1Improvements(unittest.TestCase):
                 if is_mix:
                     stk[f"nz0_{cut}"] = np.tile([nz_val, nz_val, nz_val], (n_jobs, 1))
                 nj = np.zeros((n_jobs, 2, NJMAX + 1))
-                nj[:, :, 0] = 0.9 * nz_val if not is_mix else 0.0
-                n_ev = 120.0 if not is_mix else 300.0
-                nj[:, :, 2] = n_ev
+                if not is_mix:
+                    nj0_counts = rng.binomial(int(nz_val), 0.9, size=n_jobs).astype(float)
+                    nj[:, 0, 0] = nj0_counts
+                    nj[:, 1, 0] = nj0_counts
+                n_ev_arr = rng.poisson(300 if is_mix else 120, size=n_jobs)
+                nj[:, 0, 2] = n_ev_arr
+                nj[:, 1, 2] = n_ev_arr
                 stk[f"nj_{cut}"] = nj
                 for o, probs in [("dptrel", p_mix_dpt if is_mix else p_sps_dpt),
                                  ("ds", p_mix_ds if is_mix else p_sps_ds),
                                  ("dphijj", np.full(NB, 1.0 / NB))]:
                     h = np.zeros((n_jobs, 2, NB + 2))
                     for j in range(n_jobs):
-                        counts = rng.multinomial(int(n_ev), probs)
+                        counts = rng.multinomial(int(n_ev_arr[j]), probs)
                         h[j, 0, 1:-1] = counts
                         h[j, 1, 1:-1] = counts
                     stk[f"h_{o}_{sel}_{cut}"] = h
@@ -167,6 +171,7 @@ class TestBloco1Improvements(unittest.TestCase):
             for rec in res["records"]:
                 rf = rec["rate_fit"]
                 sf = rec["shape_fit"]
+                self.assertLessEqual(rec["f0_B"], 1.0)
                 self.assertLess(abs(rf["f_fit"] - rec["f_true"]), 0.05)
                 self.assertLess(abs(sf["f_fit"] - rec["f_true"]), 0.05)
                 if rf["pull_f"] is not None:

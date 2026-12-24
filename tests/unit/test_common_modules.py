@@ -59,8 +59,7 @@ class _DummyNPZ:
 
 class TestConfigPaths(unittest.TestCase):
     def test_load_example_config(self):
-        cfg = cfg_paths.load_config(env_file=_REPO_ROOT / "config" / "paths.example.env")
-        for key in (
+        keys = (
             "PROJECT_BASE",
             "AFS_BASE",
             "EOS_BASE",
@@ -71,9 +70,15 @@ class TestConfigPaths(unittest.TestCase):
             "HEPMC_DIR",
             "PYTHON_LIBS",
             "OUTPUT_BASE",
-        ):
-            self.assertIn(key, cfg)
-        self.assertEqual(cfg["OUTPUT_BASE"], "/path/to/MPI_Zjet/output")
+        )
+        saved = {k: os.environ.pop(k) for k in keys if k in os.environ}
+        try:
+            cfg = cfg_paths.load_config(env_file=_REPO_ROOT / "config" / "paths.example.env")
+            for key in keys:
+                self.assertIn(key, cfg)
+            self.assertEqual(cfg["OUTPUT_BASE"], "/path/to/MPI_Zjet/output")
+        finally:
+            os.environ.update(saved)
 
 
 class TestPhysicsSelectionsAndObservables(unittest.TestCase):

@@ -60,7 +60,7 @@ def _run(cmd, cwd=None, expect_fail=False, env_extra=None):
 def suite_1_paths_condor_and_scripts(tmp: Path) -> None:
     print("\n=== SUITE 1: Auditoria de config/paths.py, .sub, .sh e hardcodes ===")
 
-    # 1a) config/paths.py
+    # 1a) config/paths.py (isola os.environ para nao ser sobrescrito por config/cern.env ativo)
     env_file = tmp / "cern.env"
     env_file.write_text(
         'PROJECT_BASE="/tmp/proj_test"\n'
@@ -69,20 +69,19 @@ def suite_1_paths_condor_and_scripts(tmp: Path) -> None:
         'OUTPUT_BASE="$PROJECT_BASE/out"\n',
         encoding="utf-8",
     )
-    cfg = cfg_paths.load_config(env_file=env_file)
-    assert cfg["AFS_BASE"] == "/tmp/proj_test/afs", cfg
-    assert cfg["OUTPUT_BASE"] == "/tmp/proj_test/out", cfg
-
-    # Precedencia de os.environ
-    old_out = os.environ.get("OUTPUT_BASE")
-    os.environ["OUTPUT_BASE"] = "/override/out"
+    path_keys = ("PROJECT_BASE", "AFS_BASE", "EOS_BASE", "EOS_USER_BASE", "OUTPUT_BASE")
+    saved_env = {k: os.environ.pop(k) for k in path_keys if k in os.environ}
     try:
+        cfg = cfg_paths.load_config(env_file=env_file)
+        assert cfg["AFS_BASE"] == "/tmp/proj_test/afs", cfg
+        assert cfg["OUTPUT_BASE"] == "/tmp/proj_test/out", cfg
+
+        os.environ["OUTPUT_BASE"] = "/override/out"
         assert cfg_paths.get_path("OUTPUT_BASE", env_file=env_file) == "/override/out"
     finally:
-        if old_out is None:
-            os.environ.pop("OUTPUT_BASE", None)
-        else:
-            os.environ["OUTPUT_BASE"] = old_out
+        for k in path_keys:
+            os.environ.pop(k, None)
+        os.environ.update(saved_env)
 
     # 1b) Auditar todos os .sub migrados
     sub_files = sorted(

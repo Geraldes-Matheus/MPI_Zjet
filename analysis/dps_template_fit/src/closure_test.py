@@ -112,24 +112,52 @@ def build_pseudo_on(
     stk: Dict[str, np.ndarray] = {}
     nz_per_sps = sps_b.stk[f"nz_{cut}"][:, 0]
     nz0_mix_tot = float(mix_b.tot[f"nz0_{cut}"][0])
-    # Escala linear: cada job j de pseudo_on recebe sps_b[j] + mix_contrib proporcional a nz_sps[j]
-    # mantendo a estrutura de variancia por job (sumw2 escala pelo quadrado do fator)
+    # Escala linear: cada job j de pseudo_on recebe sps_b[j] + mix_j ponderado por nz_sps[j]
+    # mantendo a estrutura de variancia por job (sumw2 escala pelo quadrado do fator).
+    # IMPORTANTE: para `nj_*`, somamos APENAS nos bins de multiplicidade >= 2 (`[:, :, 2:]`),
+    # nunca em `nj[:, :, 0]` (0 jatos) nem `1`, para nao inflar f0 acima de 1.0!
     scale_mix_total = g_true * f0_b * (nz_sps_tot / nz0_mix_tot)
+    weights_j = np.asarray([float(mix_b.stk[k][j % mix_b.J].sum()) if k.startswith("h_") else 1.0 for j in range(n_jobs)])
 
     for k, arr in sps_b.stk.items():
         if k.startswith("h_") or k.startswith("nj_"):
             out = arr.copy()
-            # Soma esperada do MIX distribuida proporcionalmente a nz_sps[j] / nz_sps_tot
-            mix_sum = mix_b.tot[k]
-            # Nota: o indice [0] e' sumw, indice [1] e' sumw2
-            frac_j = (nz_per_sps / nz_sps_tot).reshape((n_jobs,) + (1,) * (arr.ndim - 1))
-            out[:, 0] += scale_mix_total * frac_j[:, 0] * mix_sum[0]
-            out[:, 1] += (scale_mix_total ** 2) * frac_j[:, 0] * mix_sum[1]
+            # Distribui variabilidade real job-a-job do MIX ponderada por nz_per_sps
+            mix_j = np.array([mix_b.stk[k][j % mix_b.J] for j in range(n_jobs)], dtype=float)
+            frac_j = nz_per_sps / nz_sps_tot
+            raw_w = mix_j[:, 0] * frac_j.reshape((n_jobs,) + (1,) * (arr.ndim - 1))
+            raw_sum = raw_w.sum(0)
+            target_sum = scale_mix_total * mix_b.tot[k][0]
+            with np.errstate(divide="ignore", invalid="ignore"):
+                norm_corr = np.where(raw_sum > 0, target_sum / raw_sum, 0.0)
+            add_sumw = raw_w * norm_corr
+            add_sumw2 = (mix_j[:, 1] * (frac_j.reshape((n_jobs,) + (1,) * (arr.ndim - 1)) * norm_corr) ** 2)
+
+            if k.startswith("nj_"):
+                # So' adiciona nos bins >= 2 jatos (nunca altera nj[0] -> f0 = f0_b!)
+                out[:, 0, 2:] += add_sumw[:, 2:]
+                out[:, 1, 2:] += add_sumw2[:, 2:]
+            else:
+                out[:, 0] += add_sumw
+                out[:, 1] += add_sumw2
+
             if alpha_sdps > 0.0 and sdps_b is not None:
                 nz_sdps_tot = float(sdps_b.tot[f"nz_{cut}"][0])
                 scale_sdps = alpha_sdps * (nz_sps_tot / nz_sdps_tot)
-                out[:, 0] += scale_sdps * frac_j[:, 0] * sdps_b.tot[k][0]
-                out[:, 1] += (scale_sdps ** 2) * frac_j[:, 0] * sdps_b.tot[k][1]
+                sdps_j = np.array([sdps_b.stk[k][j % sdps_b.J] for j in range(n_jobs)], dtype=float)
+                raw_ws = sdps_j[:, 0] * frac_j.reshape((n_jobs,) + (1,) * (arr.ndim - 1))
+                raw_sums = raw_ws.sum(0)
+                target_sums = scale_sdps * sdps_b.tot[k][0]
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    norm_corrs = np.where(raw_sums > 0, target_sums / raw_sums, 0.0)
+                add_sw_s = raw_ws * norm_corrs
+                add_sw2_s = sdps_j[:, 1] * (frac_j.reshape((n_jobs,) + (1,) * (arr.ndim - 1)) * norm_corrs) ** 2
+                if k.startswith("nj_"):
+                    out[:, 0, 2:] += add_sw_s[:, 2:]
+                    out[:, 1, 2:] += add_sw2_s[:, 2:]
+                else:
+                    out[:, 0] += add_sw_s
+                    out[:, 1] += add_sw2_s
             stk[k] = out
         else:
             stk[k] = arr.copy()
@@ -162,6 +190,14 @@ def run_closure(
         if not any(k.startswith("sdps__") for k in d.files):
             raise KeyError("--f-sdps > 0 requer grupo 'sdps__' no arquivo npz")
         sdps_a, sdps_b = split_jobs_disjoint(Jobs(d, "sdps"), rng)
+
+    # Diagnostico basal do split A vs B no SPS
+    va, ca = sps_a.jk(lambda t: np.array([nsel(t, cut, sel) / t[f"nz_{cut}"][0]]))
+    vb, cb = sps_b.jk(lambda t: np.array([nsel(t, cut, sel) / t[f"nz_{cut}"][0]]))
+    var_ab = float((ca[0, 0] if ca is not None else 0.0) + (cb[0, 0] if cb is not None else 0.0))
+    delta_sps = float(vb[0] - va[0])
+    z_split = (delta_sps / np.sqrt(var_ab)) if var_ab > 0 else 0.0
+    print(f"Split SPS A/B ({cut}, {sel}): r_sps_A={va[0]:.5e}, r_sps_B={vb[0]:.5e}, z_split={z_split:+.2f}")
 
     records: List[Dict[str, Any]] = []
     for ft in f_true_list:
@@ -218,7 +254,10 @@ def run_closure(
         "sel": sel,
         "obs": list(obs),
         "sps": sps_label,
-        "split": {"sps_A": sps_a.J, "sps_B": sps_b.J, "mix_A": mix_a.J, "mix_B": mix_b.J},
+        "split": {
+            "sps_A": sps_a.J, "sps_B": sps_b.J, "mix_A": mix_a.J, "mix_B": mix_b.J,
+            "r_sps_A": float(va[0]), "r_sps_B": float(vb[0]), "z_split": float(z_split),
+        },
         "f_sdps": float(f_sdps),
         "records": records,
     }

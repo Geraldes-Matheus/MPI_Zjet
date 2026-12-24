@@ -61,3 +61,5 @@
 - [2026-12-24] Campanha 007 validada (`update021`): pré-filtro `eff=100.0000%` (`0.0000%` viés), Eq. (5) com `HardQCD MPI=on` em platô limpo (`cz2=23.54±0.33 mb p=0.17`; `cz15=19.44±0.11 mb p=0.207`), Event Mixing `prefilt=1` (`72 PASS, 0 FAIL` em 34 MIX) e Template Fit `34 MIX` (`cz2 eq2=14.84 (-0.75/+0.82) mb, p=0.333`); Trello atualizado e pronto para `[DATA-01]` + CMSSW FullSim.
 
 - [2026-12-24] Bloco 0 + Bloco 1 concluídos (`update022`): auditoria de 14 artigos consolidada em `docs/literature_dps_audit.md` + Trello atualizado; bootstrap pareado ON/OFF por `GLOBAL_ID` e sub-janelas exclusivas de $p_T^Z$ implementados; criado `audit_sigeff_r152.py` e `closure_test.py` (disjunto + suporte a sDPS); veto do lado Z em `mix_events_worker.py` alinhado ao fit (`charged`, `R=0.5`, `|eta|<2.0`) com `--muon-jet-dr` e preset `common_prl` em `ana_onoffmix_worker_v2.py`.
+
+- [2026-12-24] Correções pós-lxplus (`update023`): corrigido `f0 > 1.0` e variância por job em `closure_test.py`, flutuação Poisson/Binomial em `test_bloco1_improvements.py`, diagnóstico/regex de `GLOBAL_ID` em `merge_sigma_eff.py` e isolamento de `os.environ` nos testes de `config/paths.py`.

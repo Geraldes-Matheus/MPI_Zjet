@@ -51,21 +51,26 @@ def collect(part_dir, label):
 def _load_file_list_map(file_list_path):
     """Mapeia (label, process_id) -> global_id a partir do file_list_all.txt do Condor."""
     if not file_list_path:
-        return {}
+        return {}, None
     mapping = {}
+    first_valid = None
+    proc_id = 0
     with open(file_list_path, encoding="utf-8") as fh:
-        for proc_id, line in enumerate(fh):
+        for line in fh:
             line = line.strip()
             if not line or line.startswith("#"):
                 continue
             parts = line.replace(",", " ").split()
             if len(parts) < 2:
                 continue
+            if first_valid is None:
+                first_valid = line
             lbl, path = parts[0], parts[1]
-            m = re.search(r"_p(\d+)(?:\.hepmc|\.npz|$)", os.path.basename(path))
+            m = re.search(r"(?:_p|_seed\d+_p|_)(\d+)(?:\.hepmc|\.npz|$)", os.path.basename(path))
             if m:
                 mapping[(lbl, proc_id)] = int(m.group(1))
-    return mapping
+            proc_id += 1
+    return mapping, first_valid
 
 
 def _extract_global_id(fp, d, label, file_list_map):
@@ -80,6 +85,11 @@ def _extract_global_id(fp, d, label, file_list_map):
     m_proc = re.search(r"_(\d+)_(\d+)\.npz$", base)
     if m_proc and file_list_map:
         proc_id = int(m_proc.group(2))
+        if (label, proc_id) in file_list_map:
+            return file_list_map[(label, proc_id)]
+    m_single = re.search(r"_(?:on|off)_(\d+)\.npz$", base)
+    if m_single and file_list_map:
+        proc_id = int(m_single.group(1))
         if (label, proc_id) in file_list_map:
             return file_list_map[(label, proc_id)]
     return -1
@@ -156,7 +166,7 @@ def main() -> None:
     print(f"Lendo de {args.part_dir}")
     f_on, f_off = collect(args.part_dir, "on"), collect(args.part_dir, "off")
     print(f"  on : {len(f_on)} jobs\n  off: {len(f_off)} jobs")
-    fl_map = _load_file_list_map(args.file_list)
+    fl_map, fl_first = _load_file_list_map(args.file_list)
 
     grid, meta, czs_on, acc_on, sc_on, hw_on, hn_on, bh, jS_on, jN_on, gids_on = merge_label(
         "on", f_on, None, None, fl_map
@@ -195,6 +205,9 @@ def main() -> None:
     print(f"\nSalvo: {args.out}")
     print(f"  janelas pT_Z = {list(czs_on)}")
     print(f"  GLOBAL_IDs validos: ON={len(valid_on)}/{len(gids_on)}, OFF={len(valid_off)}/{len(gids_off)}, pares comuns={n_common}")
+    if args.file_list and (len(valid_on) == 0 or len(valid_off) == 0):
+        print(f"  [DIAGNOSTICO GLOBAL_ID] exemplo parcial ON: {os.path.basename(f_on[0])}")
+        print(f"  [DIAGNOSTICO GLOBAL_ID] entradas mapeadas de {args.file_list}: {len(fl_map)} | 1a linha: {fl_first}")
     print(f"  grade = {grid.tolist()}")
     print(
         f"  cortes: R={meta['jet_r']}  {'|y|' if meta['use_rap'] else '|eta|'}<{meta['jet_y_max']}  "
