@@ -75,6 +75,7 @@ n_noz = n_ptz_viol = n_zveto_viol = n_pmu_viol = n_ppre_viol = 0
 w_sum = 0.0
 w_min, w_max = np.inf, -np.inf
 bad_w = 0
+neg_w = 0
 zkeys, pkeys = Counter(), Counter()
 
 
@@ -82,8 +83,11 @@ with pyhepmc.open(FILEPATH) as f:
     for event in f:
         n_ev += 1
         w = event_weight(event)
-        if not np.isfinite(w) or w <= 0:
+        if not np.isfinite(w):
             bad_w += 1
+            continue
+        if w < 0:
+            neg_w += 1
         w_sum += w
         w_min, w_max = min(w_min, w), max(w_max, w)
 
@@ -141,7 +145,7 @@ out = f"partial_val_mixcheck_{LABEL}_{JOB_TAG}.npz"
 acc.save(out,
          ck__nev=n_ev, ck__n21=n21_hist, ck__n31=n31_hist, ck__noz=n_noz,
          ck__ptz_viol=n_ptz_viol, ck__zveto_viol=n_zveto_viol, ck__pmu_viol=n_pmu_viol,
-         ck__ppre_viol=n_ppre_viol, ck__badw=bad_w,
+         ck__ppre_viol=n_ppre_viol, ck__badw=bad_w, ck__negw=neg_w,
          ck__wsum=w_sum, ck__wmin=w_min, ck__wmax=w_max, ck__expw=exp_sumw,
          ck__nout_json=mx["n_output_events"], ck__npart=NP,
          ck__sigsel=mx["sigma_sel_mb"], ck__zw=mx["z_weight_sum"],

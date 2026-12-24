@@ -2,16 +2,14 @@
 
 Lista estruturada das decisões pendentes, propostas não aprovadas, problemas técnicos e hipóteses a testar (com separação estrita entre **fato observado** e **hipótese**, e citação dos arquivos de sustentação):
 
-1. **Produção `HardQCD` em CMS CP5 (`gen_j_hardqcd.cc` — proposta pendente de aprovação):**
-   - `shower_minnlo_cp5_hepmc.cc` gera $Z$+jatos com **CMS CP5** (`Tune:pp=14`, `NNPDF31_nnlo_as_0118`), enquanto `gen_j_hardqcd.cc` ainda usa **ATLAS A14** (`Tune:pp=21`).
-   - *A decidir:* aprovar a geração de `HardQCD` em **CMS CP5** nos dois modos distintos — **`MPI OFF`** (pool de parceiros independentes para o template `MIX`) e **`MPI ON`** (estudos de seção de choque: $\sigma_{\mathrm{jet}}$ da Eq. 5 PRL e $\sigma_B = \sigma_{2j}$ da *pocket formula*)?
+1. **Amostra de $\sigma_{\mathrm{jet}}$ na Eq. (5) (`HardQCD MPI=on` vs `MPI=off`):**
+   - `campaign_006` usou `HardQCD MPI=off` para $\sigma_{\mathrm{jet}}$; `submit_gen_j_hardqcd_cp5.sub` agora suporta `mpion=1` para testar a mudança em $\sigma_{\mathrm{eff}}(p_{T,j}^{\min})$ com `MPI=on` (como no PRL) e investigar a dependência com $p_{T,j}^{\min}$ (rejeição da hipótese constante via GLS / *Peelle's Pertinent Puzzle*).
 
-2. **Escolha do Ingrediente `Z-only` no Event Mixing CP5 (duas alternativas; NENHUMA aprovada pelo usuário):**
-   - *Alternativa A (baseline operacional recomendado pelo QA):* `Z-only LO CP5` (`gen_z.cc` migrado para CMS CP5 + escrita de `.xsec.json`, pesos positivos $w_Z=1$).
-   - *Alternativa B (alternativa para estudo sistemático):* `Zj MiNNLO OFF CP5` com veto de jatos como `--z-file` (mesmo espectro resumido de $p_T^Z$ e recuo sub-limiar do template `OFF`, exigindo suporte a pesos negativos em `val_mixcheck_worker.py`/`val_merge.py` e `z_weight_sum2`/`n_eff_z` em `.mix.json`).
+2. **Pré-filtro do Event Mixing (`R=0.4` full > 12 vs `R=0.5` chg >= 20) e Jackknife do `MIX`:**
+   - `check_prefilter_efficiency.py` criado para medir o viés exato do pré-filtro `12/2`; `submit_validation.sub` atualizado com `prefilt=1` (suportando pesos negativos NLO) para revalidar a amostra pré-filtrada; `extra_mix=1` preparado para elevar os `10` jobs MIX para `35–40` e ativar o *jackknife* completo em `cz2` no `fit_fdps.py`.
 
-3. **Especificação e Implementação da Guarda `DECISION-007` (`|w| > 10^7`) nos Workers:**
-   - `DECISION-007` está **aprovada** em `DECISIONS.md`, mas **ainda não implementada** em nenhum worker de `analysis/`. Nos `21M ON + 21M OFF` (`21M` LHE) produzidos até `22/12/2026` (Lotes 1 e 2), foram identificados **4 spikes**: **`p50`** ($w = 1.41 \times 10^{17}$, Lote 1), **`p251`**, **`p521`** e **`p894`** (Lote 2), cada um afetando tanto `mpion` quanto `mpioff` do respectivo `GLOBAL_ID`.
+3. **Guarda `DECISION-007` (`|w| > 10^7`) — IMPLEMENTADA (`update015`):**
+   - Implementada via `read_event_weight` em `analysis/common/io/hepmc.py` nos 8 workers de análise (36 ocorrências filtradas nos 40M MiNNLO CP5 across 3 pipelines).
 
 4. **Estudo da Estrutura Estatística Pareada `ON/OFF` por `GLOBAL_ID`:**
    - Na Opção A (`run_minnlo_pythia_cp5.sh`), `ON` e `OFF` compartilham o **mesmo LHE** por `GLOBAL_ID`, gerando uma estrutura estatística pareada. A covariância entre `ON` e `OFF` **precisa ser quantificada** por observável (sem assumir $\mathrm{Cov}(\text{ON}, \text{OFF}) > 0$ garantida para todos os observáveis), e deve ser **estudado** o uso de bootstrap/jackknife pareado por `GLOBAL_ID` (hoje `bootstrap.py`, `fit_fdps.py` e `extract_sigma_eff.py` tratam `ON` e `OFF` como independentes).
@@ -26,9 +24,8 @@ Lista estruturada das decisões pendentes, propostas não aprovadas, problemas t
    - *Fato observado nas campanhas históricas pré-CP5:* em `campaign_004`, os 6 `WARN` de sobreposição conjunta ocorrem apenas em `all`/`ptz45` ($15 < p_T^Z < 45\text{ GeV}$), com `PASS` conjunto em `ptz15` e `ptz10` (`VAL_summary.txt:137-164`); contudo, em `campaign_003`/`005`, `fit_v3` apresenta $\chi^2/\mathrm{ndof} \gg 1$ em `cz20`/`cz10`/`cz5` (`dptrel`, `dphijj`).
    - *Hipóteses a testar (nenhuma comprovada ainda):* **(H1)** presença de topologias `cat1` ($1j_{\text{ME/ISR}} + 1j_{\text{MPI}}$) e/ou promoção por UE (`cat0 - off`) em `ON - OFF` fora de `cz2`; **(H2)** efeito instrumental de assimetria de veto/cone/constituintes entre mixer e análise.
 
-7. **Truth-Tagging (`status=77`) e Submissão do Lote 3 (`batch3=1`, `19M ON + 19M OFF`):**
-   - Decidir se `verify_truth.py` será adaptado para pesos NLO + subamostra `status=77`, ou mantido restrito ao LO.
-   - Com Lote 1 (`2M ON + 2M OFF`) e Lote 2 (`19M ON + 19M OFF`) concluídos (acumulado **`21M ON + 21M OFF`** reportado em `22/12/2026`), decidir o momento de submissão do **Lote 3 (`batch3=1`, `p1050..p1999`, `19M` LHE $\to$ `19M ON + 19M OFF`)** para completar a meta de **`40M ON + 40M OFF`**, e a atualização dos documentos originais do Git (`UPDATES.txt`, `PROJECT_STATUS.md`, `DECISIONS.md`).
+7. **Ponte com Dados Reais CMS (Run 2017H Low-PU) via CMSSW FullSim + DAS:**
+   - Campanha de nível de partícula concluída (`campaign_006`); próximo grande marco é adaptar `cmssw_simulation/` (`step0_GEN_seeded_cfg.py` + filtro $Z\to\mu^+\mu^-$ + preservação de pesos NLO + `el7`) e integrar com o fluxo DAS do Summer Student.
 
 8. **Gate `lxplus` (Níveis 6–9 de `tests/TEST_REPORT.md`) e Dados Reais CMS (Run 2017H / DAS):**
    - Concluir Níveis 6–9 no `lxplus` (`powheg_hooks_validation`, regressão numérica contra `analysis/MC/` e `analysis/mix/`, piloto Condor de `job_package.tar.gz`, e campos `"A CONFIRMAR"` das campanhas históricas pré-CP5 `campaign_001..005`) antes de qualquer arquivamento em `legacy/`.

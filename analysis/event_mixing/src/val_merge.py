@@ -246,7 +246,10 @@ if ck_files:
     rel = abs(tot["ck__wsum"] / tot["ck__expw"] - 1.0) if tot["ck__expw"] > 0 else 1.0
     S.add("PASS" if rel < 1e-6 else "FAIL", "soma dos pesos == z_weight_sum * sigma_sel^N / N!",
           f"soma = {tot['ck__wsum']:.6g}, esperado = {tot['ck__expw']:.6g}, desvio rel = {rel:.1e}")
-    S.add("PASS" if tot["ck__badw"] == 0 else "FAIL", "pesos finitos e positivos", f"{int(tot['ck__badw'])} invalidos")
+    S.add("PASS" if tot["ck__badw"] == 0 else "FAIL", "pesos finitos", f"{int(tot['ck__badw'])} invalidos")
+    if tot.get("ck__negw", 0) > 0:
+        neg_n = int(tot["ck__negw"])
+        S.add("INFO", "pesos negativos (NLO/MiNNLO)", f"{neg_n}/{int(nev)} ({100.0 * neg_n / max(nev, 1):.2f}%)")
     spread = (max(maxs) - min(mins)) / min(mins) if min(mins) > 0 else float("inf")
     S.add("PASS" if spread < 1e-6 else "INFO", "pesos uniformes",
           f"min = {min(mins):.6g}, max = {max(maxs):.6g} (nao uniformes so e' esperado se o w_Z do Z-only variar)")

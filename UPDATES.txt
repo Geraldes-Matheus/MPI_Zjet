@@ -380,3 +380,22 @@ Arquivos criados/modificados:
   - [editado] results/campaigns/campaign_006_minnlo_cp5_40M/metadata.json
   - [editado] results/campaigns/campaign_006_minnlo_cp5_40M/summary.md
   - [editado] PROJECT_STATUS.md, UPDATES.txt, CONTEXT.txt
+
+[update020] - 2026-12-23
+Resumo:
+  Preparados os 4 refinamentos cientificos pos-campanha 006:
+  (1) `submit_gen_j_hardqcd_cp5.sub` refatorado para sintaxe moderna unica `queue ... from (...)`
+      com suporte a `mpion=1` (`sigma_jet` com MPI ON) e `extra_mix=1` (`p15..p39` p/ >=35 jobs MIX);
+  (2) `extract_sigma_eff.py` com alertas explicitos de extrapolacao GLS (Peelle's Pertinent Puzzle)
+      e erro PDG escalado quando `p < 0.01`;
+  (3) criado `check_prefilter_efficiency.py` (`R=0.4` full vs `R=0.5` chg), `val_mixcheck_worker.py` /
+      `val_merge.py` ajustados para pesos negativos NLO e `submit_validation.sub` com `prefilt=1`;
+  (4) sincronizados `PROJECT_STATUS.md`, `docs/agent_context/` e `CONTEXT.txt`.
+Arquivos criados/modificados:
+  - [editado] mc_generation/pythia8/scripts/run_gen_j_hardqcd_cp5.sh
+  - [editado] mc_generation/pythia8/condor/submit_gen_j_hardqcd_cp5.sub
+  - [editado] analysis/sigma_eff_prl/src/extract_sigma_eff.py
+  - [criado]  analysis/event_mixing/scripts/check_prefilter_efficiency.py
+  - [editado] analysis/event_mixing/src/val_mixcheck_worker.py, val_merge.py, submit_validation.sub
+  - [editado] PROJECT_STATUS.md, docs/agent_context/{PRODUCTION_STATUS,OPEN_QUESTIONS,SCIENTIFIC_DECISIONS}.md
+  - [editado] UPDATES.txt, CONTEXT.txt

@@ -1,10 +1,6 @@
 # Estado de Produção e Validação — `MPI_Zjet`
 
-> Fontes: `PROJECT_STATUS.md` (2026-12-19), `UPDATES.txt` (`update001`–`update013`, até 2026-12-21), estado de produção reportado em `22/12/2026` (relatório retrospectivo), `tests/TEST_REPORT.md` e `results/campaigns/campaign_001..005/metadata.json`.  
-> **Notas de defasagem nos arquivos originais (mantidos inalterados em `PLANNING ONLY`):**
-> - `PROJECT_STATUS.md:3, 13` (congelado em `2026-12-19`) ainda lista o piloto 2k do MiNNLO+CP5 como `Pendente`.
-> - `UPDATES.txt`, `DECISIONS.md` e `CONTEXT.txt` (atualizados até `2026-12-21`, commit `e59b660`) registram apenas até o Lote 1 (`2M` LHE $\to$ `2M ON + 2M OFF`, spike `p50`), ainda não refletindo a conclusão do Lote 2 (`19M` LHE $\to$ `19M ON + 19M OFF`, spikes `p251`, `p521`, `p894`) reportada em `22/12/2026`.
-> - `tests/TEST_REPORT.md:9` ainda marca `bash -n` como `PENDING (lxplus)`, embora `UPDATES.txt:224` (`update008`) registre `bash -n` (`14/14`) aprovado no `lxplus`.
+> Fontes: `PROJECT_STATUS.md`, `UPDATES.txt` (`update001`–`update020`, até 2026-12-23), `tests/TEST_REPORT.md` e `results/campaigns/campaign_001..006/metadata.json`.
 
 ---
 
@@ -12,8 +8,8 @@
 
 | Área / Pipeline | Implementado | Reproduzido | Validado (Fís./Estat.) | Aprovado Dissertação | Observação / Pendência Crítica |
 |---|---|---|---|---|---|
-| `mc_generation/powheg` + `pythia8` (**Campanha Ativa: MiNNLO CP5 Opção A**) | **Sim** (`shower_minnlo_cp5_hepmc.cc` + `submit_minnlo_cp5.sub`) | **Acumulado: `21M ON + 21M OFF`** (`21M` LHE, estado reportado em `22/12/2026`: **Lote 1** `p0..p99` = `2M ON + 2M OFF`, 47 GB + **Lote 2** `p100..p1049` = `19M ON + 19M OFF` concluídos; **Lote 3** `p1050..p1999` = `19M ON + 19M OFF` **pendente** p/ meta **`40M ON + 40M OFF`**) | Preliminar (`check_onoff.py` em `p0..p4`); validação completa pendente | Não | **4 spikes `ubexcess_correct` identificados:** `p50` ($w=1.41\times 10^{17}$, Lote 1) e `p251`, `p521`, `p894` (Lote 2; valores individuais de $w$ e GB do Lote 2 não registrados no Git local). `DECISION-007` (`\|w\|>10^7`) **aprovada, mas 0% implementada nos workers**. Verificação preliminar `check_onoff.py` (`p0..p4`) distinta da validação completa de Event Mixing, template fit e $\sigma_{\mathrm{eff}}$. |
-| Ingredientes auxiliares **CMS CP5** (`HardQCD` `MPI OFF` p/ MIX e `MPI ON` p/ $\sigma_{\mathrm{jet}}, \sigma_B$; `Z-only`) | **Não** (apenas códigos-fonte A14 em `gen_j_hardqcd.cc` e `gen_z.cc`) | Não | Não | Não | **Proposta pendente de aprovação:** portar `HardQCD` (`MPI OFF`/`ON`) para CP5 e decidir entre `Z-only LO CP5` (baseline recomendado pelo QA) vs `MiNNLO OFF CP5` (alternativa sistemática). |
+| `mc_generation/powheg` + `pythia8` (**Campanha Ativa: MiNNLO CP5 Opção A**) | **Sim** (`shower_minnlo_cp5_hepmc.cc` + `submit_minnlo_cp5.sub`) | **Concluído: `40M ON + 40M OFF`** (`2000/2000` pares `p0..p1999`, `935 GiB` no EOS) | **Sim** (`2000/2000` verificados; 5 spikes `ubexcess`: `p50, p251, p521, p894, p1182`) | Não | Guarda `DECISION-007` (`\|w\|<1e7`) **implementada nos 8 workers** (`update015`); resultados registrados em `campaign_006_minnlo_cp5_40M/`. |
+| Ingredientes auxiliares **CMS CP5** (`HardQCD` `MPI OFF` e `MPI ON`) | **Sim** (`gen_j_hardqcd_cp5.cc` + `submit_gen_j_hardqcd_cp5.sub`) | **`MPI OFF` 145/145** (`13M` ev, 11 bins, `86 GB`); `mpion=1` e `extra_mix=1` prontos | **`MPI OFF` validado** (`0` erros, `GZIP OK`) | Não | Rodar `mpion=1` (`sigma_jet` com `MPI=on` p/ Eq. 5) e `extra_mix=1` (+25/bin p/ jackknife do MIX). |
 | `mc_generation/powheg` (NLO & MiNNLO LHE) | Sim | Parcial (LHEs no EOS) | Pendente | Não | Padronizar `mllmin=50` vs `60_120`; remover `powheg.input` obsoleto. |
 | `mc_generation/pythia8` (**Pré-CP5:** LO A14/Monash, HardQCD, Z-only, SecondHard) | Sim (**códigos-fonte preservados no Git**) | **Amostras antigas removidas** de `MC_MPI/Pythia8/{prd,truth,mixing}/` no EOS (resultados/campanhas preservados no inventário) | Parcial (`verify_truth.py` não-ponderado) | Não | Códigos em **ATLAS A14** (`Tune:pp=21`) e **Monash** (`gen_zjets_prl.cc`). `gen_z.cc` sem `.xsec.json`; `gen_zj_secondhard.cc` duplica `"seed"`; `.sh`/`.sub` legados quebrados (`mini_bias`, `sps`, `$(SEED)`). |
 | `mc_generation/pythia8` (POWHEG shower NLO antigo A14) | Sim | Parcial | Em revisão | Não | Falta `PowhegHooks.h`; rodar `tests/physics/powheg_hooks_validation/` antes de qualquer uso. |

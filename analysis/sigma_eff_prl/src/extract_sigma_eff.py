@@ -279,15 +279,30 @@ if jobs_on is not None:
             print("    " + " ".join(f"{v:6.2f}" for v in r_))
         sig_mean, e_sig_mean, chi2c, ndc = sb.gls_const(seff[sel], Cfull)
         chi2_const = (chi2c, ndc)
+        pdg_scale = float(np.sqrt(max(1.0, chi2c / ndc))) if ndc > 0 else 1.0
+        e_sig_pdg = e_sig_mean * pdg_scale
+        seff_min, seff_max = float(np.nanmin(seff[sel])), float(np.nanmax(seff[sel]))
+        pv_val = np.nan
         try:
             from scipy.stats import chi2 as _c2
 
-            pv = float(_c2.sf(chi2c, ndc))
-            pvs = f", p = {pv:.3g}"
+            pv_val = float(_c2.sf(chi2c, ndc))
+            pvs = f", p = {pv_val:.3g}"
         except Exception:
             pvs = ""
         print(f"\n  Plateau {lo:g}-{hi:g} GeV (GLS, covariancia completa): sigma_eff = {sig_mean:.4g} +/- {e_sig_mean:.3g} mb")
         print(f"  chi2 da hipotese 'sigma_eff constante' = {chi2c:.2f}/{ndc}{pvs}")
+        if sig_mean < seff_min or sig_mean > seff_max:
+            print(
+                f"  [WARN] Extrapolacao GLS (Peelle's Pertinent Puzzle): combinado ({sig_mean:.4g} mb) "
+                f"fora do intervalo dos pontos [{seff_min:.4g}, {seff_max:.4g}] mb."
+            )
+        if np.isfinite(pv_val) and pv_val < 0.01:
+            print(
+                f"  [WARN] Hipotese de plateau constante rejeitada (p={pv_val:.3g}): "
+                f"erro PDG escalado = +/- {e_sig_pdg:.3g} mb (fator {pdg_scale:.2f}); "
+                f"reporte sigma_eff(ptj,min) por limiar!"
+            )
 elif m.sum() >= 1:
     wgt = 1 / e_seff[m] ** 2
     sig_mean = np.sum(wgt * seff[m]) / np.sum(wgt)
@@ -348,13 +363,13 @@ with open(os.path.join(args.outdir, f"sigma_eff_summary_{cz}.txt"), "w", encodin
     for i, t in enumerate(grid):
         f.write(f"{t:.2f} {sig_above[i]:.6g} {e_sig[i]:.6g} {n_pure[i]:.6g} {e_n_pure[i]:.6g} {seff[i]:.6g} {e_seff[i]:.6g}\n")
     if np.isfinite(sig_mean):
+        extra_gls = ""
+        if chi2_const and chi2_const[1] > 0:
+            pdg_s = float(np.sqrt(max(1.0, chi2_const[0] / chi2_const[1])))
+            extra_gls = f"GLS bootstrap chi2/ndf={chi2_const[0]:.4g}/{chi2_const[1]}  e_PDG={e_sig_mean*pdg_s:.4g}\n"
         f.write(
             f"#\n# plateau_{lo:g}_{hi:g}  {sig_mean:.6g}  {e_sig_mean:.6g}  "
-            + (
-                f"GLS bootstrap chi2/ndf={chi2_const[0]:.4g}/{chi2_const[1]}\n"
-                if chi2_const
-                else "(erro subestimado: limiares correlacionados)\n"
-            )
+            + (extra_gls if extra_gls else "(erro subestimado: limiares correlacionados)\n")
         )
 if Cfull is not None:
     np.savetxt(

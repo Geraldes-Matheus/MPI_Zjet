@@ -1,30 +1,52 @@
 # =============================================================================
 # submit_gen_j_hardqcd_cp5.sub (mc_generation/pythia8/condor)
-# Gera Pythia8 HardQCD:all em CMS CP5 (MPI=off por padrao) fatiado em pTHat
-# para:
-#   - sigma_jet(pT > pTj,min) na Eq. (5) do PRL
-#   - parceiros de jato para Event Mixing (com MiNNLO OFF como Z-only)
+# Gera Pythia8 HardQCD:all em CMS CP5 fatiado em pTHat (sintaxe moderna queue ... from).
 #
-# Selecao via CLI:
-#   condor_submit pilot=1 submit_gen_j_hardqcd_cp5.sub   # 1 job teste (15-20 GeV, 5k ev)
-#   condor_submit prod=1  submit_gen_j_hardqcd_cp5.sub   # 11 bins enxutos (145 jobs = 13M ev)
+# Modos via CLI:
+#   condor_submit pilot=1     submit_gen_j_hardqcd_cp5.sub  # 1 job/bin (10 jobs, espresso, MPI=off)
+#   condor_submit prod=1      submit_gen_j_hardqcd_cp5.sub  # 15 jobs/bin (150 jobs, MPI=off, p0..p14)
+#   condor_submit extra_mix=1 submit_gen_j_hardqcd_cp5.sub  # +25 jobs/bin (250 jobs, MPI=off, p15..p39 -> total 35-40/bin)
+#   condor_submit mpion=1     submit_gen_j_hardqcd_cp5.sub  # 10 jobs/bin (100 jobs, MPI=on p/ sigma_jet Eq. 5)
 #
 # Antes de submeter:
-#   1) bash batch/scripts/build_job_package.sh --include-local-env
-#   2) cd mc_generation/pythia8/condor && condor_submit pilot=1 submit_gen_j_hardqcd_cp5.sub
+#   bash batch/scripts/build_job_package.sh --include-local-env
 # =============================================================================
 
 include : ../../../config/condor_paths.inc
 
+if defined pilot
+    MPI_LABEL  = off
+    FLAVOUR    = "espresso"
+    NJOBS      = 1
+    JOB_OFFSET = 0
+elif defined prod
+    MPI_LABEL  = off
+    FLAVOUR    = "workday"
+    NJOBS      = 15
+    JOB_OFFSET = 0
+elif defined extra_mix
+    MPI_LABEL  = off
+    FLAVOUR    = "workday"
+    NJOBS      = 25
+    JOB_OFFSET = 15
+elif defined mpion
+    MPI_LABEL  = on
+    FLAVOUR    = "workday"
+    NJOBS      = 10
+    JOB_OFFSET = 0
+else
+    error "Informe o modo: condor_submit pilot=1 | prod=1 | extra_mix=1 | mpion=1 submit_gen_j_hardqcd_cp5.sub"
+endif
+
 executable = ../scripts/run_gen_j_hardqcd_cp5.sh
-arguments  = off $(NEVENTS) $(Process) $(Cluster) $(PTHAT_MIN) $(PTHAT_MAX) $(BIN_IDX)
+arguments  = $(MPI_LABEL) $(NEVENTS) $(Process) $(Cluster) $(PTHAT_MIN) $(PTHAT_MAX) $(BIN_IDX) $(JOB_OFFSET)
 
 universe = vanilla
 getenv   = False
 
-output = $(LOGS_DIR)/hardqcd_cp5_b$(BIN_IDX)_$(Process).$(Cluster).out
-error  = $(LOGS_DIR)/hardqcd_cp5_b$(BIN_IDX)_$(Process).$(Cluster).err
-log    = $(LOGS_DIR)/hardqcd_cp5_b$(BIN_IDX).$(Cluster).log
+output = $(LOGS_DIR)/hardqcd_cp5_$(MPI_LABEL)_b$(BIN_IDX)_off$(JOB_OFFSET)_$(Process).$(Cluster).out
+error  = $(LOGS_DIR)/hardqcd_cp5_$(MPI_LABEL)_b$(BIN_IDX)_off$(JOB_OFFSET)_$(Process).$(Cluster).err
+log    = $(LOGS_DIR)/hardqcd_cp5_$(MPI_LABEL)_off$(JOB_OFFSET).$(Cluster).log
 
 transfer_input_files    = ../scripts/run_gen_j_hardqcd_cp5.sh, \
                           $(JOB_PACKAGE), \
@@ -40,108 +62,18 @@ max_retries    = 0
 request_cpus   = 1
 request_memory = 2000 MB
 request_disk   = 4 GB
++JobFlavour    = $(FLAVOUR)
 
-if defined pilot
-    FLAVOUR = "espresso"
-    N_PILOT = 1
-    N_LOW   = 0
-    N_HIGH  = 0
-elif defined prod
-    FLAVOUR = "workday"
-    N_PILOT = 0
-    N_LOW   = 15
-    N_HIGH  = 10
-else
-    error "Informe o modo: condor_submit pilot=1 submit_gen_j_hardqcd_cp5.sub ou condor_submit prod=1 submit_gen_j_hardqcd_cp5.sub"
-endif
-
-+JobFlavour = $(FLAVOUR)
-
-# =============================================================================
-# Piloto (1 job rapido, 5k eventos em 15-20 GeV)
-# =============================================================================
-BIN_IDX   = 3
-NEVENTS   = 5000
-PTHAT_MIN = 15
-PTHAT_MAX = 20
-queue $(N_PILOT)
-
-# =============================================================================
-# Producao (11 bins enxutos = 145 jobs = 13M eventos)
-# =============================================================================
-# Bin 0: 2 - 5 GeV (cobertura para migracoes acima de pTj=5 GeV na Eq. 5)
-BIN_IDX   = 0
-NEVENTS   = 100000
-PTHAT_MIN = 2
-PTHAT_MAX = 5
-queue $(N_LOW)
-
-# Bin 1: 5 - 10 GeV
-BIN_IDX   = 1
-NEVENTS   = 100000
-PTHAT_MIN = 5
-PTHAT_MAX = 10
-queue $(N_LOW)
-
-# Bin 2: 10 - 15 GeV
-BIN_IDX   = 2
-NEVENTS   = 100000
-PTHAT_MIN = 10
-PTHAT_MAX = 15
-queue $(N_LOW)
-
-# Bin 3: 15 - 20 GeV
-BIN_IDX   = 3
-NEVENTS   = 100000
-PTHAT_MIN = 15
-PTHAT_MAX = 20
-queue $(N_LOW)
-
-# Bin 4: 20 - 30 GeV
-BIN_IDX   = 4
-NEVENTS   = 100000
-PTHAT_MIN = 20
-PTHAT_MAX = 30
-queue $(N_LOW)
-
-# Bin 5: 30 - 50 GeV
-BIN_IDX   = 5
-NEVENTS   = 100000
-PTHAT_MIN = 30
-PTHAT_MAX = 50
-queue $(N_LOW)
-
-# Bin 6: 50 - 80 GeV
-BIN_IDX   = 6
-NEVENTS   = 100000
-PTHAT_MIN = 50
-PTHAT_MAX = 80
-queue $(N_LOW)
-
-# Bin 7: 80 - 120 GeV
-BIN_IDX   = 7
-NEVENTS   = 100000
-PTHAT_MIN = 80
-PTHAT_MAX = 120
-queue $(N_HIGH)
-
-# Bin 8: 120 - 170 GeV
-BIN_IDX   = 8
-NEVENTS   = 50000
-PTHAT_MIN = 120
-PTHAT_MAX = 170
-queue $(N_HIGH)
-
-# Bin 9: 170 - 250 GeV
-BIN_IDX   = 9
-NEVENTS   = 50000
-PTHAT_MIN = 170
-PTHAT_MAX = 250
-queue $(N_HIGH)
-
-# Bin 10: 250 - inf GeV
-BIN_IDX   = 10
-NEVENTS   = 50000
-PTHAT_MIN = 250
-PTHAT_MAX = 250
-queue $(N_HIGH)
+# 10 bins de pTHat (5-10 .. 250-inf; evita 2-5 onde sigma_2->2 > sigma_ND no MPI=on)
+queue $(NJOBS) BIN_IDX, NEVENTS, PTHAT_MIN, PTHAT_MAX from (
+    1, 100000,   5,  10
+    2, 100000,  10,  15
+    3, 100000,  15,  20
+    4, 100000,  20,  30
+    5, 100000,  30,  50
+    6, 100000,  50,  80
+    7, 100000,  80, 120
+    8,  50000, 120, 170
+    9,  50000, 170, 250
+   10,  50000, 250, 250
+)

@@ -6,7 +6,7 @@
 # .hepmc.gz + .xsec.json para o EOS e apaga o scratch (0 MB no AFS).
 #
 # Uso:
-#   bash run_gen_j_hardqcd_cp5.sh <on|off> <nevents> <process_id> <cluster_id> <pTHatMin> <pTHatMax> <bin_idx>
+#   bash run_gen_j_hardqcd_cp5.sh <on|off> <nevents> <process_id> <cluster_id> <pTHatMin> <pTHatMax> <bin_idx> [job_offset=0]
 # =============================================================================
 set -e
 set -o pipefail
@@ -18,6 +18,8 @@ CLUSTER_ID="${4:-0}"
 PTHAT_MIN="${5:?Informe PTHAT_MIN}"
 PTHAT_MAX="${6:?Informe PTHAT_MAX}"
 BIN_IDX="${7:-0}"
+JOB_OFFSET="${8:-0}"
+GLOBAL_PID=$((JOB_OFFSET + PROCESS_ID))
 
 if [ "$MPI_LABEL" != "on" ] && [ "$MPI_LABEL" != "off" ]; then
     echo "ERRO: MPI_LABEL deve ser 'on' ou 'off', recebido: $MPI_LABEL"
@@ -45,8 +47,12 @@ else
     COMPILE_SH="${PROJECT_BASE}/mc_generation/pythia8/scripts/compile_shower_minnlo_cp5.sh"
 fi
 
-# Seed deterministica e unica por (BIN_IDX, PROCESS_ID), independente de Cluster
-SEED=$(( (BIN_IDX * 10000 + PROCESS_ID * 13 + 300001) % 899999999 + 1 ))
+# Seed deterministica e unica por (MPI_LABEL, BIN_IDX, GLOBAL_PID), independente de Cluster
+MPI_SEED_OFF=0
+if [ "$MPI_LABEL" = "on" ]; then
+    MPI_SEED_OFF=400000000
+fi
+SEED=$(( (MPI_SEED_OFF + BIN_IDX * 10000 + GLOBAL_PID * 13 + 300001) % 899999999 + 1 ))
 
 if [ "$(awk -v a="$PTHAT_MAX" -v b="$PTHAT_MIN" 'BEGIN{print (a <= b) ? 1 : 0}')" = "1" ]; then
     PTHAT_TAG="${PTHAT_MIN}_inf"
@@ -56,7 +62,7 @@ fi
 
 EOS_OUT_DIR="${HARDQCD_CP5_EOS_DIR:-root://eoscms.cern.ch/${EOS_BASE}/Data/MC_MPI/Pythia8/hardqcd_cp5/mpi${MPI_LABEL}}"
 
-SCRATCH_ROOT="${_CONDOR_SCRATCH_DIR:-/tmp/${USER}}/hardqcd_cp5_b${BIN_IDX}_p${PROCESS_ID}_c${CLUSTER_ID}_$$"
+SCRATCH_ROOT="${_CONDOR_SCRATCH_DIR:-/tmp/${USER}}/hardqcd_cp5_${MPI_LABEL}_b${BIN_IDX}_p${GLOBAL_PID}_c${CLUSTER_ID}_$$"
 mkdir -p "$SCRATCH_ROOT"
 
 cleanup() {
@@ -99,7 +105,7 @@ if [ -z "${PYTHIA8DATA:-}" ]; then
     fi
 fi
 
-OUT_BASE="gen_j_hardqcd_13TeV_cp5_mpi${MPI_LABEL}_pthat${PTHAT_TAG}_seed${SEED}_p${PROCESS_ID}.hepmc.gz"
+OUT_BASE="gen_j_hardqcd_13TeV_cp5_mpi${MPI_LABEL}_pthat${PTHAT_TAG}_seed${SEED}_p${GLOBAL_PID}.hepmc.gz"
 LOCAL_GZ="${SCRATCH_ROOT}/${OUT_BASE}"
 LOCAL_JSON="${LOCAL_GZ}.xsec.json"
 

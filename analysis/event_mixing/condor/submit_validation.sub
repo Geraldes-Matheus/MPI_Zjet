@@ -11,7 +11,15 @@ arguments  = $(WORKER) $(LABEL) $(HEPMC_PATH) $(Process) $(Cluster)
 universe = vanilla
 getenv   = False
 
-environment = "VAL_PTZ_PRE=45 VAL_MUVETO=20 VAL_PRE_PT=0 VAL_PRE_NJ=0 VAL_ZJET_VETO_PT=20 VAL_PTZ_CUTS=45,15,10,2"
+if defined prefilt
+    VAL_PRE_PT = 12
+    VAL_PRE_NJ = 2
+else
+    VAL_PRE_PT = 0
+    VAL_PRE_NJ = 0
+endif
+
+environment = "VAL_PTZ_PRE=45 VAL_MUVETO=20 VAL_PRE_PT=$(VAL_PRE_PT) VAL_PRE_NJ=$(VAL_PRE_NJ) VAL_ZJET_VETO_PT=20 VAL_PTZ_CUTS=45,15,10,2"
 
 output = $(LOGS_DIR)/val_$(WORKER)_$(LABEL)_$(Process).$(Cluster).out
 error  = $(LOGS_DIR)/val_$(WORKER)_$(LABEL)_$(Process).$(Cluster).err
