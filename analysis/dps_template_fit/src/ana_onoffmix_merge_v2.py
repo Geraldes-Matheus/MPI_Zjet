@@ -18,7 +18,7 @@ if _REPO_ROOT not in sys.path:
 import numpy as np
 from analysis.common.io.onoff_common import CUTS
 
-LABELS = ("on", "off", "mix", "sps", "dpstruth")
+LABELS = ("on", "off", "mix", "sps", "sdps", "sps01", "dpstruth")
 if len(sys.argv) < 2:
     sys.exit(__doc__)
 D = sys.argv[1]

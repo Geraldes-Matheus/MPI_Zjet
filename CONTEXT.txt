@@ -63,3 +63,5 @@
 - [2026-12-24] Bloco 0 + Bloco 1 concluídos (`update022`): auditoria de 14 artigos consolidada em `docs/literature_dps_audit.md` + Trello atualizado; bootstrap pareado ON/OFF por `GLOBAL_ID` e sub-janelas exclusivas de $p_T^Z$ implementados; criado `audit_sigeff_r152.py` e `closure_test.py` (disjunto + suporte a sDPS); veto do lado Z em `mix_events_worker.py` alinhado ao fit (`charged`, `R=0.5`, `|eta|<2.0`) com `--muon-jet-dr` e preset `common_prl` em `ana_onoffmix_worker_v2.py`.
 
 - [2026-12-24] Correções pós-lxplus (`update023`): corrigido `f0 > 1.0` e variância por job em `closure_test.py`, flutuação Poisson/Binomial em `test_bloco1_improvements.py`, diagnóstico/regex de `GLOBAL_ID` em `merge_sigma_eff.py` e isolamento de `os.environ` nos testes de `config/paths.py`.
+
+- [2026-12-24] Bloco 2 implementado (`update026`): pipeline dedicado de Truth Tagging `MiNNLO+CP5` (`shower_minnlo_cp5_truth.cc`, Condor `submit_minnlo_cp5_truth.sub` para 2M eventos) separando `SPS / sDPS / cDPS` (`sps_to_npz.py`, `fit_fdps.py`) + modo `extra_mix2=1` (+40 arqs/bin em `HardQCD MPI=off`) e `audit_mix_covariance.py` para estabilidade jackknife de covariância em 65–80 jobs MIX.

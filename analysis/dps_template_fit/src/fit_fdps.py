@@ -370,13 +370,13 @@ def main():
     ap.add_argument("--cut", default="cz10", choices=["incl", "cz20", "cz10", "cz5", "cz2", "all"])
     ap.add_argument("--sel", default="ge2", choices=["ge2", "eq2"])
     ap.add_argument("--obs", nargs="+", default=["dptrel", "ds"], choices=["dptrel", "ds", "dphijj"])
-    ap.add_argument("--sps", default="off", choices=["off", "sps"])
+    ap.add_argument("--sps", default="off", choices=["off", "sps", "sps01"])
     ap.add_argument("--outdir", default=".")
     ap.add_argument("--no-f0-cov", action="store_true", help="desativa propagacao conjunta de f0 no rate_fit")
     a = ap.parse_args()
     os.makedirs(a.outdir, exist_ok=True)
     d = np.load(a.npz)
-    labs = {l: Jobs(d, l) for l in ("on", "off", "mix", "sps", "dpstruth") if any(k.startswith(l + "__") for k in d.files)}
+    labs = {l: Jobs(d, l) for l in ("on", "off", "mix", "sps", "sdps", "sps01", "dpstruth") if any(k.startswith(l + "__") for k in d.files)}
     for need in ("on", a.sps, "mix"):
         if need not in labs:
             sys.exit(f"ERRO: label '{need}' ausente no npz")

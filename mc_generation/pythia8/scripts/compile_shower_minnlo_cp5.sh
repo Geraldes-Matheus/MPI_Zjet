@@ -34,6 +34,9 @@ PYTHIA_INC=""
 PYTHIA_LIB=""
 HEPMC_INC=""
 HEPMC_LIB=""
+FASTJET_INC=""
+FASTJET_LIB=""
+LINK_FASTJET="${LINK_FASTJET:-0}"
 
 if [ -n "${CMSSW_BASE:-}" ] && [ -d "${CMSSW_BASE}" ]; then
     unset PYTHONHOME PYTHONPATH
@@ -59,6 +62,18 @@ if [ -n "${CMSSW_BASE:-}" ] && [ -d "${CMSSW_BASE}" ]; then
         HEPMC_INC="$(scram tool info hepmc_headers 2>/dev/null | awk -F= '/INCLUDE=/{print $2; exit}')"
     fi
 
+    if [ "$LINK_FASTJET" -eq 1 ]; then
+        if command -v fastjet-config > /dev/null 2>&1; then
+            FJ_PREFIX="$(fastjet-config --prefix)"
+            FASTJET_INC="${FJ_PREFIX}/include"
+            FASTJET_LIB="${FJ_PREFIX}/lib"
+        else
+            FJ_BASE="$(scram tool tag fastjet FASTJET_BASE 2>/dev/null || scram tool info fastjet | awk -F= '/FASTJET_BASE=/{print $2; exit}')"
+            FASTJET_INC="${FJ_BASE}/include"
+            FASTJET_LIB="${FJ_BASE}/lib"
+        fi
+    fi
+
     popd > /dev/null
 fi
 
@@ -75,12 +90,18 @@ echo "PYTHIA_INC : $PYTHIA_INC"
 echo "PYTHIA_LIB : $PYTHIA_LIB"
 echo "HEPMC_INC  : $HEPMC_INC"
 echo "HEPMC_LIB  : $HEPMC_LIB"
+[ "$LINK_FASTJET" -eq 1 ] && echo "FASTJET    : $FASTJET_INC | $FASTJET_LIB"
 echo "Compilando $SRC -> $OUT"
+
+FJ_FLAGS=""
+if [ "$LINK_FASTJET" -eq 1 ]; then
+    FJ_FLAGS="-I${FASTJET_INC} -L${FASTJET_LIB} -Wl,-rpath,${FASTJET_LIB} -lfastjet"
+fi
 
 g++ -O2 -std=c++17 -Wno-deprecated-declarations "$SRC" -o "$OUT" \
     -I"${PYTHIA_INC}" -I"${HEPMC_INC}" \
     -L"${PYTHIA_LIB}" -Wl,-rpath,"${PYTHIA_LIB}" -lpythia8 \
     -L"${HEPMC_LIB}"  -Wl,-rpath,"${HEPMC_LIB}"  -lHepMC -lHepMCfio \
-    -lz -ldl
+    ${FJ_FLAGS} -lz -ldl
 
 echo "Compilacao OK: $OUT"

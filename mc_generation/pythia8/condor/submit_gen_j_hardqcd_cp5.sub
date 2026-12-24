@@ -5,8 +5,9 @@
 # Modos via CLI:
 #   condor_submit pilot=1     submit_gen_j_hardqcd_cp5.sub  # 1 job/bin (10 jobs, espresso, MPI=off)
 #   condor_submit prod=1      submit_gen_j_hardqcd_cp5.sub  # 15 jobs/bin (150 jobs, MPI=off, p0..p14)
-#   condor_submit extra_mix=1 submit_gen_j_hardqcd_cp5.sub  # +25 jobs/bin (250 jobs, MPI=off, p15..p39 -> total 35-40/bin)
-#   condor_submit mpion=1     submit_gen_j_hardqcd_cp5.sub  # 10 jobs/bin (100 jobs, MPI=on p/ sigma_jet Eq. 5)
+#   condor_submit extra_mix=1  submit_gen_j_hardqcd_cp5.sub  # +25 jobs/bin (250 jobs, MPI=off, p15..p39 -> total 35-40/bin)
+#   condor_submit extra_mix2=1 submit_gen_j_hardqcd_cp5.sub  # +40 jobs/bin (400 jobs, MPI=off, p40..p79 -> total 74-80/bin)
+#   condor_submit mpion=1      submit_gen_j_hardqcd_cp5.sub  # 10 jobs/bin (100 jobs, MPI=on p/ sigma_jet Eq. 5)
 #
 # Antes de submeter:
 #   bash batch/scripts/build_job_package.sh --include-local-env
@@ -29,6 +30,11 @@ elif defined extra_mix
     FLAVOUR    = "workday"
     NJOBS      = 25
     JOB_OFFSET = 15
+elif defined extra_mix2
+    MPI_LABEL  = off
+    FLAVOUR    = "workday"
+    NJOBS      = 40
+    JOB_OFFSET = 40
 elif defined mpion
     MPI_LABEL  = on
     FLAVOUR    = "workday"

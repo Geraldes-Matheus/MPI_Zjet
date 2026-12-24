@@ -1,0 +1,55 @@
+# =============================================================================
+# submit_minnlo_cp5_truth.sub (mc_generation/powheg/condor)
+# Subamostra dedicada de Truth Tagging (SPS / sDPS / cDPS) em MiNNLO + CP5.
+#
+# Modos via CLI:
+#   condor_submit pilot=1 submit_minnlo_cp5_truth.sub  # 1 job x 2k ev (teste)
+#   condor_submit prod=1  submit_minnlo_cp5_truth.sub  # 100 jobs x 20k = 2M ev
+#
+# Antes de submeter:
+#   bash batch/scripts/build_job_package.sh --include-local-env
+# =============================================================================
+
+include : ../../../config/condor_paths.inc
+
+if defined pilot
+    NEVENTS    = 2000
+    JOB_OFFSET = 5000
+    NJOBS      = 1
+    FLAVOUR    = "workday"
+elif defined prod
+    NEVENTS    = 20000
+    JOB_OFFSET = 5000
+    NJOBS      = 100
+    FLAVOUR    = "tomorrow"
+else
+    error "Informe o modo: condor_submit pilot=1 | prod=1 submit_minnlo_cp5_truth.sub"
+endif
+
+executable = ../scripts/run_minnlo_pythia_cp5_truth.sh
+arguments  = $(Process) $(NEVENTS) $(Cluster) $(JOB_OFFSET)
+
+universe = vanilla
+getenv   = False
+
+output = $(LOGS_DIR)/minnlo_truth_off$(JOB_OFFSET)_$(Process).$(Cluster).out
+error  = $(LOGS_DIR)/minnlo_truth_off$(JOB_OFFSET)_$(Process).$(Cluster).err
+log    = $(LOGS_DIR)/minnlo_truth_off$(JOB_OFFSET).$(Cluster).log
+
+transfer_input_files    = ../scripts/run_minnlo_pythia_cp5_truth.sh, \
+                          $(JOB_PACKAGE), \
+                          ../../../mc_generation/pythia8/src/shower_minnlo_cp5_truth.cc, \
+                          ../../../mc_generation/pythia8/scripts/compile_shower_minnlo_cp5.sh
+transfer_output_files   = ""
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+
+on_exit_remove = (ExitBySignal == False) && (ExitCode == 0)
+max_retries    = 0
+
+request_cpus   = 1
+request_memory = 2500 MB
+request_disk   = 4 GB
++JobFlavour    = $(FLAVOUR)
+
+queue $(NJOBS)

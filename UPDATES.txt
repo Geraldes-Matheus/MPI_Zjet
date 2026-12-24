@@ -501,3 +501,29 @@ Resumo:
 Arquivos modificados:
   - [editado] analysis/dps_template_fit/src/closure_test.py
   - [editado] UPDATES.txt
+
+[update026] - 2026-12-24
+Resumo:
+  Bloco 2 implementado (Truth Tagging SPS/sDPS/cDPS + Estabilidade MIX 65-80 jobs):
+  (1) Criado `shower_minnlo_cp5_truth.cc` + `compile_shower_minnlo_cp5.sh` (LINK_FASTJET=1) +
+      `run_minnlo_pythia_cp5_truth.sh` + `submit_minnlo_cp5_truth.sub` (100 jobs x 20k = 2M ev
+      preservando status 21-39 antes de comprimir, gravando apenas .cat.txt e .truth.json).
+  (2) `sps_to_npz.py`, `ana_onoffmix_merge_v2.py` e `fit_fdps.py` atualizados para separar
+      explicitamente `sps` (cat=0), `sdps` (cat=1), `dpstruth` (cat=2) e `sps01` (cat<=1),
+      suportando metodos `gen` (genealogia exata), `dr` e `cms_veto` (status 33/34 |eta|<2).
+  (3) Adicionado `extra_mix2=1` (`JOB_OFFSET=40`, +40 arqs/bin -> 74-80/bin) em
+      `submit_gen_j_hardqcd_cp5.sub` e criado `audit_mix_covariance.py` (kappa, autovalores,
+      distancia de Frobenius e estabilidade de f_DPS/sigma_eff em funcao de N_mix).
+  (4) Criado `tests/unit/test_bloco2_tools.py` e atualizados logs e Trello.
+Arquivos criados/modificados:
+  - [criado]  mc_generation/pythia8/src/shower_minnlo_cp5_truth.cc
+  - [criado]  mc_generation/powheg/scripts/run_minnlo_pythia_cp5_truth.sh
+  - [criado]  mc_generation/powheg/condor/submit_minnlo_cp5_truth.sub
+  - [criado]  analysis/dps_template_fit/src/audit_mix_covariance.py
+  - [criado]  tests/unit/test_bloco2_tools.py
+  - [editado] mc_generation/pythia8/scripts/compile_shower_minnlo_cp5.sh
+  - [editado] mc_generation/pythia8/src/sps_to_npz.py
+  - [editado] mc_generation/pythia8/condor/submit_gen_j_hardqcd_cp5.sub
+  - [editado] analysis/dps_template_fit/src/ana_onoffmix_merge_v2.py
+  - [editado] analysis/dps_template_fit/src/fit_fdps.py
+  - [editado] PROJECT_STATUS.md, UPDATES.txt, CONTEXT.txt
