@@ -493,3 +493,11 @@ Resumo:
 Arquivos modificados:
   - [editado] analysis/dps_template_fit/src/closure_test.py
   - [editado] UPDATES.txt
+
+[update025] - 2026-12-24
+Resumo:
+  Corrigido broadcast de `frac_j` em `closure_test.py` (`build_pseudo_on`):
+  `arr.ndim - 2` (shape `(n_jobs, 1)`) em vez de `arr.ndim - 1` (`(n_jobs, 1, 1)`).
+Arquivos modificados:
+  - [editado] analysis/dps_template_fit/src/closure_test.py
+  - [editado] UPDATES.txt

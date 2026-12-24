@@ -123,14 +123,14 @@ def build_pseudo_on(
             out = arr.copy()
             # Distribui variabilidade real job-a-job do MIX ponderada por nz_per_sps
             mix_j = np.array([mix_b.stk[k][j % mix_b.J] for j in range(n_jobs)], dtype=float)
-            frac_j = nz_per_sps / nz_sps_tot
-            raw_w = mix_j[:, 0] * frac_j.reshape((n_jobs,) + (1,) * (arr.ndim - 1))
+            frac_j = (nz_per_sps / nz_sps_tot).reshape((n_jobs,) + (1,) * (arr.ndim - 2))
+            raw_w = mix_j[:, 0] * frac_j
             raw_sum = raw_w.sum(0)
             target_sum = scale_mix_total * mix_b.tot[k][0]
             with np.errstate(divide="ignore", invalid="ignore"):
                 norm_corr = np.where(raw_sum > 0, target_sum / raw_sum, 0.0)
             add_sumw = raw_w * norm_corr
-            add_sumw2 = (mix_j[:, 1] * (frac_j.reshape((n_jobs,) + (1,) * (arr.ndim - 1)) * norm_corr) ** 2)
+            add_sumw2 = mix_j[:, 1] * (frac_j * norm_corr) ** 2
 
             if k.startswith("nj_"):
                 # So' adiciona nos bins >= 2 jatos (nunca altera nj[0] -> f0 = f0_b!)
@@ -144,13 +144,13 @@ def build_pseudo_on(
                 nz_sdps_tot = float(sdps_b.tot[f"nz_{cut}"][0])
                 scale_sdps = alpha_sdps * (nz_sps_tot / nz_sdps_tot)
                 sdps_j = np.array([sdps_b.stk[k][j % sdps_b.J] for j in range(n_jobs)], dtype=float)
-                raw_ws = sdps_j[:, 0] * frac_j.reshape((n_jobs,) + (1,) * (arr.ndim - 1))
+                raw_ws = sdps_j[:, 0] * frac_j
                 raw_sums = raw_ws.sum(0)
                 target_sums = scale_sdps * sdps_b.tot[k][0]
                 with np.errstate(divide="ignore", invalid="ignore"):
                     norm_corrs = np.where(raw_sums > 0, target_sums / raw_sums, 0.0)
                 add_sw_s = raw_ws * norm_corrs
-                add_sw2_s = sdps_j[:, 1] * (frac_j.reshape((n_jobs,) + (1,) * (arr.ndim - 1)) * norm_corrs) ** 2
+                add_sw2_s = sdps_j[:, 1] * (frac_j * norm_corrs) ** 2
                 if k.startswith("nj_"):
                     out[:, 0, 2:] += add_sw_s[:, 2:]
                     out[:, 1, 2:] += add_sw2_s[:, 2:]
