@@ -370,3 +370,13 @@ Arquivos criados/modificados:
   - [editado] analysis/event_mixing/scripts/run_validation.sh
   - [editado] analysis/event_mixing/condor/submit_mixing.sub
   - [editado] UPDATES.txt
+
+[update019] - 2026-12-23
+Resumo:
+  Registrados resultados finais da Validacao do Event Mixing (`64 PASS`) e do Template
+  Fit (`cz2 eq2: sigma_eff = 14.47 +/- 0.91 mb, f_DPS = 71.2%, p = 0.057`; `ge2: 14.81 +/- 0.90 mb`)
+  em `campaign_006_minnlo_cp5_40M`, fechando toda a etapa em nivel de particula dos 40M MiNNLO + CMS CP5.
+Arquivos criados/modificados:
+  - [editado] results/campaigns/campaign_006_minnlo_cp5_40M/metadata.json
+  - [editado] results/campaigns/campaign_006_minnlo_cp5_40M/summary.md
+  - [editado] PROJECT_STATUS.md, UPDATES.txt, CONTEXT.txt

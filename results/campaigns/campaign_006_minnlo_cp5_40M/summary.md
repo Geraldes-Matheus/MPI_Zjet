@@ -1,7 +1,7 @@
 # Campanha 006 — POWHEG MiNNLO `Zj` + Pythia8 CMS CP5 (40M ON / 40M OFF)
 
 Data: 2026-12-23  
-Status: Nível de partícula (ON vs OFF, PRL Eq. 5, $r_{15/2}$, PRD 93, PRL 132) concluído; Event Mixing + Template Fit ($f_{\mathrm{DPS}}$) como próximo passo.
+Status: Nível de partícula 100% concluído (ON/OFF, PRL Eq. 5, $r_{15/2}$, PRD 93, PRL 132, Event Mixing + Validação, Template Fit `ge2`/`eq2`). Pronto para a etapa de simulação completa CMSSW + dados reais DAS.
 
 ---
 
@@ -45,7 +45,30 @@ Seleção: $R=0.4$, $|y|<2.0$, traços carregados $p_T>0.5$, $|\eta|<2.4$, múon
 
 ---
 
-## 4. Localização dos Gráficos Gerados no `lxplus`
+## 4. Validação do Event Mixing (`val_merge.py`)
+
+- **Resultado global:** `64 PASS | 3 WARN | 4 FAIL | 15 INFO` (`VAL_summary.txt`).
+- **Fechamento e independência:** desvio de soma de pesos $= 4.9\times 10^{-14}$; $\sigma_{\mathrm{sel}}$ fechou em $-0.03\%$; $0$ violações de vetos; `Z-side` (`7/7 PASS`); $\sigma_{\mathrm{jet}}$ (`pT > 10..30` GeV) PASS; independência no gerador e na análise PASS em `all`, `ptz45`, `ptz15` e `ptz10`.
+- **Notas sobre os 4 FAILs:** `13.011 / 192.108` (`6.77%`) eventos com peso negativo (esperado do MiNNLO NLO) e estatística limitada em `pT > 50 GeV` na amostra sem pré-filtro.
+
+---
+
+## 5. Template Fit ($f_{\mathrm{DPS}}$ e $\sigma_{\mathrm{eff}}$ — `fit_fdps.py`)
+
+Com pré-filtro conservador no mixer (`MIX_K=10, MIX_PRE_PT=12, MIX_PRE_NJ=2`, $\sigma_{\mathrm{sel}} = 0.708\text{ mb}$), combinando os `2000` jobs ON, `2000` jobs OFF e `10` jobs MIX ($R=0.5$, sem subtração de área):
+
+| Janela $p_T^Z$ | $f_{\mathrm{DPS}}$ (`ge2` / `eq2`) | $\sigma_{\mathrm{eff}}$ integral (`ge2` / `eq2`) [mb] | $\sigma_{\mathrm{eff}}$ taxa+forma (`ge2` / `eq2`) [mb] | $\chi^2/\mathrm{ndof}$ (`eq2`, taxa+forma) |
+|---|---:|---:|---:|---:|
+| **`cz2` (`< 2 GeV`)** | **69.7% / 71.2%** | **14.62 ± 0.93 / 14.29 ± 0.91** | **14.81 ± 0.90 / 14.47 ± 0.91** | **`16.5/9` (`p = 0.057`)** |
+| **`cz5` (`< 5 GeV`)** | 59.4% / 60.3% | 13.77 ± 0.38 / 14.22 ± 0.41 | 13.89 ± 0.43 / 14.29 ± 0.47 | `47.4/9` |
+| **`cz10` (`< 10 GeV`)** | 45.6% / 46.3% | 12.01 ± 0.26 / 12.60 ± 0.29 | 12.14 ± 0.28 / 12.72 ± 0.31 | `96.6/9` |
+| **`cz20` (`< 20 GeV`)** | 31.1% / 31.2% | 8.72 ± 0.16 / 9.46 ± 0.18 | 9.13 ± 0.18 / 9.89 ± 0.21 | `388.5/9` |
+
+- **Convergência entre métodos em `cz2`:** Eq. 5 ($R=0.4$ com subtração de área) dá **$16.68 \pm 0.24\text{ mb}$** e Template Fit (`eq2`, $R=0.5$ sem subtração) dá **$14.47 \pm 0.91\text{ mb}$** ($p = 0.057$) — diferença de ~2 mb consistente com o ganho de pedestal em cone maior sem subtração de área.
+
+---
+
+## 6. Localização dos Gráficos Gerados no `lxplus`
 
 Todos em `$PROJECT_BASE/results/minnlo_cp5_40M/`:
 - `sigma_eff_cz2/sigma_eff_extraction_cz2.png`
@@ -53,3 +76,5 @@ Todos em `$PROJECT_BASE/results/minnlo_cp5_40M/`:
 - `r152/r152.png` e `r152/fig4_paper_style.png`
 - `prd/`: `ZJ_ZToMuMu_M60To120GeV_PowhegPythia8_MPIObs_ONxOFF_PRD.png` + 6 plots individuais (`inclusive`/`enhanced` × `multiplicity`, `delta_pt_rel`, `delta_s`)
 - `prl/`: `PYPH_Zj_Fig2_Profile.png`, `PYPH_Zj_Fig3_Cumulative.png`, `PYPH_Zj_Fig4_r15_2.png`, `PYPH_Zj_Fig5_DeltaPhi.png`, `PYPH_Zj_Fig6_PRL_stacked.png`, `PYPH_Zj_Fig7_PRL_stacked_highpt.png`
+- `mixing_validation/`: `VAL_summary.txt`, `VAL_summary.json`, `VAL_{zside,dijet,closure,combined}_*.png`
+- `dps_template_fit_ge2/` e `dps_template_fit_eq2/`: `fit_v3_cz{2,5,10,20}_{ge2,eq2}.png` e `fit_v3_results_all_{ge2,eq2}.json`

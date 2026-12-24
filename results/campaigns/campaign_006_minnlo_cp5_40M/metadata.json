@@ -81,6 +81,37 @@
       "p_value": 5.97e-32
     }
   },
+  "event_mixing_validation": {
+    "pass": 64,
+    "warn": 3,
+    "fail": 4,
+    "info": 15,
+    "weight_closure_rel_diff": 4.9e-14,
+    "sigma_sel_closure_rel_diff": -0.0003,
+    "z_side_pass": "7/7",
+    "generator_and_analysis_independence": "PASS (all, ptz45, ptz15, ptz10)",
+    "notes": "4 FAILs esperados da amostra sem pre-filtro: pesos negativos NLO do MiNNLO (6.77%) e baixa estatistica no bin extremo pT>50 GeV antes do pre-filtro."
+  },
+  "dps_template_fit": {
+    "mix_config": "MIX_K=10, MIX_N=1, MIX_PTZMAX=45, MIX_PRE_PT=12, MIX_PRE_NJ=2",
+    "jobs_on_off_mix": [2000, 2000, 10],
+    "cuts": "R=0.5, |eta|<2.0, charged-particle jets pT>=20, muons pT>20 |eta|<2.5 60<=m<=120",
+    "mix_sigma_sel_mb": 0.708,
+    "T_ge2_mb": 0.0205,
+    "T_eq2_mb": 0.0185,
+    "ge2": {
+      "cz2": {"f_dps": 0.6968, "sigma_eff_rate_shape_mb": [14.81, -0.85, 0.92], "sigma_eff_integral_mb": [14.62, 0.93], "chi2_ndf": "21.4/9", "p_value": 0.0111},
+      "cz5": {"f_dps": 0.5943, "sigma_eff_rate_shape_mb": [13.89, -0.42, 0.44], "sigma_eff_integral_mb": [13.77, 0.38], "chi2_ndf": "51.0/9", "p_value": 7.1e-08},
+      "cz10": {"f_dps": 0.4555, "sigma_eff_rate_shape_mb": [12.14, -0.27, 0.28], "sigma_eff_integral_mb": [12.01, 0.26], "chi2_ndf": "103.7/9", "p_value": 2.86e-18},
+      "cz20": {"f_dps": 0.3113, "sigma_eff_rate_shape_mb": [9.129, -0.18, 0.18], "sigma_eff_integral_mb": [8.718, 0.16], "chi2_ndf": "421.7/9", "p_value": 3.25e-85}
+    },
+    "eq2": {
+      "cz2": {"f_dps": 0.7116, "sigma_eff_rate_shape_mb": [14.47, -0.87, 0.94], "sigma_eff_integral_mb": [14.29, 0.91], "chi2_ndf": "16.5/9", "p_value": 0.0573},
+      "cz5": {"f_dps": 0.6032, "sigma_eff_rate_shape_mb": [14.29, -0.46, 0.48], "sigma_eff_integral_mb": [14.22, 0.41], "chi2_ndf": "47.4/9", "p_value": 3.36e-07},
+      "cz10": {"f_dps": 0.4629, "sigma_eff_rate_shape_mb": [12.72, -0.30, 0.31], "sigma_eff_integral_mb": [12.60, 0.29], "chi2_ndf": "96.6/9", "p_value": 7.7e-17},
+      "cz20": {"f_dps": 0.3116, "sigma_eff_rate_shape_mb": [9.894, -0.21, 0.21], "sigma_eff_integral_mb": [9.462, 0.18], "chi2_ndf": "388.5/9", "p_value": 3.97e-78}
+    }
+  },
   "lxplus_plots_dir": "$PROJECT_BASE/results/minnlo_cp5_40M/",
-  "status": "particle_level_on_off_done; event_mixing_and_template_fit_next"
+  "status": "particle_level_complete; ready_for_cmssw_fullsim_and_das_data_bridge"
 }
