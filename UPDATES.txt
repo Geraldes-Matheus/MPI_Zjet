@@ -422,3 +422,45 @@ Arquivos criados/modificados:
   - [editado] docs/agent_context/PRODUCTION_STATUS.md
   - [editado] UPDATES.txt
   - [editado] CONTEXT.txt
+
+[update022] - 2026-12-24
+Resumo:
+  Bloco 0 + Bloco 1 (Auditoria da Literatura DPS/sigma_eff & Refinamentos Estatisticos):
+  (1) Criado `docs/literature_dps_audit.md` consolidando a auditoria critica dos 14 artigos
+      (ATLAS W+2j, CMS W+2j, CMS 4j, CMS Upsilon+Z, CMS W±W±, ATLAS 4l, Kumar PRD93,
+      CMS Z+jets 2021, Andersen PRL132+Supl., Rinaldi, Staszewski, ATLAS Review, Kasemets)
+      e decisoes metodologicas (sDPS como hipotese testavel, Staszewski via mu~0.048,
+      CMSSW FullSim vs status 31-39); cards [STAT], [SYST], [SIM-01], [DATA-02] atualizados no Trello.
+  (2) Bootstrap pareado ON/OFF por GLOBAL_ID implementado em `bootstrap.py`, `ana_sigma_eff_worker.py`
+      (tambem gravando sub-janelas exclusivas `cz2_10` e `cz10_15` + `meta_global_id`),
+      `run_sigma_eff.sh` (`SOURCE_HEPMC_PATH`), `merge_sigma_eff.py` (`--file-list`),
+      `extract_sigma_eff.py` e `extract_r152.py` (`--paired/--no-paired`).
+  (3) Criado `analysis/sigma_eff_prl/src/audit_sigeff_r152.py` para auditoria ponto a ponto
+      de `r_15/2 == sigma_eff(cz2)/sigma_eff(cz15)` com covariancia conjunta, reconstrucao de
+      `cz15` a partir de `<2, 2-10, 10-15`, track-jets vs full-jets e validacao de bins pTHat.
+  (4) Alinhado o veto de jato do lado Z em `mix_events_worker.py` (`charged`, `R=0.5`, `pT>=20`,
+      `|eta|<2.0`), `val_common.py`, `val_mixcheck_worker.py`, `run_mixing.sh`, `submit_mixing.sub`
+      e `test_validation.py`, com medicao/veto opcional de sobreposicao muon-jato (`--muon-jet-dr`).
+  (5) Adicionado suporte a `FIDUCIAL_PRESET=default|common_prl`, `MU_JET_DR` e `AREA_SUB` em
+      `ana_onoffmix_worker_v2.py` para cross-check com selecao fiducial comum.
+  (6) Criado `analysis/dps_template_fit/src/closure_test.py` (closure estatistico em amostras
+      estritamente disjuntas + suporte a closure fisico com sDPS) e `tests/unit/test_bloco1_improvements.py`.
+Arquivos criados/modificados:
+  - [criado]  docs/literature_dps_audit.md
+  - [criado]  analysis/sigma_eff_prl/src/audit_sigeff_r152.py
+  - [criado]  analysis/dps_template_fit/src/closure_test.py
+  - [criado]  tests/unit/test_bloco1_improvements.py
+  - [editado] analysis/common/statistics/bootstrap.py
+  - [editado] analysis/sigma_eff_prl/scripts/run_sigma_eff.sh
+  - [editado] analysis/sigma_eff_prl/src/ana_sigma_eff_worker.py
+  - [editado] analysis/sigma_eff_prl/src/merge_sigma_eff.py
+  - [editado] analysis/sigma_eff_prl/src/extract_sigma_eff.py
+  - [editado] analysis/sigma_eff_prl/src/extract_r152.py
+  - [editado] analysis/event_mixing/src/mix_events_worker.py
+  - [editado] analysis/event_mixing/src/val_common.py
+  - [editado] analysis/event_mixing/src/val_mixcheck_worker.py
+  - [editado] analysis/event_mixing/scripts/run_mixing.sh
+  - [editado] analysis/event_mixing/condor/submit_mixing.sub
+  - [editado] analysis/dps_template_fit/src/ana_onoffmix_worker_v2.py
+  - [editado] tests/integration/test_validation.py
+  - [editado] PROJECT_STATUS.md, UPDATES.txt, CONTEXT.txt

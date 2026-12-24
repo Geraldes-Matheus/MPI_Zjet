@@ -26,6 +26,11 @@ MIX_PTZMAX=${MIX_PTZMAX-}
 MIX_PRE_PT=${MIX_PRE_PT:-0}
 MIX_PRE_NJ=${MIX_PRE_NJ:-0}
 MIX_SIGMA_EFF=${MIX_SIGMA_EFF:-}
+MIX_Z_VETO_MODE=${MIX_Z_VETO_MODE:-charged}
+MIX_Z_VETO_PT=${MIX_Z_VETO_PT:-20.0}
+MIX_Z_VETO_R=${MIX_Z_VETO_R:-0.5}
+MIX_Z_VETO_ETA=${MIX_Z_VETO_ETA:-2.0}
+MIX_MU_JET_DR=${MIX_MU_JET_DR:-0.5}
 
 SEED=$(( (CLUSTER_ID * 100003 + PROCESS_ID * 7919) % 899999999 + 1 ))
 
@@ -77,6 +82,7 @@ EXTRA_OPTS=""
 if [ "$MIX_PRE_NJ" -gt 0 ]; then
     EXTRA_OPTS="$EXTRA_OPTS --dijet-min-jet-pt $MIX_PRE_PT --dijet-min-njets $MIX_PRE_NJ"
 fi
+EXTRA_OPTS="$EXTRA_OPTS --z-jet-veto-mode $MIX_Z_VETO_MODE --z-jet-veto-pt $MIX_Z_VETO_PT --z-jet-veto-r $MIX_Z_VETO_R --z-jet-veto-eta $MIX_Z_VETO_ETA --muon-jet-dr $MIX_MU_JET_DR"
 
 python3 -m analysis.event_mixing.src.mix_events_worker \
     --z-file "$Z_LOCAL" \

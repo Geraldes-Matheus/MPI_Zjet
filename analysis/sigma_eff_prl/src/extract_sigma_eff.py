@@ -55,7 +55,13 @@ ap.add_argument(
 )
 ap.add_argument("--track-pt-min", type=float, default=0.5, help="corte de pT dos tracos (GeV)")
 ap.add_argument("--track-eta-max", type=float, default=2.4, help="|eta| maximo dos tracos")
-ap.add_argument("--z-cz-cut", default="cz2", help="janela de pT_Z: cz2, cz15")
+ap.add_argument("--z-cz-cut", default="cz2", help="janela de pT_Z: cz2, cz2_10, cz10_15, cz15")
+ap.add_argument(
+    "--paired",
+    action=argparse.BooleanOptionalAction,
+    default=None,
+    help="bootstrap pareado ON/OFF por GLOBAL_ID (padrao: auto se GLOBAL_IDs estiverem presentes)",
+)
 ap.add_argument(
     "--fit-pt-range",
     type=float,
@@ -138,9 +144,12 @@ with np.load(args.merged) as data:
     e_n_pure = np.sqrt(on_sw2 / on_nz**2 + off_sw2 / off_nz**2)
 
     jobs_on = jobs_off = None
+    id_on = id_off = None
     if not args.zpartials:
         jobs_on = sb.load_z_jobs_npz(data, "on", cz)
         jobs_off = sb.load_z_jobs_npz(data, "off", cz)
+        id_on = sb.load_z_job_ids_npz(data, "on")
+        id_off = sb.load_z_job_ids_npz(data, "off")
 
 # =============================================================================
 # 2) LADO JATO: sigma_jet inclusivo, agrupando arquivos por bin
@@ -252,16 +261,33 @@ elif jobs_on is not None and jobs_off is not None:
 else:
     jobs_on = jobs_off = None
 
+boot_mode = "unpaired"
 if jobs_on is not None:
     print("\n--- Bootstrap por job/arquivo (covariancia completa entre limiares) ---")
     (Son, Non), (Soff, Noff) = jobs_on, jobs_off
+    use_paired = False
+    if args.paired is False:
+        boot_mode = "unpaired"
+    elif id_on is not None and id_off is not None:
+        (Son, Non), (Soff, Noff), common_ids = sb.align_paired_arrays([Son, Non], [Soff, Noff], id_on, id_off)
+        use_paired = True
+        boot_mode = f"paired_by_global_id (N_pares={len(common_ids)})"
+        print(f"  [BOOTSTRAP] Pareamento por GLOBAL_ID ativo: {len(common_ids)} pares ON/OFF")
+    elif args.paired is True:
+        (Son, Non), (Soff, Noff), _ = sb.align_paired_arrays([Son, Non], [Soff, Noff], None, None)
+        use_paired = True
+        boot_mode = f"paired_by_index (N={len(Non)})"
+        print(f"  [BOOTSTRAP] Pareamento por indice ativo (sem GLOBAL_ID no npz): {len(Non)} pares")
+    else:
+        print("  [BOOTSTRAP] GLOBAL_ID ausente no npz -> fallback para bootstrap nao pareado (use --file-list no merge)")
+
     print(f"  jobs ON: {len(Non)}  jobs OFF: {len(Noff)}  | bins de pTHat: {len(jet_groups)}  | B={args.nboot}")
     sj_chk, npure_chk = sb.point_estimate(Son, Non, Soff, Noff, jet_groups)
     print(
         f"  checagem vs. merged: max|dn_pure/n_pure| = {np.nanmax(np.abs(npure_chk / n_pure - 1)):.2e}, "
         f"max|dsig_jet/sig_jet| = {np.nanmax(np.abs(sj_chk / sig_above - 1)):.2e}  (devem ser ~0)"
     )
-    xs = sb.bootstrap_sigma_eff(Son, Non, Soff, Noff, jet_groups, B=args.nboot, seed=args.seed)
+    xs = sb.bootstrap_sigma_eff(Son, Non, Soff, Noff, jet_groups, B=args.nboot, seed=args.seed, paired=use_paired)
     e_boot = np.nanstd(xs, axis=0, ddof=1)
     print(
         "  erro bootstrap vs analitico (por limiar): "
@@ -359,7 +385,7 @@ plt.close(fig)
 print(f"\nPlot: {out_png}")
 
 with open(os.path.join(args.outdir, f"sigma_eff_summary_{cz}.txt"), "w", encoding="utf-8") as f:
-    f.write(f"# sigma_eff pela eq.(5)  {cz}\n# pt_min sigma_jet err <n>_pure err sigma_eff err\n")
+    f.write(f"# sigma_eff pela eq.(5)  {cz}  bootstrap={boot_mode}\n# pt_min sigma_jet err <n>_pure err sigma_eff err\n")
     for i, t in enumerate(grid):
         f.write(f"{t:.2f} {sig_above[i]:.6g} {e_sig[i]:.6g} {n_pure[i]:.6g} {e_n_pure[i]:.6g} {seff[i]:.6g} {e_seff[i]:.6g}\n")
     if np.isfinite(sig_mean):

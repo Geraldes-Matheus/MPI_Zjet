@@ -43,6 +43,7 @@ python3 -c "import pyhepmc, fastjet, numpy; print('imports OK')"
 OUT_DIR="${SIGMA_EFF_PARTIAL_DIR:-${OUTPUT_BASE:-./output}/partial_sigeff}"
 HEPMC_XROOTD="root://eoscms.cern.ch/${HEPMC_EOS}"
 HEPMC_LOCAL="input.hepmc.gz"
+export SOURCE_HEPMC_PATH="$HEPMC_EOS"
 
 echo "Copiando $HEPMC_XROOTD"
 xrdcp -f "$HEPMC_XROOTD" "$HEPMC_LOCAL"

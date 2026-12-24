@@ -55,7 +55,12 @@ if sig_eff:
     exp_sumw /= sig_eff ** NP
 
 MUVETO = env_float("VAL_MUVETO", 20.0)
-ZJET_VETO = env_float("VAL_ZJET_VETO_PT", 20.0)
+ZVETO = mx.get("z_jet_veto") or {}
+ZJET_VETO = float(ZVETO.get("pt", env_float("VAL_ZJET_VETO_PT", 20.0)))
+ZJET_R = float(ZVETO.get("r", env_float("VAL_ZJET_VETO_R", 0.4)))
+ZJET_ETA = float(ZVETO.get("eta", env_float("VAL_ZJET_VETO_ETA", 4.5)))
+ZJET_CHARGED = (ZVETO.get("mode", "all") == "charged")
+ZJET_CONST_ETA = ZVETO.get("const_eta", None)
 PTZ_PRE = env_float("VAL_PTZ_PRE", 15.0)
 PRE_PT = env_float("VAL_PRE_PT", 0.0)
 PRE_NJ = int(env_float("VAL_PRE_NJ", 0))
@@ -109,7 +114,8 @@ with pyhepmc.open(FILEPATH) as f:
         ptz, etaz, phiz = z_kin(zv)
         if ptz >= PTZ_PRE:
             n_ptz_viol += 1
-        if len(cluster(zarr, ZJET_VETO, 0.4, 4.5, drop=(ia, ib))) > 0:
+        if len(cluster(zarr, ZJET_VETO, ZJET_R, ZJET_ETA, drop=(ia, ib),
+                       charged_only=ZJET_CHARGED, const_eta_max=ZJET_CONST_ETA)) > 0:
             n_zveto_viol += 1
         for p in ps:
             pid = np.abs(p[:, 4]).astype(int)

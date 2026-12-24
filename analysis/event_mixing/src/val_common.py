@@ -17,6 +17,7 @@ import json
 import numpy as np
 import pyhepmc
 import fastjet as fj
+from analysis.common.physics.selections import CHARGED_STABLE_PIDS
 
 MZ = 91.1876
 NEUTRINO = (12, 14, 16)
@@ -91,10 +92,16 @@ def not_nu(arr):
     return ~np.isin(np.abs(arr[:, 4]).astype(int), NEUTRINO)
 
 
-def cluster(arr, ptmin, R=0.4, eta_max=None, drop=()):
-    """anti-kt sobre as particulas finais (sem neutrinos, sem os indices em
-    'drop'). Retorna array (n,7): pt, eta, phi, px, py, pz, E, ordenado por pt."""
-    keep = not_nu(arr)
+def cluster(arr, ptmin, R=0.4, eta_max=None, drop=(), charged_only=False, const_eta_max=None):
+    """anti-kt sobre as particulas finais (sem neutrinos, ou apenas carregadas quando charged_only=True).
+    Retorna array (n,7): pt, eta, phi, px, py, pz, E, ordenado por pt."""
+    if charged_only:
+        keep = np.isin(np.abs(arr[:, 4]).astype(int), list(CHARGED_STABLE_PIDS))
+        if const_eta_max is not None and np.isfinite(const_eta_max):
+            _, eta_p, _ = pt_eta_phi(arr)
+            keep &= np.abs(eta_p) < const_eta_max
+    else:
+        keep = not_nu(arr)
     for i in drop:
         keep[i] = False
     sub = arr[keep]

@@ -2,20 +2,21 @@
 """
 merge_sigma_eff.py (migrado para analysis/sigma_eff_prl)
 
-Junta partial_sigeff_{on,off}_*.npz em UM npz, validando grade e meta_*.
-Uso: python3 -m analysis.sigma_eff_prl.src.merge_sigma_eff <partials_dir> <outfile.npz>
+Junta partial_sigeff_{on,off}_*.npz em UM npz, validando grade, meta_* e GLOBAL_ID.
+Uso: python3 -m analysis.sigma_eff_prl.src.merge_sigma_eff <partials_dir> <outfile.npz> [--file-list file_list_all.txt]
 """
 
+import argparse
 import glob
 import os
+import re
 import sys
 
 import numpy as np
 
-PART_DIR = sys.argv[1] if len(sys.argv) > 1 else "."
-OUT = sys.argv[2] if len(sys.argv) > 2 else "merged_sigeff.npz"
 PREFIX = "partial_sigeff_"
-CZS = ("cz2", "cz15")
+REQ_CZS = ("cz2", "cz15")
+ALL_CZS = ("cz2", "cz2_10", "cz10_15", "cz15")
 SFX = ("", "_ally")
 META = (
     "jet_r",
@@ -40,18 +41,59 @@ def gm(d, m):
     return float(d[k][0]) if k in d.files else META_OPT[m]
 
 
-def collect(label):
-    files = sorted(glob.glob(os.path.join(PART_DIR, f"{PREFIX}{label}_*.npz")))
+def collect(part_dir, label):
+    files = sorted(glob.glob(os.path.join(part_dir, f"{PREFIX}{label}_*.npz")))
     if not files:
-        sys.exit(f"ERRO: nenhum {PREFIX}{label}_*.npz em {PART_DIR}")
+        sys.exit(f"ERRO: nenhum {PREFIX}{label}_*.npz em {part_dir}")
     return files
 
 
-def merge_label(label, files, ref_meta, ref_grid):
+def _load_file_list_map(file_list_path):
+    """Mapeia (label, process_id) -> global_id a partir do file_list_all.txt do Condor."""
+    if not file_list_path:
+        return {}
+    mapping = {}
+    with open(file_list_path, encoding="utf-8") as fh:
+        for proc_id, line in enumerate(fh):
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            parts = line.replace(",", " ").split()
+            if len(parts) < 2:
+                continue
+            lbl, path = parts[0], parts[1]
+            m = re.search(r"_p(\d+)(?:\.hepmc|\.npz|$)", os.path.basename(path))
+            if m:
+                mapping[(lbl, proc_id)] = int(m.group(1))
+    return mapping
+
+
+def _extract_global_id(fp, d, label, file_list_map):
+    if "meta_global_id" in d.files:
+        gid = int(np.asarray(d["meta_global_id"]).ravel()[0])
+        if gid >= 0:
+            return gid
+    base = os.path.basename(fp)
+    m_p = re.search(r"_p(\d+)(?:\.npz|$)", base)
+    if m_p:
+        return int(m_p.group(1))
+    m_proc = re.search(r"_(\d+)_(\d+)\.npz$", base)
+    if m_proc and file_list_map:
+        proc_id = int(m_proc.group(2))
+        if (label, proc_id) in file_list_map:
+            return file_list_map[(label, proc_id)]
+    return -1
+
+
+def merge_label(label, files, ref_meta, ref_grid, file_list_map=None):
     with np.load(files[0]) as first:
+        czs = tuple(c for c in ALL_CZS if f"ptz_{c}_norm" in first.files)
+        for req in REQ_CZS:
+            if req not in czs:
+                sys.exit(f"ERRO: janela obrigatoria '{req}' ausente em {os.path.basename(files[0])}")
         need = (
-            [f"njets_above_{cz}{s}_sumw" for cz in CZS for s in SFX]
-            + [f"ptz_{cz}_norm" for cz in CZS]
+            [f"njets_above_{cz}{s}_sumw" for cz in czs for s in SFX]
+            + [f"ptz_{cz}_norm" for cz in czs]
             + [f"meta_{m}" for m in META if m not in META_OPT]
         )
         miss = [k for k in need if k not in first.files]
@@ -70,16 +112,17 @@ def merge_label(label, files, ref_meta, ref_grid):
         bins_hist = np.asarray(first["bins_ptz_hist"], float)
 
     n = len(grid)
-    acc = {f"njets_above_{cz}{s}_{t}": np.zeros(n) for cz in CZS for s in SFX for t in ("sumw", "sumw2")}
+    acc = {f"njets_above_{cz}{s}_{t}": np.zeros(n) for cz in czs for s in SFX for t in ("sumw", "sumw2")}
     scal = {
         k: 0.0
-        for k in [f"ptz_{cz}_{t}" for cz in CZS for t in ("norm", "norm2")]
-        + [f"n_{cz}" for cz in CZS]
+        for k in [f"ptz_{cz}_{t}" for cz in czs for t in ("norm", "norm2")]
+        + [f"n_{cz}" for cz in czs]
         + ["n_events_total"]
     }
     hist_w = hist_n = None
-    jobs_S = {f"{cz}{s}": [] for cz in CZS for s in SFX}
-    jobs_N = {cz: [] for cz in CZS}
+    jobs_S = {f"{cz}{s}": [] for cz in czs for s in SFX}
+    jobs_N = {cz: [] for cz in czs}
+    job_gids = []
     for fp in files:
         with np.load(fp) as d:
             g = np.asarray(d["bins_njets_above"], float)
@@ -95,25 +138,39 @@ def merge_label(label, files, ref_meta, ref_grid):
             hw, hn = np.asarray(d["ptz_hist_sumw"], float), np.asarray(d["ptz_hist_n"], float)
             hist_w = hw if hist_w is None else hist_w + hw
             hist_n = hn if hist_n is None else hist_n + hn
-            for cz in CZS:
+            for cz in czs:
                 for s in SFX:
                     jobs_S[f"{cz}{s}"].append(np.asarray(d[f"njets_above_{cz}{s}_sumw"], float))
                 jobs_N[cz].append(float(np.asarray(d[f"ptz_{cz}_norm"]).ravel()[0]))
-    return grid, meta, acc, scal, hist_w, hist_n, bins_hist, jobs_S, jobs_N
+            job_gids.append(_extract_global_id(fp, d, label, file_list_map))
+    return grid, meta, czs, acc, scal, hist_w, hist_n, bins_hist, jobs_S, jobs_N, np.array(job_gids, dtype=np.int64)
 
 
 def main() -> None:
-    print(f"Lendo de {PART_DIR}")
-    f_on, f_off = collect("on"), collect("off")
+    ap = argparse.ArgumentParser(description="Merge dos parciais de ana_sigma_eff_worker.py")
+    ap.add_argument("part_dir", nargs="?", default=".", help="diretorio com partial_sigeff_*.npz")
+    ap.add_argument("out", nargs="?", default="merged_sigeff.npz", help="arquivo .npz de saida")
+    ap.add_argument("--file-list", default=None, help="file_list_all.txt opcional para recuperar GLOBAL_ID")
+    args = ap.parse_args()
+
+    print(f"Lendo de {args.part_dir}")
+    f_on, f_off = collect(args.part_dir, "on"), collect(args.part_dir, "off")
     print(f"  on : {len(f_on)} jobs\n  off: {len(f_off)} jobs")
+    fl_map = _load_file_list_map(args.file_list)
 
-    grid, meta, acc_on, sc_on, hw_on, hn_on, bh, jS_on, jN_on = merge_label("on", f_on, None, None)
-    _, _, acc_off, sc_off, hw_off, hn_off, _, jS_off, jN_off = merge_label("off", f_off, meta, grid)
+    grid, meta, czs_on, acc_on, sc_on, hw_on, hn_on, bh, jS_on, jN_on, gids_on = merge_label(
+        "on", f_on, None, None, fl_map
+    )
+    _, _, czs_off, acc_off, sc_off, hw_off, hn_off, _, jS_off, jN_off, gids_off = merge_label(
+        "off", f_off, meta, grid, fl_map
+    )
+    if czs_on != czs_off:
+        sys.exit(f"ERRO: janelas cz diferem entre ON ({czs_on}) e OFF ({czs_off})")
 
-    save = {"bins_njets_above": grid, "bins_ptz_hist": bh}
-    for lab, acc, sc, hw, hn, jS, jN in (
-        ("on", acc_on, sc_on, hw_on, hn_on, jS_on, jN_on),
-        ("off", acc_off, sc_off, hw_off, hn_off, jS_off, jN_off),
+    save = {"bins_njets_above": grid, "bins_ptz_hist": bh, "cz_windows": np.array(list(czs_on))}
+    for lab, acc, sc, hw, hn, jS, jN, gids in (
+        ("on", acc_on, sc_on, hw_on, hn_on, jS_on, jN_on, gids_on),
+        ("off", acc_off, sc_off, hw_off, hn_off, jS_off, jN_off, gids_off),
     ):
         for k, v in acc.items():
             save[f"{lab}_{k}"] = v
@@ -124,11 +181,20 @@ def main() -> None:
             save[f"{lab}_jobs_njets_above_{k}_sumw"] = np.array(v)
         for cz, v in jN.items():
             save[f"{lab}_jobs_ptz_{cz}_norm"] = np.array(v)
+        save[f"{lab}_jobs_global_id"] = gids
     for m, v in meta.items():
         save[f"meta_{m}"] = np.array([v])
-    np.savez(OUT, **save)
+    out_dir = os.path.dirname(os.path.abspath(args.out))
+    if out_dir:
+        os.makedirs(out_dir, exist_ok=True)
+    np.savez(args.out, **save)
 
-    print(f"\nSalvo: {OUT}")
+    valid_on = gids_on[gids_on >= 0]
+    valid_off = gids_off[gids_off >= 0]
+    n_common = len(set(valid_on.tolist()) & set(valid_off.tolist())) if len(valid_on) and len(valid_off) else 0
+    print(f"\nSalvo: {args.out}")
+    print(f"  janelas pT_Z = {list(czs_on)}")
+    print(f"  GLOBAL_IDs validos: ON={len(valid_on)}/{len(gids_on)}, OFF={len(valid_off)}/{len(gids_off)}, pares comuns={n_common}")
     print(f"  grade = {grid.tolist()}")
     print(
         f"  cortes: R={meta['jet_r']}  {'|y|' if meta['use_rap'] else '|eta|'}<{meta['jet_y_max']}  "

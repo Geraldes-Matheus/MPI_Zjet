@@ -67,8 +67,12 @@ def mk_event(parts, num, w=1.0):
 def z_event_parts():
     ptz = rng.exponential(7.0)
     parts = z_muons(ptz, rng.uniform(0, 2 * math.pi), rng.uniform(-1.5, 1.5)) + soft(10)
-    if rng.random() < 0.12:                                   # ISR duro -> vetado pelo mixer
-        parts.append(parton(rng.uniform(25, 40), rng.uniform(0, 2 * math.pi), rng.uniform(-2, 2)))
+    if rng.random() < 0.12:                                   # ISR duro carregado -> vetado pelo mixer
+        pt_isr = rng.uniform(25, 40)
+        phi_isr = rng.uniform(0, 2 * math.pi)
+        eta_isr = rng.uniform(-1.8, 1.8)
+        parts.append((pt_isr * math.cos(phi_isr), pt_isr * math.sin(phi_isr),
+                      pt_isr * math.sinh(eta_isr), pt_isr * math.cosh(eta_isr), 211))
     return parts
 
 

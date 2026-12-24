@@ -19,6 +19,7 @@ Saida: partial_sigeff_<on|off>_<job_index>.npz
 
 import math
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -47,7 +48,13 @@ if not os.path.isfile(FILEPATH):
 # ---------------------------------------------------------------------------
 Z_MASS_WINDOW = (66.0, 116.0)
 MUON_PT_MIN, MUON_ETA_MAX = 27.0, 2.5
-CZ = {"cz2": 2.0, "cz15": 15.0}
+CZ_BOUNDS = {
+    "cz2": (0.0, 2.0),
+    "cz2_10": (2.0, 10.0),
+    "cz10_15": (10.0, 15.0),
+    "cz15": (0.0, 15.0),
+}
+CZ = tuple(CZ_BOUNDS.keys())
 TRACK_PT_MIN, TRACK_ETA_MAX = 0.5, 2.4
 JET_R = float(os.environ.get("JET_R", "0.4"))
 JET_Y_MAX = float(os.environ.get("JET_Y_MAX", "2.0"))
@@ -124,12 +131,12 @@ with pyhepmc.open(FILEPATH) as f:
         n_events_total += 1
         pt_z = math.hypot(pxz, pyz)
         z_ids = {m1[2], m2[2]}
-        inw = {cz: pt_z < c for cz, c in CZ.items()}
+        inw = {cz: (lo <= pt_z < hi) for cz, (lo, hi) in CZ_BOUNDS.items()}
         ib = np.searchsorted(PTZ_HIST_BINS, pt_z, side="right") - 1
         if 0 <= ib < len(hist_w):
             hist_w[ib] += w
             hist_n[ib] += 1
-        if not (inw["cz2"] or inw["cz15"]):
+        if not any(inw.values()):
             continue
 
         # ---- tracos carregados (sem os muons do Z) ----
@@ -201,11 +208,17 @@ meta = dict(
     muon_eta_max=MUON_ETA_MAX,
     mz_lo=Z_MASS_WINDOW[0],
     mz_hi=Z_MASS_WINDOW[1],
-    cz_tight=CZ["cz2"],
-    cz_loose=CZ["cz15"],
+    cz_tight=CZ_BOUNDS["cz2"][1],
+    cz_loose=CZ_BOUNDS["cz15"][1],
 )
 for k, v in meta.items():
     save[f"meta_{k}"] = np.array([float(v)])
+
+src_path = os.environ.get("SOURCE_HEPMC_PATH", FILEPATH)
+m_gid = re.search(r"_p(\d+)(?:\.hepmc|\.npz|$)", os.path.basename(src_path))
+global_id = int(m_gid.group(1)) if m_gid else -1
+save["meta_global_id"] = np.array([global_id], dtype=np.int64)
+save["meta_source_file"] = np.array([os.path.basename(src_path)])
 np.savez(out, **save)
 
 print(f"Saved: {out}")

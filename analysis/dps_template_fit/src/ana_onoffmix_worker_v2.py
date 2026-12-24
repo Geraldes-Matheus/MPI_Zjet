@@ -26,6 +26,7 @@ import pyhepmc
 import fastjet as fj
 from analysis.common.io.hepmc import get_max_abs_weight, read_event_weight
 from analysis.common.io.onoff_common import Acc, THR
+from analysis.common.physics.jets import make_tools
 from analysis.common.physics.observables import delta_phi_abs as dphi_abs
 from analysis.common.physics.selections import CHARGED_STABLE_PIDS as CHARGED
 
@@ -39,15 +40,49 @@ if LABEL not in ("on", "off", "mix"):
     sys.exit("ERRO: label deve ser on, off ou mix")
 os.makedirs(OUTDIR, exist_ok=True)
 
-MU_PT, MU_ETA, MZ_LO, MZ_HI = 20.0, 2.5, 60.0, 120.0
-JET_R, JET_PT, JET_ETA = 0.5, 20.0, 2.0
-CONST_ETA = float(os.environ.get("CONST_ETA_MAX", "inf"))
+FIDUCIAL_PRESET = os.environ.get("FIDUCIAL_PRESET", "default").strip().lower()
+_PRESETS = {
+    "default": dict(
+        MU_PT=20.0, MU_ETA=2.5, MZ_LO=60.0, MZ_HI=120.0,
+        JET_R=0.5, JET_PT=20.0, JET_ETA=2.0, USE_RAP=0,
+        CONST_PT_MIN=0.0, CONST_ETA_MAX="inf", AREA_SUB=0, MU_JET_DR=0.0,
+        JET_PARTICLES="charged",
+    ),
+    "common_prl": dict(
+        MU_PT=27.0, MU_ETA=2.5, MZ_LO=66.0, MZ_HI=116.0,
+        JET_R=0.4, JET_PT=20.0, JET_ETA=2.0, USE_RAP=1,
+        CONST_PT_MIN=0.5, CONST_ETA_MAX="2.4", AREA_SUB=1, MU_JET_DR=0.4,
+        JET_PARTICLES="charged",
+    ),
+}
+if FIDUCIAL_PRESET not in _PRESETS:
+    sys.exit(f"ERRO: FIDUCIAL_PRESET invalido: {FIDUCIAL_PRESET}")
+_cfg = _PRESETS[FIDUCIAL_PRESET]
+
+MU_PT = float(os.environ.get("MU_PT_MIN", _cfg["MU_PT"]))
+MU_ETA = float(os.environ.get("MU_ETA_MAX", _cfg["MU_ETA"]))
+MZ_LO = float(os.environ.get("MZ_LO", _cfg["MZ_LO"]))
+MZ_HI = float(os.environ.get("MZ_HI", _cfg["MZ_HI"]))
+JET_R = float(os.environ.get("JET_R", _cfg["JET_R"]))
+JET_PT = float(os.environ.get("JET_PT_MIN", _cfg["JET_PT"]))
+JET_ETA = float(os.environ.get("JET_ETA_MAX", _cfg["JET_ETA"]))
+USE_RAP = int(os.environ.get("USE_RAP", _cfg["USE_RAP"]))
+CONST_PT_MIN = float(os.environ.get("CONST_PT_MIN", _cfg["CONST_PT_MIN"]))
+CONST_ETA = float(os.environ.get("CONST_ETA_MAX", _cfg["CONST_ETA_MAX"]))
+AREA_SUB = int(os.environ.get("AREA_SUB", _cfg["AREA_SUB"]))
+RAW_MARGIN = float(os.environ.get("RAW_MARGIN", "5.0"))
+MU_JET_DR = float(os.environ.get("MU_JET_DR", _cfg["MU_JET_DR"]))
+JET_PARTICLES = os.environ.get("JET_PARTICLES", _cfg["JET_PARTICLES"]).strip().lower()
+NEUTRINO_PIDS = {12, 14, 16}
+
 jet_def = fj.JetDefinition(fj.antikt_algorithm, JET_R)
+TOOLS = make_tools(JET_R) if AREA_SUB else None
 PTMIN_CLUSTER = min(JET_PT, float(THR.min()))
 
 
 acc = Acc()
 n_read = 0
+n_jets_mu_overlap = 0
 MAX_ABS_WEIGHT = get_max_abs_weight()
 n_weight_spikes = 0
 
@@ -79,40 +114,93 @@ with pyhepmc.open(FILEPATH) as f:
             continue
         ptz = math.hypot(zx, zy)
         zids = {mus[0][0], mus[1][0]}
+        mu_kin = []
+        for (_, _, px, py, pz, _) in mus:
+            mpt = math.hypot(px, py)
+            mu_kin.append((math.asinh(pz / mpt), math.atan2(py, px)))
 
         # ---------------- jatos ----------------
         pj = []
         for (i, pid, px, py, pz, e) in fin:
-            if i in zids or abs(pid) not in CHARGED:
+            if i in zids:
                 continue
-            if math.isfinite(CONST_ETA):
+            if JET_PARTICLES == "charged":
+                if abs(pid) not in CHARGED:
+                    continue
+            elif abs(pid) in NEUTRINO_PIDS:
+                continue
+            if CONST_PT_MIN > 0.0 or math.isfinite(CONST_ETA):
                 pt = math.hypot(px, py)
-                if pt <= 0 or abs(math.asinh(pz / pt)) >= CONST_ETA:
+                if pt <= CONST_PT_MIN:
+                    continue
+                if math.isfinite(CONST_ETA) and abs(math.asinh(pz / pt)) >= CONST_ETA:
                     continue
             pj.append(fj.PseudoJet(px, py, pz, e))
-        alljets = []
-        if pj:
-            cs = fj.ClusterSequence(pj, jet_def)
-            alljets = sorted(cs.inclusive_jets(PTMIN_CLUSTER), key=lambda j: -j.pt())
-        n_above = np.array([sum(1 for j in alljets if abs(j.rap()) < JET_ETA and j.pt() > t)
-                            for t in THR], dtype=float)
-        jets = [j for j in alljets if abs(j.eta()) < JET_ETA and j.pt() >= JET_PT]
-        nj = len(jets)
 
+        def _passes_mu_overlap(jeta, jphi):
+            if MU_JET_DR <= 0.0:
+                return True
+            for meta, mphi in mu_kin:
+                if math.hypot(jeta - meta, dphi_abs(jphi, mphi)) < MU_JET_DR:
+                    return False
+            return True
+
+        n_above = np.zeros(len(THR), dtype=float)
+        jets_kin = []
+        if pj:
+            if AREA_SUB:
+                cs_area = fj.ClusterSequenceArea(pj, jet_def, TOOLS["area_def"])
+                TOOLS["bge"].set_particles(pj)
+                rho_val = TOOLS["bge"].rho()
+                for j in sorted(cs_area.inclusive_jets(), key=lambda x: -x.pt()):
+                    jpt = max(0.0, j.pt() - rho_val * j.area())
+                    jy = j.rap() if USE_RAP else j.eta()
+                    if abs(jy) >= JET_ETA:
+                        continue
+                    if not _passes_mu_overlap(j.eta(), j.phi()):
+                        n_jets_mu_overlap += 1
+                        continue
+                    n_above += (jpt > THR).astype(float)
+                    if jpt >= JET_PT:
+                        jets_kin.append((jpt, j.px() * (jpt / j.pt()) if j.pt() > 0 else 0.0,
+                                         j.py() * (jpt / j.pt()) if j.pt() > 0 else 0.0, j.phi()))
+            else:
+                cs = fj.ClusterSequence(pj, jet_def)
+                alljets = sorted(cs.inclusive_jets(PTMIN_CLUSTER), key=lambda j: -j.pt())
+                for j in alljets:
+                    jy = j.rap() if USE_RAP else j.eta()
+                    if abs(jy) >= JET_ETA:
+                        continue
+                    if not _passes_mu_overlap(j.eta(), j.phi()):
+                        n_jets_mu_overlap += 1
+                        continue
+                    n_above += (j.pt() > THR).astype(float)
+                    if j.pt() >= JET_PT:
+                        jets_kin.append((j.pt(), j.px(), j.py(), j.phi()))
+
+        nj = len(jets_kin)
         obs = None
         if nj >= 2:
-            j1, j2 = jets[0], jets[1]
-            sx, sy = j1.px() + j2.px(), j1.py() + j2.py()
+            j1, j2 = jets_kin[0], jets_kin[1]
+            sx, sy = j1[1] + j2[1], j1[2] + j2[2]
             ptjj = math.hypot(sx, sy)
-            obs = {"dptrel": ptjj / (j1.pt() + j2.pt()),
-                   "dphijj": dphi_abs(j1.phi(), j2.phi()),
+            obs = {"dptrel": ptjj / (j1[0] + j2[0]),
+                   "dphijj": dphi_abs(j1[3], j2[3]),
                    "ds": None}
             if ptz * ptjj > 1e-9:       # so' evita 0/0; NAO e' corte fisico
                 cosd = (zx * sx + zy * sy) / (ptz * ptjj)
                 obs["ds"] = math.acos(max(-1.0, min(1.0, cosd)))
         acc.fill(w, ptz, nj, obs, n_above)
 
-extra = {"n_events_read": np.array([n_read])}
+extra = {
+    "n_events_read": np.array([n_read]),
+    "n_jets_mu_overlap": np.array([n_jets_mu_overlap]),
+    "meta_fiducial_preset": np.array([FIDUCIAL_PRESET]),
+    "meta_jet_r": np.array([JET_R]),
+    "meta_mu_pt": np.array([MU_PT]),
+    "meta_area_sub": np.array([float(AREA_SUB)]),
+    "meta_mu_jet_dr": np.array([MU_JET_DR]),
+}
 if LABEL == "mix":
     sc = FILEPATH + ".mix.json"
     if not os.path.isfile(sc):

@@ -35,6 +35,12 @@ ap.add_argument(
 )
 ap.add_argument("--nboot", type=int, default=2000)
 ap.add_argument("--seed", type=int, default=1)
+ap.add_argument(
+    "--paired",
+    action=argparse.BooleanOptionalAction,
+    default=None,
+    help="bootstrap pareado ON/OFF por GLOBAL_ID (padrao: auto se GLOBAL_IDs estiverem presentes)",
+)
 ap.add_argument("--zpartials", default=None, help="opcional: dir com os partials")
 ap.add_argument("--zprefix", default="partial_sigeff_")
 ap.add_argument("--xrange", type=float, nargs=2, default=[20.0, 60.0], help="eixo x da figura estilo-paper")
@@ -61,14 +67,41 @@ with np.load(args.merged) as data:
             sys.exit(f"ERRO: o npz nao tem os jobs de {label}/{cz}{sfx}: use o merge v2 ou --zpartials")
         return r
 
+    id_on = sb.load_z_job_ids_npz(data, "on") if not args.zpartials else None
+    id_off = sb.load_z_job_ids_npz(data, "off") if not args.zpartials else None
+
     results = {}
+    boot_mode = "unpaired"
     for sfx, desc in VAR:
         on = {}
         off = {}
         for tag, cz in (("2", "cz2"), ("15", "cz15")):
             on[f"S{tag}"], on[f"N{tag}"] = jobs("on", cz, sfx)
             off[f"S{tag}"], off[f"N{tag}"] = jobs("off", cz, sfx)
-        r0, n2, n15, R, A2, A15 = sb.bootstrap_r152(on, off, B=args.nboot, seed=args.seed)
+        use_paired = False
+        if args.paired is False:
+            boot_mode = "unpaired"
+        elif id_on is not None and id_off is not None:
+            on_al, off_al, common_ids = sb.align_paired_arrays(
+                [on["S2"], on["N2"], on["S15"], on["N15"]],
+                [off["S2"], off["N2"], off["S15"], off["N15"]],
+                id_on,
+                id_off,
+            )
+            on = {"S2": on_al[0], "N2": on_al[1], "S15": on_al[2], "N15": on_al[3]}
+            off = {"S2": off_al[0], "N2": off_al[1], "S15": off_al[2], "N15": off_al[3]}
+            use_paired = True
+            boot_mode = f"paired_by_global_id (N_pares={len(common_ids)})"
+        elif args.paired is True:
+            sb.align_paired_arrays(
+                [on["S2"], on["N2"], on["S15"], on["N15"]],
+                [off["S2"], off["N2"], off["S15"], off["N15"]],
+                None,
+                None,
+            )
+            use_paired = True
+            boot_mode = f"paired_by_index (N={len(on['N2'])})"
+        r0, n2, n15, R, A2, A15 = sb.bootstrap_r152(on, off, B=args.nboot, seed=args.seed, paired=use_paired)
         ck = []
         for cz, n in (("cz2", n2), ("cz15", n15)):
             nm = (
@@ -83,7 +116,7 @@ with np.load(args.merged) as data:
         er = np.nanstd(R, axis=0, ddof=1)
         res = dict(r=r0, er=er, n2=n2, e2=e2, n15=n15, e15=e15, R=R, chk=max(ck), desc=desc)
         print(f"\n=== r_15/2 : {desc} ===")
-        print(f"  jobs ON={len(on['N2'])} OFF={len(off['N2'])}  B={args.nboot}  | checagem vs merge: max|d|={max(ck):.1e}")
+        print(f"  jobs ON={len(on['N2'])} OFF={len(off['N2'])}  B={args.nboot}  bootstrap={boot_mode} | checagem vs merge: max|d|={max(ck):.1e}")
         print(f"  {'ptj,min':>8s} {'<n>_pure(2)':>12s} {'err':>9s} {'<n>_pure(15)':>13s} {'err':>9s} {'r_15/2':>9s} {'err':>8s} {'(r-1)/err':>10s}")
         for i, t in enumerate(grid):
             if np.isfinite(r0[i]) and er[i] > 0:
@@ -186,7 +219,7 @@ print(f"Plot estilo paper ({'sem corte de rapidez' if sfx else 'com |y|'}): {out
 with open(os.path.join(args.outdir, "r152_summary.txt"), "w", encoding="utf-8") as f:
     for sfx, desc in VAR:
         r = results[sfx]
-        f.write(f"# r_15/2  {desc}\n# pt_min n_pure_cz2 err n_pure_cz15 err r err\n")
+        f.write(f"# r_15/2  {desc}  bootstrap={boot_mode}\n# pt_min n_pure_cz2 err n_pure_cz15 err r err\n")
         for i, t in enumerate(grid):
             f.write(
                 f"{t:.2f} {r['n2'][i]:.6g} {r['e2'][i]:.6g} {r['n15'][i]:.6g} {r['e15'][i]:.6g} "
