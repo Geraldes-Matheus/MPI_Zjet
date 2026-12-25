@@ -33,7 +33,6 @@
 #include <iomanip>
 #include <iostream>
 #include <memory>
-#include <queue>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -47,38 +46,69 @@ static bool isChargedStable(int pid) {
            a == 3222 || a == 3112 || a == 3312 || a == 3334;
 }
 
-// Retorna: 1 = primario/SPS (status 21..23), 2 = MPI (status 31..34), 0 = indeterminado
+static double deltaR(const Particle& a, const Particle& b) {
+    const double dphi = std::fabs(std::remainder(a.phi() - b.phi(), 2.0 * M_PI));
+    const double deta = a.eta() - b.eta();
+    return std::sqrt(dphi * dphi + deta * deta);
+}
+
+// Retorna: 1 = primario/SPS (status 21..29), 2 = MPI (status 31..39), 0 = indeterminado.
+// Subida deterministica pela cadeia de maes: na fragmentacao de corda de Lund (status >= 80
+// com intervalo [mother1, mother2]), escolhe o parton-mae mais proximo em dR em vez de
+// percorrer toda a corda (evita contaminacao por partons soft de MPI conectados na mesma corda).
 static int traceParticleOrigin(const Event& event, int idx, std::unordered_map<int, int>& memo) {
     auto it = memo.find(idx);
     if (it != memo.end()) return it->second;
 
-    std::queue<int> q;
     std::unordered_set<int> visited;
-    q.push(idx);
-    visited.insert(idx);
-
+    int cur = idx;
     int origin = 0;
-    int steps = 0;
-    while (!q.empty() && steps < 500) {
-        int cur = q.front();
-        q.pop();
-        ++steps;
 
-        if (cur <= 2 || cur >= event.size()) continue;
-        const int st = std::abs(event[cur].status());
+    for (int step = 0; step < 200; ++step) {
+        if (cur <= 2 || cur >= event.size() || !visited.insert(cur).second) break;
+        const auto& p = event[cur];
+        const int st = std::abs(p.status());
+
+        if (st >= 21 && st <= 29) {
+            origin = 1;
+            break;
+        }
         if (st >= 31 && st <= 39) {
             origin = 2;
             break;
         }
-        if (st >= 21 && st <= 29) {
-            origin = 1;
-            continue;  // continua checando caso haja cadeia mista, mas marca SPS
+
+        const int m1 = p.mother1();
+        const int m2 = p.mother2();
+        if (m1 <= 0 && m2 <= 0) break;
+
+        int next_idx = -1;
+        if (m1 > 0 && m2 > m1 && st >= 80) {
+            // Intervalo de partons da corda/cluster [m1, m2]: escolhe o mais proximo em dR
+            double best_dr_hard = 1e18;
+            int best_hard = -1;
+            double best_dr_any = 1e18;
+            int best_any = -1;
+            for (int m = m1; m <= m2 && m < event.size(); ++m) {
+                const double dr = deltaR(p, event[m]);
+                if (dr < best_dr_any) {
+                    best_dr_any = dr;
+                    best_any = m;
+                }
+                if (event[m].pT() > 0.5 && dr < best_dr_hard) {
+                    best_dr_hard = dr;
+                    best_hard = m;
+                }
+            }
+            next_idx = (best_hard > 0) ? best_hard : best_any;
+        } else if (m1 > 0 && m2 > 0 && m2 != m1 && m1 < event.size() && m2 < event.size()) {
+            next_idx = (deltaR(p, event[m1]) <= deltaR(p, event[m2])) ? m1 : m2;
+        } else {
+            next_idx = (m1 > 0) ? m1 : m2;
         }
 
-        const int m1 = event[cur].mother1();
-        const int m2 = event[cur].mother2();
-        if (m1 > 0 && m1 < event.size() && visited.insert(m1).second) q.push(m1);
-        if (m2 > 0 && m2 < event.size() && visited.insert(m2).second) q.push(m2);
+        if (next_idx <= 0 || next_idx >= event.size()) break;
+        cur = next_idx;
     }
 
     memo[idx] = origin;

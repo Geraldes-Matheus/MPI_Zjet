@@ -527,3 +527,13 @@ Arquivos criados/modificados:
   - [editado] analysis/dps_template_fit/src/ana_onoffmix_merge_v2.py
   - [editado] analysis/dps_template_fit/src/fit_fdps.py
   - [editado] PROJECT_STATUS.md, UPDATES.txt, CONTEXT.txt
+
+[update027] - 2026-12-24
+Resumo:
+  Corrigido `traceParticleOrigin()` em `shower_minnlo_cp5_truth.cc` para subida
+  deterministica pela cadeia de maes: para imediatamente em `status 21..29` (SPS)
+  vs `31..39` (MPI) e, na fragmentacao de corda de Lund (`status >= 80`), escolhe
+  o parton-mae mais proximo em dR em vez de percorrer toda a corda.
+Arquivos modificados:
+  - [editado] mc_generation/pythia8/src/shower_minnlo_cp5_truth.cc
+  - [editado] UPDATES.txt
