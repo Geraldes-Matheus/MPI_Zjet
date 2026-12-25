@@ -121,6 +121,7 @@ class TestBloco2Tools(unittest.TestCase):
         if with_sdps:
             for k, v in mk_stack(n_off, "sdps").items():
                 save[f"sdps__{k}"] = v
+        save["mix__meta_fiducial_preset"] = np.array(["default"] * n_mix)
         np.savez(npz_path, **save)
 
     def test_physical_closure_with_sdps_component(self):

@@ -43,8 +43,10 @@ if KIND not in ("zonly", "mix"):
 print(f"Worker started | file: {FILEPATH} | kind: {KIND} | job: {JOB_TAG}")
 
 PTZ_PRE = env_float("VAL_PTZ_PRE", 15.0)
+JET_VETO_MODE = os.environ.get("VAL_ZJET_VETO_MODE", "charged").strip().lower()
 JET_VETO_PT = env_float("VAL_ZJET_VETO_PT", 20.0)
-JET_VETO_R, JET_VETO_ETA = 0.4, 4.5
+JET_VETO_R = env_float("VAL_ZJET_VETO_R", 0.5)
+JET_VETO_ETA = env_float("VAL_ZJET_VETO_ETA", 2.0)
 
 BINS = {
     "ptz": np.linspace(0, 150, 51), "ptzlow": np.linspace(0, 15, 31),
@@ -93,7 +95,8 @@ with pyhepmc.open(FILEPATH) as f:
             fill("mix", w, ptz, etaz, phiz, mass, pt1, pt2)
         else:
             fill("all", w, ptz, etaz, phiz, mass, pt1, pt2)
-            veto = len(cluster(arr, JET_VETO_PT, JET_VETO_R, JET_VETO_ETA, drop=(ia, ib))) > 0
+            veto = len(cluster(arr, JET_VETO_PT, JET_VETO_R, JET_VETO_ETA, drop=(ia, ib),
+                               charged_only=(JET_VETO_MODE == "charged"))) > 0
             if not veto:
                 fill("clean", w, ptz, etaz, phiz, mass, pt1, pt2)
                 if ptz < PTZ_PRE:

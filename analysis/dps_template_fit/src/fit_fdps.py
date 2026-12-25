@@ -39,7 +39,11 @@ XL = {"dptrel": r"$\Delta p_T^{\rm rel}$", "ds": r"$\Delta S$ [rad]", "dphijj": 
 class Jobs:
     def __init__(self, d, lab):
         pre = lab + "__"
-        self.stk = {k[len(pre):]: d[k].astype(float) for k in d.files if k.startswith(pre)}
+        self.stk = {
+            k[len(pre):]: d[k].astype(float)
+            for k in d.files
+            if k.startswith(pre) and np.issubdtype(d[k].dtype, np.number)
+        }
         if not self.stk:
             raise KeyError(lab)
         self.J = next(iter(self.stk.values())).shape[0]

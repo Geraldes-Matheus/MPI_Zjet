@@ -19,7 +19,7 @@ else
     VAL_PRE_NJ = 0
 endif
 
-environment = "VAL_PTZ_PRE=45 VAL_MUVETO=20 VAL_PRE_PT=$(VAL_PRE_PT) VAL_PRE_NJ=$(VAL_PRE_NJ) VAL_ZJET_VETO_PT=20 VAL_PTZ_CUTS=45,15,10,2"
+environment = "VAL_PTZ_PRE=45 VAL_MUVETO=20 VAL_PRE_PT=$(VAL_PRE_PT) VAL_PRE_NJ=$(VAL_PRE_NJ) VAL_ZJET_VETO_MODE=charged VAL_ZJET_VETO_PT=20 VAL_ZJET_VETO_R=0.5 VAL_ZJET_VETO_ETA=2.0 VAL_PTZ_CUTS=45,15,10,2"
 
 output = $(LOGS_DIR)/val_$(WORKER)_$(LABEL)_$(Process).$(Cluster).out
 error  = $(LOGS_DIR)/val_$(WORKER)_$(LABEL)_$(Process).$(Cluster).err

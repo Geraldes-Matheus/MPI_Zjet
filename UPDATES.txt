@@ -537,3 +537,17 @@ Resumo:
 Arquivos modificados:
   - [editado] mc_generation/pythia8/src/shower_minnlo_cp5_truth.cc
   - [editado] UPDATES.txt
+
+[update028] - 2026-12-25
+Resumo:
+  Correcoes pos-execucao Bloco 2:
+  (1) `fit_fdps.py` (`Jobs.__init__`): filtra apenas arrays numericos (`np.issubdtype(..., np.number)`),
+      ignorando metadados string como `meta_fiducial_preset='default'` e `truth_method='gen'`.
+  (2) `val_zside_worker.py` e `submit_validation.sub`: alinhado `zonly` ao novo veto do lado Z
+      do mixer (`VAL_ZJET_VETO_MODE=charged`, `R=0.5`, `|eta|<2.0`).
+Arquivos modificados:
+  - [editado] analysis/dps_template_fit/src/fit_fdps.py
+  - [editado] analysis/event_mixing/src/val_zside_worker.py
+  - [editado] analysis/event_mixing/condor/submit_validation.sub
+  - [editado] tests/unit/test_bloco2_tools.py
+  - [editado] UPDATES.txt
