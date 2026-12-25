@@ -551,3 +551,19 @@ Arquivos modificados:
   - [editado] analysis/event_mixing/condor/submit_validation.sub
   - [editado] tests/unit/test_bloco2_tools.py
   - [editado] UPDATES.txt
+
+[update029] - 2026-12-25
+Resumo:
+  Fechamento oficial da Campanha 008 (Bloco 1 + Bloco 2 validados no lxplus):
+  - Criados `results/campaigns/campaign_008_minnlo_cp5_bloco2/{metadata.json,summary.md}`.
+  - Principais resultados: bootstrap pareado 2000/2000 (`cz2=23.500+/-0.329 mb`,
+    `cz15=19.435+/-0.099 mb`), 74 MIX (`sigma_sel=0.70525 mb`, sobreposicao mu-jato
+    `1.065+/-0.038%`, kappa_S estavel em 65-74 jobs), Truth 2M (`agree gen/dR=97.2%`,
+    reconciliacao `sps01` em 20.4-23.7 mb para `cz20..cz2` com `p=0.06-0.60`),
+    closure estatistico e closure fisico (`f_sdps=0.20`) validados.
+  - Atualizados `PROJECT_STATUS.md`, `CONTEXT.txt` e Trello (`[STAT]` marcado concluido,
+    `[SYST]` atualizado). Pronto para Bloco 3 (`[DATA-01]` DAS 2017H + FullSim).
+Arquivos criados/modificados:
+  - [criado]  results/campaigns/campaign_008_minnlo_cp5_bloco2/metadata.json
+  - [criado]  results/campaigns/campaign_008_minnlo_cp5_bloco2/summary.md
+  - [editado] PROJECT_STATUS.md, UPDATES.txt, CONTEXT.txt

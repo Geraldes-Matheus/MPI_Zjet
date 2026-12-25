@@ -65,3 +65,5 @@
 - [2026-12-24] Correções pós-lxplus (`update023`): corrigido `f0 > 1.0` e variância por job em `closure_test.py`, flutuação Poisson/Binomial em `test_bloco1_improvements.py`, diagnóstico/regex de `GLOBAL_ID` em `merge_sigma_eff.py` e isolamento de `os.environ` nos testes de `config/paths.py`.
 
 - [2026-12-24] Bloco 2 implementado (`update026`): pipeline dedicado de Truth Tagging `MiNNLO+CP5` (`shower_minnlo_cp5_truth.cc`, Condor `submit_minnlo_cp5_truth.sub` para 2M eventos) separando `SPS / sDPS / cDPS` (`sps_to_npz.py`, `fit_fdps.py`) + modo `extra_mix2=1` (+40 arqs/bin em `HardQCD MPI=off`) e `audit_mix_covariance.py` para estabilidade jackknife de covariância em 65–80 jobs MIX.
+
+- [2026-12-25] Campanha 008 fechada (`update029`): nível de partícula 100% validado — bootstrap pareado 2000/2000 (`cz2=23.500±0.329`, `cz15=19.435±0.099 mb`), 74 MIX ($\mu$-jato `1.065±0.038%`, $\kappa_S$ estável em `65–74`), Truth 2M (`sps01` reconcilia Template Fit em `20.4–23.7 mb` em `cz20..cz2`, `p=0.06–0.60`) e closures estatístico/físico validados; `[STAT]` concluído no Trello; próximo marco = Bloco 3 (`[DATA-01]` DAS 2017H + CMSSW FullSim).

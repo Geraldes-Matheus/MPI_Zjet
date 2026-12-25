@@ -1,0 +1,101 @@
+{
+  "campaign_id": "campaign_008_minnlo_cp5_bloco2",
+  "date": "2026-12-25",
+  "status": "validated_particle_level_complete",
+  "generator": "POWHEG_MiNNLO_Zj + Pythia8 CMS CP5 (NNPDF31_nnlo_as_0118)",
+  "sample_40M": {
+    "on_jobs": 2000,
+    "off_jobs": 2000,
+    "n_events_per_mode": 39999999
+  },
+  "eq5_paired_bootstrap": {
+    "n_pairs_global_id": 2000,
+    "fit_pt_range_gev": [15.0, 50.0],
+    "jet_def": "anti-kt R=0.4 charged tracks pT>=0.5 |eta|<2.4, |y_j|<2.0, area_sub=True",
+    "cz2_sigma_eff_mb": 23.500,
+    "cz2_err_paired_mb": 0.329,
+    "cz2_err_unpaired_mb": 0.334,
+    "cz15_sigma_eff_mb": 19.435,
+    "cz15_err_paired_mb": 0.099,
+    "cz15_err_unpaired_mb": 0.108,
+    "ratio_gls": 1.2092,
+    "max_identity_diff": 2.22e-16,
+    "chi2_r152_eq_1": 165.48,
+    "ndof_r152": 9,
+    "chi2_seff2_eq_seff15": 168.07,
+    "ndof_eq": 9
+  },
+  "event_mixing_74": {
+    "n_jobs": 74,
+    "n_output_events": 5392210,
+    "z_veto": "charged R=0.5 pT>=20 |eta|<2.0",
+    "prefilter": "MIX_PRE_PT=12 MIX_PRE_NJ=2 K=10",
+    "sigma_sel_mb": 0.70525,
+    "sigma_sel_std_mb": 0.00225,
+    "muon_jet_overlap_dr05_pct": 1.065,
+    "muon_jet_overlap_std_pct": 0.038,
+    "val_74mix_note": "mixcheck 0 viol, dijet 6/6 PASS, combined 0 FAIL; 6 FAILs em zside devidos ao val_zside_worker antigo (corrigido em update028)",
+    "mix_cov_stability_cz2_eq2": [
+      {"N_mix": 20, "jk_rate": false, "jk_shape": false, "kappa_T": 131.0, "kappa_S": 177000.0, "seff_rate_mb": 14.237, "f_rate": 0.7158},
+      {"N_mix": 34, "jk_rate": true,  "jk_shape": false, "kappa_T": 58.6,  "kappa_S": 566.0,    "seff_rate_mb": 14.169, "f_rate": 0.7146},
+      {"N_mix": 50, "jk_rate": true,  "jk_shape": false, "kappa_T": 40.6,  "kappa_S": 280.0,    "seff_rate_mb": 14.184, "f_rate": 0.7147},
+      {"N_mix": 65, "jk_rate": true,  "jk_shape": true,  "kappa_T": 36.3,  "kappa_S": 215.0,    "seff_rate_mb": 14.220, "f_rate": 0.7139},
+      {"N_mix": 74, "jk_rate": true,  "jk_shape": true,  "kappa_T": 33.2,  "kappa_S": 220.0,    "seff_rate_mb": 14.233, "f_rate": 0.7134}
+    ]
+  },
+  "truth_tagging_2M": {
+    "n_jobs": 100,
+    "n_events": 2000000,
+    "n_ge2j": 28373,
+    "agree_gen_vs_dr_fthr05": 0.972,
+    "fractions_eq2_gen_fthr05": {
+      "incl": {"f_SPS": 0.932, "f_sDPS": 0.043, "f_cDPS": 0.025},
+      "cz20": {"f_SPS": 0.781, "f_sDPS": 0.068, "f_cDPS": 0.151},
+      "cz10": {"f_SPS": 0.634, "f_sDPS": 0.082, "f_cDPS": 0.284},
+      "cz5":  {"f_SPS": 0.501, "f_sDPS": 0.121, "f_cDPS": 0.378},
+      "cz2":  {"f_SPS": 0.440, "f_sDPS": 0.107, "f_cDPS": 0.453}
+    }
+  },
+  "template_fit_reconciliation_eq2": {
+    "cz20": {
+      "off":   {"seff_mb": 10.34, "chi2_ndof": "434.3/9", "p": 6.59e-88},
+      "sps":   {"seff_mb": 14.34, "chi2_ndof": "19.6/9",  "p": 0.0204},
+      "sps01": {"seff_mb": 20.39, "chi2_ndof": "7.3/9",   "p": 0.602},
+      "truth_implied_seff_mb": 19.24
+    },
+    "cz10": {
+      "off":   {"seff_mb": 13.01, "chi2_ndof": "116.6/9", "p": 6.65e-21},
+      "sps":   {"seff_mb": 17.29, "chi2_ndof": "28.6/9",  "p": 0.000768},
+      "sps01": {"seff_mb": 22.19, "chi2_ndof": "14.8/9",  "p": 0.097},
+      "truth_implied_seff_mb": 19.19
+    },
+    "cz5": {
+      "off":   {"seff_mb": 14.59, "chi2_ndof": "49.0/9",  "p": 1.66e-7},
+      "sps":   {"seff_mb": 18.46, "chi2_ndof": "33.5/9",  "p": 0.00011},
+      "sps01": {"seff_mb": 23.71, "chi2_ndof": "16.3/9",  "p": 0.0618},
+      "truth_implied_seff_mb": 20.26
+    },
+    "cz2": {
+      "off":   {"seff_mb": 14.23, "chi2_ndof": "9.4/9",   "p": 0.401},
+      "sps":   {"seff_mb": 15.97, "chi2_ndof": "20.5/9",  "p": 0.0151},
+      "sps01": {"seff_mb": 22.08, "chi2_ndof": "13.7/9",  "p": 0.134},
+      "truth_implied_seff_mb": 20.01
+    }
+  },
+  "closure_tests": {
+    "statistical_cz2_eq2": {
+      "split": "1000/1000 OFF, 17/17 MIX",
+      "z_split": 1.43,
+      "f0": 0.9976,
+      "rate_fit_p_range": [0.349, 0.621],
+      "f_true_070_seff_fit_mb": 14.34,
+      "f_true_070_seff_true_mb": 15.01
+    },
+    "physical_sdps_cz10_eq2": {
+      "f_sdps_injected": 0.20,
+      "chi2_ndof_range": ["26.8/9", "29.5/9"],
+      "p_range": [0.0005, 0.0015],
+      "seff_bias_pct": [-35.5, -16.1]
+    }
+  }
+}
