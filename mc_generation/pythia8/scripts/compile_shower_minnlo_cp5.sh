@@ -95,7 +95,7 @@ echo "Compilando $SRC -> $OUT"
 
 FJ_FLAGS=""
 if [ "$LINK_FASTJET" -eq 1 ]; then
-    FJ_FLAGS="-I${FASTJET_INC} -L${FASTJET_LIB} -Wl,-rpath,${FASTJET_LIB} -lfastjet"
+    FJ_FLAGS="-I${FASTJET_INC} -L${FASTJET_LIB} -Wl,-rpath,${FASTJET_LIB} -lfastjettools -lfastjet"
 fi
 
 g++ -O2 -std=c++17 -Wno-deprecated-declarations "$SRC" -o "$OUT" \

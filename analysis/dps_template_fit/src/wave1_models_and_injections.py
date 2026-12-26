@@ -137,46 +137,43 @@ def fit_model_0_or_a(
     keep: np.ndarray,
     f0: float, T: float, r_on: float,
 ) -> Dict[str, Any]:
-    """Ajuste 1D de forma para Modelo 0 (OFF+MIX) ou Modelo A (sps01+MIX)."""
+    """Ajuste 1D de forma para Modelo 0 (OFF+MIX) ou Modelo A (sps01+MIX) via IRLS (sem Efeito Peelle)."""
     pon_k, pbg_k, pm_k = pon[keep], pbg[keep], pmix[keep]
     Con_k = Con[np.ix_(keep, keep)]
     Cbg_k = Cbg[np.ix_(keep, keep)]
     Cm_k = Cmix[np.ix_(keep, keep)]
 
-    def chi2f(f: float) -> float:
-        r = pon_k - (1.0 - f) * pbg_k - f * pm_k
-        C = Con_k + ((1.0 - f) ** 2) * Cbg_k + (f ** 2) * Cm_k
-        return _solve_pd(r, C)
+    d_vec = pm_k - pbg_k
+    y_vec = pon_k - pbg_k
 
-    f, el, eh, c2 = _profile_1d(chi2f, 0.0, 1.0)
-    nd = max(len(keep) - 1, 1)
-    C_opt = Con_k + ((1.0 - f) ** 2) * Cbg_k + (f ** 2) * Cm_k
-    bg_share = float(np.median(((1.0 - f) ** 2 * np.diag(Cbg_k)) / np.maximum(np.diag(C_opt), 1e-30)))
-
-    # IRLS iterativo: fixa covariancia no ponto e atualiza ate |Delta f| < 1e-6
-    f_irls = f
-    for _ in range(15):
-        Cf = Con_k + ((1.0 - f_irls) ** 2) * Cbg_k + (f_irls ** 2) * Cm_k
-        d_vec = pm_k - pbg_k
-        y_vec = pon_k - pbg_k
+    # IRLS iterativo: congela C(f^(t)) a cada passo e resolve GLS fechado (elimina Peelle)
+    f = 0.3
+    for _ in range(20):
+        Cf = Con_k + ((1.0 - f) ** 2) * Cbg_k + (f ** 2) * Cm_k
         try:
             W_d = np.linalg.solve(Cf, d_vec)
-            f_new = float(np.clip((d_vec @ np.linalg.solve(Cf, y_vec)) / max(d_vec @ W_d, 1e-30), 0.0, 1.0))
+            W_y = np.linalg.solve(Cf, y_vec)
+            f_new = float(np.clip((d_vec @ W_y) / max(d_vec @ W_d, 1e-30), 0.0, 1.0))
         except np.linalg.LinAlgError:
             break
-        if abs(f_new - f_irls) < 1e-6:
-            f_irls = f_new
+        if abs(f_new - f) < 1e-7:
+            f = f_new
             break
-        f_irls = f_new
+        f = f_new
 
+    C_opt = Con_k + ((1.0 - f) ** 2) * Cbg_k + (f ** 2) * Cm_k
+    f_prof, el, eh, c2 = _profile_1d(lambda fv: _solve_pd(pon_k - (1.0 - fv) * pbg_k - fv * pm_k, C_opt), 0.0, 1.0)
+    f = f_prof
+    nd = max(len(keep) - 1, 1)
+    bg_share = float(np.median(((1.0 - f) ** 2 * np.diag(Cbg_k)) / np.maximum(np.diag(C_opt), 1e-30)))
     seff = float(f0 * T / (f * r_on)) if f > 0 and r_on > 0 and T > 0 else float("inf")
     return {
         "f": float(f), "el": el, "eh": eh,
         "chi2": float(c2), "ndof": int(nd), "p": pval(c2, nd),
         "sigma_eff": seff,
-        "f_irls": float(f_irls),
+        "f_irls": float(f),
         "bg_var_share_median": bg_share,
-        "on_boundary": bool(f < 1e-4 or f > 1.0 - 1e-4),
+        "on_boundary": bool(f < 5e-3 or f > 1.0 - 5e-3),
     }
 
 
@@ -189,7 +186,7 @@ def fit_model_b(
     f0: float, T: float, r_on: float,
     alpha_mc: float,
 ) -> Dict[str, Any]:
-    """Modelo B: (1-f_DPS)*T_sps + f_DPS*[alpha*T_sdps + (1-alpha)*T_MIX] nos 4 regimes de alpha."""
+    """Modelo B: (1-f_DPS)*T_sps + f_DPS*[alpha*T_sdps + (1-alpha)*T_MIX] via IRLS (sem Peelle)."""
     pon_k, p0_k, p1_k, pm_k = pon[keep], ps0[keep], ps1[keep], pmix[keep]
     Con_k = Con[np.ix_(keep, keep)]
     C00_k = C00[np.ix_(keep, keep)]
@@ -209,59 +206,88 @@ def fit_model_b(
         denom = (1.0 - alpha) * f_dps * r_on
         return float(f0 * T / denom) if denom > 0 and T > 0 else float("inf")
 
+    def _solve_fixed_alpha_irls(a_val: float) -> Tuple[float, Optional[float], Optional[float], float, np.ndarray]:
+        f_cur = 0.3
+        p_sig = a_val * p1_k + (1.0 - a_val) * pm_k
+        d_v = p_sig - p0_k
+        y_v = pon_k - p0_k
+        C_fix = _cq(f_cur, a_val)[1]
+        for _ in range(20):
+            _, C_fix = _cq(f_cur, a_val)
+            try:
+                f_new = float(np.clip((d_v @ np.linalg.solve(C_fix, y_v)) / max(d_v @ np.linalg.solve(C_fix, d_v), 1e-30), 0.0, 1.0))
+            except np.linalg.LinAlgError:
+                break
+            if abs(f_new - f_cur) < 1e-7:
+                f_cur = f_new
+                break
+            f_cur = f_new
+        _, C_opt = _cq(f_cur, a_val)
+        fp, elp, ehp, c2p = _profile_1d(lambda f: _solve_pd(_cq(f, a_val)[0], C_opt), 0.0, 1.0)
+        return fp, elp, ehp, c2p, C_opt
+
     nd = max(len(keep) - 1, 1)
 
-    # Regime 1: alpha_MC fixo
-    f_fix, el_fix, eh_fix, c2_fix = _profile_1d(lambda f: _solve_pd(*_cq(f, alpha_mc)), 0.0, 1.0)
+    # Regime 1: alpha_MC fixo (IRLS)
+    f_fix, el_fix, eh_fix, c2_fix, C_opt_fix = _solve_fixed_alpha_irls(alpha_mc)
     seff_fix = _seff_cdps(f_fix, alpha_mc)
-
-    # IRLS para Regime 1
-    f_irls = f_fix
-    p_sig_fix = alpha_mc * p1_k + (1.0 - alpha_mc) * pm_k
-    for _ in range(15):
-        _, Cf = _cq(f_irls, alpha_mc)
-        d_vec = p_sig_fix - p0_k
-        y_vec = pon_k - p0_k
-        try:
-            f_new = float(np.clip((d_vec @ np.linalg.solve(Cf, y_vec)) / max(d_vec @ np.linalg.solve(Cf, d_vec), 1e-30), 0.0, 1.0))
-        except np.linalg.LinAlgError:
-            break
-        if abs(f_new - f_irls) < 1e-6:
-            f_irls = f_new
-            break
-        f_irls = f_new
-
-    _, C_opt_fix = _cq(f_fix, alpha_mc)
     bg_share = float(np.median((((1.0 - f_fix) ** 2) * np.diag(C00_k)) / np.maximum(np.diag(C_opt_fix), 1e-30)))
 
-    # Regime 2: varredura discreta de alpha / alpha_MC
+    # Regime 2: varredura discreta de alpha / alpha_MC (IRLS)
     scan = []
     for mult in (0.0, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0):
         a_val = float(np.clip(mult * alpha_mc, 0.0, 0.95))
-        fv, _, _, cv = _profile_1d(lambda f, av=a_val: _solve_pd(*_cq(f, av)), 0.0, 1.0)
+        fv, _, _, cv, _ = _solve_fixed_alpha_irls(a_val)
         scan.append({"mult": mult, "alpha": a_val, "f_dps": fv, "sigma_eff_cdps": _seff_cdps(fv, a_val), "chi2": cv, "p": pval(cv, nd)})
 
-    # Regime 3: nuisance Gaussiana perfilada (sigma_alpha / alpha_MC in {0.20, 0.35, 0.50})
+    # Regime 3: nuisance Gaussiana perfilada via IRLS externo (sem Peelle) + cross-check ln det C
     nuisance = {}
     for rel_sig in (0.20, 0.35, 0.50):
         sig_a = max(rel_sig * alpha_mc, 1e-3)
+        f_cur, a_cur = f_fix, alpha_mc
+        C_fix = C_opt_fix
+        for _ in range(15):
+            _, C_fix = _cq(f_cur, a_cur)
+            res_2d = minimize(
+                lambda x: _solve_pd(_cq(float(x[0]), float(x[1]))[0], C_fix) + ((float(x[1]) - alpha_mc) / sig_a) ** 2,
+                np.array([f_cur, a_cur]),
+                method="L-BFGS-B",
+                bounds=[(0.0, 1.0), (0.0, 0.95)],
+                options={"ftol": 1e-11, "maxiter": 100},
+            )
+            f_new, a_new = float(res_2d.x[0]), float(res_2d.x[1])
+            if max(abs(f_new - f_cur), abs(a_new - a_cur)) < 1e-6:
+                f_cur, a_cur = f_new, a_new
+                break
+            f_cur, a_cur = f_new, a_new
 
-        def chi2_prof(f_val: float) -> float:
+        _, C_opt_n = _cq(f_cur, a_cur)
+
+        def chi2_prof_frozen(f_val: float, Cf: np.ndarray = C_opt_n) -> float:
             ra = minimize_scalar(
-                lambda a: _solve_pd(*_cq(f_val, a)) + ((a - alpha_mc) / sig_a) ** 2,
-                bounds=(0.0, 0.95), method="bounded", options={"xatol": 1e-6},
+                lambda a: _solve_pd(_cq(f_val, a)[0], Cf) + ((a - alpha_mc) / sig_a) ** 2,
+                bounds=(0.0, 0.95), method="bounded", options={"xatol": 1e-7},
             )
             return float(ra.fun)
 
-        fp, elp, ehp, c2p = _profile_1d(chi2_prof, 0.0, 1.0)
+        fp, elp, ehp, c2p = _profile_1d(chi2_prof_frozen, 0.0, 1.0)
         ra_opt = minimize_scalar(
-            lambda a: _solve_pd(*_cq(fp, a)) + ((a - alpha_mc) / sig_a) ** 2,
+            lambda a: _solve_pd(_cq(fp, a)[0], C_opt_n) + ((a - alpha_mc) / sig_a) ** 2,
             bounds=(0.0, 0.95), method="bounded", options={"xatol": 1e-8},
         )
         a_opt = float(ra_opt.x)
         seff_p = _seff_cdps(fp, a_opt)
         seff_lo = _seff_cdps(fp + ehp, a_opt) if ehp is not None else None
         seff_hi = _seff_cdps(max(fp - elp, 1e-6), a_opt) if elp is not None else None
+
+        # Cross-check NLL Gaussiano completo (+ ln det C)
+        def _nll_det(x: np.ndarray) -> float:
+            r_v, C_v = _cq(float(x[0]), float(x[1]))
+            _, logd = np.linalg.slogdet(C_v)
+            return _solve_pd(r_v, C_v) + float(logd) + ((float(x[1]) - alpha_mc) / sig_a) ** 2
+
+        rnll = minimize(_nll_det, np.array([fp, a_opt]), method="L-BFGS-B", bounds=[(0.0, 1.0), (0.0, 0.95)])
+        f_nll, a_nll = float(rnll.x[0]), float(rnll.x[1])
         nuisance[f"rel_{int(rel_sig * 100)}pct"] = {
             "f_dps": fp, "el": elp, "eh": ehp,
             "alpha_opt": a_opt, "sigma_alpha": sig_a,
@@ -269,13 +295,14 @@ def fit_model_b(
             "seff_err_dn": (seff_p - seff_lo) if seff_lo is not None else None,
             "seff_err_up": (seff_hi - seff_p) if seff_hi is not None else None,
             "chi2": c2p, "ndof": nd, "p": pval(c2p, nd),
+            "nll_det_check": {"f_dps": f_nll, "alpha_opt": a_nll, "sigma_eff_cdps": _seff_cdps(f_nll, a_nll)},
         }
 
     # Regime 4: derivada numerica em torno de alpha_MC
     eps = max(0.02 * alpha_mc, 1e-3)
     a_m, a_p = max(0.0, alpha_mc - eps), min(0.95, alpha_mc + eps)
-    fm, _, _, _ = _profile_1d(lambda f: _solve_pd(*_cq(f, a_m)), 0.0, 1.0)
-    fp_, _, _, _ = _profile_1d(lambda f: _solve_pd(*_cq(f, a_p)), 0.0, 1.0)
+    fm, _, _, _, _ = _solve_fixed_alpha_irls(a_m)
+    fp_, _, _, _, _ = _solve_fixed_alpha_irls(a_p)
     df_da = (fp_ - fm) / (a_p - a_m) if a_p > a_m else 0.0
     ds_da = (_seff_cdps(fp_, a_p) - _seff_cdps(fm, a_m)) / (a_p - a_m) if a_p > a_m else 0.0
 
@@ -284,7 +311,7 @@ def fit_model_b(
         "fixed_alpha": {
             "f_dps": f_fix, "el": el_fix, "eh": eh_fix,
             "sigma_eff_cdps": seff_fix, "chi2": c2_fix, "ndof": nd, "p": pval(c2_fix, nd),
-            "f_irls": f_irls, "bg_var_share_median": bg_share,
+            "f_irls": f_fix, "bg_var_share_median": bg_share,
         },
         "alpha_scan": scan,
         "nuisance_profiled": nuisance,
@@ -300,8 +327,10 @@ def fit_model_c(
     keep: np.ndarray,
     f0: float, T: float, r_on: float,
     chi2_b_fixed: Optional[float] = None,
+    neff_min_bin: Optional[float] = None,
+    n_nonpos_bins: int = 0,
 ) -> Dict[str, Any]:
-    """Modelo C: f0_s*T_sps + f1*T_sdps + f2*T_MIX no simplex S_2 com projecao exata C_q(f1, f2)."""
+    """Modelo C: f0_s*T_sps + f1*T_sdps + f2*T_MIX no simplex S_2 via IRLS (sem Peelle)."""
     pon_k, p0_k, p1_k, pm_k = pon[keep], ps0[keep], ps1[keep], pmix[keep]
     Con_k = Con[np.ix_(keep, keep)]
     C00_k = C00[np.ix_(keep, keep)]
@@ -315,28 +344,36 @@ def fit_model_c(
         C = Con_k + (w0 ** 2) * C00_k + (f1 ** 2) * C11_k + w0 * f1 * (C01_k + C01_k.T) + (f2 ** 2) * Cm_k
         return r, C
 
-    def _obj(x: np.ndarray) -> float:
-        f1, f2 = float(x[0]), float(x[1])
-        if f1 < 0.0 or f2 < 0.0 or f1 + f2 > 1.0:
-            return 1e20 + 1e10 * (max(-f1, 0.0) + max(-f2, 0.0) + max(f1 + f2 - 1.0, 0.0))
-        return _solve_pd(*_cq(f1, f2))
-
-    # Multi-start no simplex S_2
-    starts = [(0.1, 0.2), (0.05, 0.4), (0.2, 0.2), (0.0, 0.3), (0.3, 0.05)]
-    best_x, best_c2 = (0.1, 0.2), 1e30
+    # Multi-start no simplex S_2 + IRLS externo
+    starts = [(0.1, 0.2), (0.05, 0.4), (0.2, 0.2), (0.02, 0.3), (0.3, 0.05)]
     cons = ({"type": "ineq", "fun": lambda x: 1.0 - x[0] - x[1]},)
-    for x0 in starts:
-        res = minimize(_obj, np.array(x0), method="SLSQP", bounds=[(0.0, 1.0), (0.0, 1.0)], constraints=cons, options={"ftol": 1e-10, "maxiter": 200})
-        if res.fun < best_c2:
-            best_c2 = float(res.fun)
-            best_x = (float(np.clip(res.x[0], 0.0, 1.0)), float(np.clip(res.x[1], 0.0, 1.0)))
+    f1_cur, f2_cur = 0.1, 0.2
+    C_opt = _cq(f1_cur, f2_cur)[1]
+    best_c2 = 1e30
+    for it_irls in range(15):
+        _, C_fix = _cq(f1_cur, f2_cur)
+        best_step_x, best_step_c2 = (f1_cur, f2_cur), 1e30
+        for x0 in ([(f1_cur, f2_cur)] if it_irls > 0 else starts):
+            res = minimize(
+                lambda x, Cf=C_fix: _solve_pd(_cq(float(x[0]), float(x[1]))[0], Cf),
+                np.array(x0), method="SLSQP", bounds=[(0.0, 1.0), (0.0, 1.0)], constraints=cons,
+                options={"ftol": 1e-10, "maxiter": 200},
+            )
+            if res.fun < best_step_c2:
+                best_step_c2 = float(res.fun)
+                best_step_x = (float(np.clip(res.x[0], 0.0, 1.0)), float(np.clip(res.x[1], 0.0, 1.0)))
+        fn1, fn2 = best_step_x
+        if abs(fn1 - f1_cur) + abs(fn2 - f2_cur) < 1e-6:
+            f1_cur, f2_cur = fn1, fn2
+            break
+        f1_cur, f2_cur = fn1, fn2
 
-    f1_opt, f2_opt = best_x
+    f1_opt, f2_opt = f1_cur, f2_cur
     f0_opt = max(1.0 - f1_opt - f2_opt, 0.0)
-    on_boundary = bool(f1_opt < 1e-4 or f2_opt < 1e-4 or f0_opt < 1e-4)
+    r_opt, C_opt = _cq(f1_opt, f2_opt)
+    best_c2 = _solve_pd(r_opt, C_opt)
+    on_boundary = bool(f1_opt < 5e-3 or f2_opt < 5e-3 or f0_opt < 5e-3)
 
-    # Fisher 2x2 e correlacao rho_12 no ponto otimo
-    _, C_opt = _cq(f1_opt, f2_opt)
     d1 = p1_k - p0_k
     d2 = pm_k - p0_k
     Jmat = np.column_stack([d1, d2])
@@ -349,16 +386,15 @@ def fit_model_c(
     except np.linalg.LinAlgError:
         kappa_F, rho_12 = float("inf"), float("nan")
 
-    # Erro perfilado Delta chi2 = 1 para f2 e f_DPS_tot = f1 + f2
     def _prof_f2(f2_val: float) -> float:
-        r = minimize_scalar(lambda f1: _solve_pd(*_cq(f1, f2_val)), bounds=(0.0, max(1.0 - f2_val, 1e-8)), method="bounded")
+        r = minimize_scalar(lambda f1: _solve_pd(_cq(f1, f2_val)[0], C_opt), bounds=(0.0, max(1.0 - f2_val, 1e-8)), method="bounded")
         return float(r.fun)
 
     _, el2, eh2, _ = _profile_1d(_prof_f2, 0.0, 1.0)
     f_tot_opt = f1_opt + f2_opt
 
     def _prof_ftot(ft_val: float) -> float:
-        r = minimize_scalar(lambda f2: _solve_pd(*_cq(ft_val - f2, f2)), bounds=(0.0, max(ft_val, 1e-8)), method="bounded")
+        r = minimize_scalar(lambda f2: _solve_pd(_cq(ft_val - f2, f2)[0], C_opt), bounds=(0.0, max(ft_val, 1e-8)), method="bounded")
         return float(r.fun)
 
     _, elt, eht, _ = _profile_1d(_prof_ftot, 0.0, 1.0)
@@ -366,12 +402,19 @@ def fit_model_c(
     seff_cdps = float(f0 * T / (f2_opt * r_on)) if f2_opt > 0 and r_on > 0 and T > 0 else float("inf")
 
     p_lrt = float(chi2dist.sf(max(chi2_b_fixed - best_c2, 0.0), 1)) if chi2_b_fixed is not None else float("nan")
-    red_flag = bool(
-        (np.isfinite(rho_12) and abs(rho_12) > 0.90)
-        or (not np.isfinite(kappa_F) or kappa_F > 100.0)
-        or on_boundary
-        or (np.isfinite(p_lrt) and p_lrt > 0.05)
-    )
+    red_reasons = []
+    if np.isfinite(rho_12) and abs(rho_12) > 0.90:
+        red_reasons.append(f"rho12={rho_12:.2f}")
+    if not np.isfinite(kappa_F) or kappa_F > 100.0:
+        red_reasons.append(f"kappa_F={kappa_F:.1f}")
+    if on_boundary:
+        red_reasons.append("on_boundary(<5e-3)")
+    if np.isfinite(p_lrt) and p_lrt > 0.05:
+        red_reasons.append(f"p_LRT={p_lrt:.3f}>0.05")
+    if n_nonpos_bins > 0:
+        red_reasons.append(f"nonpos_bins={n_nonpos_bins}")
+    if neff_min_bin is not None and neff_min_bin < 5.0:
+        red_reasons.append(f"neff_min={neff_min_bin:.1f}<5")
 
     return {
         "f_sps": float(f0_opt), "f_sdps": float(f1_opt), "f_cdps": float(f2_opt),
@@ -383,32 +426,115 @@ def fit_model_c(
         "rho_12": rho_12,
         "kappa_fisher": kappa_F,
         "p_lrt_vs_B": p_lrt,
-        "identifiability_light": "RED" if red_flag else "GREEN",
+        "red_reasons": red_reasons,
+        "identifiability_light": "RED" if red_reasons else "GREEN",
     }
 
 
 def fit_rate_b_direct(
     on_jb: Any, sp0_jb: Any, sp1_jb: Any, mx_jb: Any,
-    obs1: str, sel: str, cut: str, alpha_mc: float,
+    obs1: str, sel: str, cut: str, alpha_mc: float, rebin2: bool = False,
 ) -> Dict[str, Any]:
-    """Parametrizacao direta de g_cDPS no rate_fit incluindo Cov(r_sps, p_sdps) se mesmos jobs."""
-    from analysis.dps_template_fit.src.fit_fdps import get_cov, mk_rate, mk_rate_with_f0
-    fr_j, fbr_j = mk_rate_with_f0([obs1], sel, cut)
-    zon_v, Cz_on = get_cov(on_jb, fr_j, fbr_j, "on(rate+f0)")
-    ron_v, f0 = zon_v[:-1], float(zon_v[-1])
-    ft, fbt = mk_rate([obs1], sel, cut, norm="nz0")
-    T_v, CT = get_cov(mx_jb, ft, fbt, "mix(T)")
-    fr, fbr = mk_rate([obs1], sel, cut)
-    rs0_v, CRs0 = get_cov(sp0_jb, fr, fbr, "sps(rate)")
-    rs1_v, CRs1 = get_cov(sp1_jb, fr, fbr, "sdps(rate)")
+    """Parametrizacao direta de g_cDPS no rate_fit propagando Cov conjunta (r_sps, p_sdps) dos mesmos jobs Truth."""
+    from analysis.dps_template_fit.src.fit_fdps import get_cov, mk_rate_with_f0
 
-    # r_on - r_sps = g_cDPS * f0 * (T + (alpha/(1-alpha)) * (T.sum()/rs1_v.sum()) * rs1_v)
-    ratio_s = (alpha_mc / max(1.0 - alpha_mc, 1e-6)) * (T_v.sum() / max(rs1_v.sum(), 1e-30))
-    T_eff = T_v + ratio_s * rs1_v
-    CT_eff = CT + (ratio_s ** 2) * CRs1
-    rf = rate_fit_joint(ron_v, rs0_v, T_eff, f0, Cz_on, CRs0, CT_eff)
-    seff = float(1.0 / rf["g"]) if rf["g"] > 0 else float("inf")
-    return {**rf, "sigma_eff_cdps": seff}
+    def _rate_arr(jb: Any, norm_key: str) -> np.ndarray:
+        h = jb.stk[f"h_{obs1}_{sel}_{cut}"][:, 0, 1:-1]
+        if rebin2:
+            h = _rebin2(h)
+        nz = jb.stk[f"{norm_key}_{cut}"][:, 0][:, None]
+        return h / nz
+
+    if not rebin2:
+        fr_j, fbr_j = mk_rate_with_f0([obs1], sel, cut)
+        zon_v, Cz_on = get_cov(on_jb, fr_j, fbr_j, "on(rate+f0)")
+        ron_v, f0 = zon_v[:-1], float(zon_v[-1])
+    else:
+        # JK vetorizado com rebin2=True para [r_on, f0]
+        h_on = _rebin2(on_jb.stk[f"h_{obs1}_{sel}_{cut}"][:, 0, 1:-1])
+        nz_on = on_jb.stk[f"nz_{cut}"][:, 0]
+        n0_on = on_jb.stk[f"nj_{cut}"][:, 0, 0]
+        ron_v = h_on.sum(0) / nz_on.sum()
+        f0 = float(n0_on.sum() / nz_on.sum())
+        jk_on = np.array([
+            np.append((h_on.sum(0) - h_on[j]) / (nz_on.sum() - nz_on[j]), (n0_on.sum() - n0_on[j]) / (nz_on.sum() - nz_on[j]))
+            for j in range(on_jb.J)
+        ])
+        dev = jk_on - jk_on.mean(0)
+        Cz_on = (on_jb.J - 1) / on_jb.J * (dev.T @ dev)
+
+    # T_v e CT
+    h_mx = mx_jb.stk[f"h_{obs1}_{sel}_{cut}"][:, 0, 1:-1]
+    if rebin2:
+        h_mx = _rebin2(h_mx)
+    nz0_mx = mx_jb.stk[f"nz0_{cut}"][:, 0]
+    T_v = h_mx.sum(0) / nz0_mx.sum()
+    jk_T = np.array([(h_mx.sum(0) - h_mx[j]) / (nz0_mx.sum() - nz0_mx[j]) for j in range(mx_jb.J)])
+    dev_T = jk_T - jk_T.mean(0)
+    CT = (mx_jb.J - 1) / mx_jb.J * (dev_T.T @ dev_T)
+
+    # Covariancia conjunta Truth [r_sps, p_sdps] sobre os MESMOS J_truth jobs
+    h_s0 = sp0_jb.stk[f"h_{obs1}_{sel}_{cut}"][:, 0, 1:-1]
+    h_s1 = sp1_jb.stk[f"h_{obs1}_{sel}_{cut}"][:, 0, 1:-1]
+    if rebin2:
+        h_s0, h_s1 = _rebin2(h_s0), _rebin2(h_s1)
+    nz_tr = sp0_jb.stk[f"nz_{cut}"][:, 0]
+    rs0_v = h_s0.sum(0) / nz_tr.sum()
+    ps1_v = h_s1.sum(0) / max(h_s1.sum(), 1e-30)
+
+    nb = len(ron_v)
+    if sp0_jb.J == sp1_jb.J and sp0_jb.J >= 3:
+        jk_tr = np.zeros((sp0_jb.J, 2 * nb))
+        h0_tot, h1_tot, nz_tot = h_s0.sum(0), h_s1.sum(0), nz_tr.sum()
+        for j in range(sp0_jb.J):
+            r0_j = (h0_tot - h_s0[j]) / (nz_tot - nz_tr[j])
+            h1_j = h1_tot - h_s1[j]
+            p1_j = h1_j / max(h1_j.sum(), 1e-30)
+            jk_tr[j] = np.concatenate([r0_j, p1_j])
+        dev_tr = jk_tr - jk_tr.mean(0)
+        C_truth = (sp0_jb.J - 1) / sp0_jb.J * (dev_tr.T @ dev_tr)
+        cov_joint = True
+    else:
+        C_truth = np.zeros((2 * nb, 2 * nb))
+        cov_joint = False
+
+    c_a = alpha_mc / max(1.0 - alpha_mc, 1e-6)
+    T_tot = float(T_v.sum())
+    U_vec = f0 * (T_v + c_a * T_tot * ps1_v)
+    D_vec = ron_v - rs0_v
+    eye_nb = np.eye(nb, dtype=float)
+    ones_nb = np.ones((nb, nb), dtype=float)
+
+    def _c_tot(g: float) -> np.ndarray:
+        J_on = np.hstack([eye_nb, (-g * (T_v + c_a * T_tot * ps1_v))[:, None]])
+        J_tr = np.hstack([-eye_nb, -(g * f0 * c_a * T_tot) * eye_nb])
+        J_T = -g * f0 * (eye_nb + c_a * np.outer(ps1_v, ones_nb[0]))
+        return J_on @ Cz_on @ J_on.T + J_tr @ C_truth @ J_tr.T + J_T @ CT @ J_T.T
+
+    # IRLS para g_cDPS
+    g_cur = max(float(D_vec.sum() / max(U_vec.sum(), 1e-30)), 0.0)
+    gmax = max(20.0 * abs(g_cur), 1.0)
+    for _ in range(15):
+        Cf = _c_tot(g_cur)
+        try:
+            g_new = float(np.clip((U_vec @ np.linalg.solve(Cf, D_vec)) / max(U_vec @ np.linalg.solve(Cf, U_vec), 1e-30), 0.0, gmax))
+        except np.linalg.LinAlgError:
+            break
+        if abs(g_new - g_cur) < 1e-9:
+            g_cur = g_new
+            break
+        g_cur = g_new
+
+    C_opt = _c_tot(g_cur)
+    g_opt, el, eh, c2 = _profile_1d(lambda g: _solve_pd(D_vec - g * U_vec, C_opt), 0.0, gmax)
+    nd = max(nb - 1, 1)
+    seff = float(1.0 / g_opt) if g_opt > 0 else float("inf")
+    return {
+        "g": float(g_opt), "el": el, "eh": eh,
+        "chi2": float(c2), "ndof": int(nd), "p": pval(c2, nd),
+        "sigma_eff_cdps": seff,
+        "cov_sps_sdps_included": cov_joint,
+    }
 
 
 def _reblock_partition(idx: np.ndarray, n_blocks: int) -> List[np.ndarray]:
@@ -617,9 +743,27 @@ def _run_block1_real_on(labs: Dict[str, Jobs], cuts: Sequence[str], sels: Sequen
                     ns1_t = nsel(labs["sdps"].tot, cut, sel)
                     alpha_mc = float(ns1_t / (nd_t + ns1_t)) if (nd_t + ns1_t) > 0 else 0.25
                     rec["model_B"] = fit_model_b(pon, Con, ps0, C00, ps1, C11, C01, pm, Cm, keep, f0, T, r_on, alpha_mc)
+                    # Semaforo N_eff nos bins do ajuste (sps, sdps, mix)
+                    neff_mins, n_nonpos = [], 0
+                    for jb_chk in (labs["sps"], labs["sdps"], mx):
+                        sw_chk = np.concatenate([
+                            _rebin2(jb_chk.tot[f"h_{o}_{sel}_{cut}"][0, 1:-1]) if rebin else jb_chk.tot[f"h_{o}_{sel}_{cut}"][0, 1:-1]
+                            for o in obs
+                        ])
+                        sw2_chk = np.concatenate([
+                            _rebin2(jb_chk.tot[f"h_{o}_{sel}_{cut}"][1, 1:-1]) if rebin else jb_chk.tot[f"h_{o}_{sel}_{cut}"][1, 1:-1]
+                            for o in obs
+                        ])
+                        n_nonpos += int(np.sum(sw_chk[keep] <= 0.0))
+                        with np.errstate(divide="ignore", invalid="ignore"):
+                            ne = np.where(sw2_chk[keep] > 0, (sw_chk[keep] ** 2) / sw2_chk[keep], 0.0)
+                        if len(ne):
+                            neff_mins.append(float(np.min(ne)))
                     rec["model_C"] = fit_model_c(
                         pon, Con, ps0, C00, ps1, C11, C01, pm, Cm, keep, f0, T, r_on,
                         chi2_b_fixed=rec["model_B"]["fixed_alpha"]["chi2"],
+                        neff_min_bin=(min(neff_mins) if neff_mins else None),
+                        n_nonpos_bins=n_nonpos,
                     )
                     if len(obs) == 1:
                         rec["model_B_rate_direct"] = fit_rate_b_direct(on, labs["sps"], labs["sdps"], mx, obs[0], sel, cut, alpha_mc)
@@ -788,42 +932,46 @@ def _synthetic_tps_shape(nb: int = NB) -> Dict[str, np.ndarray]:
     return {"dptrel": sh_dpt, "ds": sh_ds, "dphijj": sh_phi}
 
 
-def _run_block3_physical_injections(labs: Dict[str, Jobs], cuts: Sequence[str], rng: np.random.Generator) -> Dict[str, Any]:
-    """Injection Tipo 2: SPS+sDPS+cDPS + Proxies R1/R2/R3 + separacao Camada I/II."""
+def _run_block3_physical_injections(
+    labs: Dict[str, Jobs],
+    cuts: Sequence[str],
+    rng: np.random.Generator,
+    n_splits_b3: int = 10,
+) -> Dict[str, Any]:
+    """Injection Tipo 2: SPS+sDPS+cDPS + Proxies R1/R2/R3 com mesma permutacao, NB=5 (J>=3*dim), rate_B e vies em g=1/sigma_eff."""
     if not all(k in labs for k in ("sps", "sdps", "sps01", "dpstruth")):
         return {"available": False}
 
     obs = ("dptrel", "ds")
     sel = "eq2"
+    nb_b3 = NB // 2  # rebin2=True -> NB=5, dim=8, 3*8=24 <= 37/50
     tps_map = _synthetic_tps_shape(NB)
     rest_vec = np.concatenate([tps_map[o] for o in obs])
 
     out: Dict[str, Any] = {
         "available": True,
+        "rebin2": True,
+        "nb_per_obs": nb_b3,
+        "n_splits_b3": int(n_splits_b3),
         "layer1_stress_envelope": {},
         "layer2_plausible_systematics": {},
     }
 
+    j_tr = labs["sps"].J
+    if not (labs["sdps"].J == j_tr and labs["sps01"].J == j_tr and labs["dpstruth"].J == j_tr):
+        raise ValueError("Truth labels precisam ter o mesmo numero de jobs para split pareado")
+
+    def _agg_g_seff(recs: List[Dict[str, float]], prefix: str) -> Dict[str, Any]:
+        gs = np.array([r[f"{prefix}_g_bias_pct"] for r in recs], float)
+        ss = np.array([r[f"{prefix}_seff_bias_pct"] for r in recs], float)
+        ss_fin = ss[np.isfinite(ss)]
+        return {
+            "g_bias_median_pct": float(np.median(gs)) if len(gs) else float("nan"),
+            "g_bias_iqr_pct": float(np.percentile(gs, 75) - np.percentile(gs, 25)) if len(gs) > 1 else 0.0,
+            "seff_bias_median_pct": float(np.median(ss_fin)) if len(ss_fin) else float("inf"),
+        }
+
     for cut in cuts:
-        # Split 50/50
-        def _sp(jb):
-            p = rng.permutation(jb.J)
-            return StackJobs({k: v[p[: jb.J // 2]] for k, v in jb.stk.items()}), StackJobs({k: v[p[jb.J // 2 :]] for k, v in jb.stk.items()})
-
-        sps_a, sps_b = _sp(labs["sps"])
-        sdps_a, sdps_b = _sp(labs["sdps"])
-        s01_a, _ = _sp(labs["sps01"])
-        mx_a, mx_b = _sp(labs["mix"])
-        _, dpt_b = _sp(labs["dpstruth"])
-        _, off_b = _sp(labs["off"]) if "off" in labs else (None, None)
-
-        ps0_a, Ps0_a_jk, C00_a = _extract_shape_jk(sps_a, obs, sel, cut)
-        ps1_a, Ps1_a_jk, C11_a = _extract_shape_jk(sdps_a, obs, sel, cut)
-        ps01_a, _, C01s_a = _extract_shape_jk(s01_a, obs, sel, cut)
-        pm_a, _, Cm_a = _extract_shape_jk(mx_a, obs, sel, cut)
-        C01_a = _cross_cov_jk(Ps0_a_jk, Ps1_a_jk)
-        T_a = float(nsel(mx_a.tot, cut, sel) / mx_a.tot[f"nz0_{cut}"][0])
-
         nd_mc = nsel(labs["dpstruth"].tot, cut, sel)
         ns1_mc = nsel(labs["sdps"].tot, cut, sel)
         ns0_mc = nsel(labs["sps"].tot, cut, sel)
@@ -831,82 +979,117 @@ def _run_block3_physical_injections(labs: Dict[str, Jobs], cuts: Sequence[str], 
         f_cdps_nom = float(nd_mc / (nd_mc + ns1_mc + ns0_mc))
         f_sdps_nom = float(ns1_mc / (nd_mc + ns1_mc + ns0_mc))
 
-        # 7.1 Varredura de sigma_eff^true (expondo delta_A vs invariancia de Modelo B)
+        scan_acc: Dict[float, List[Dict[str, float]]] = {t: [] for t in (10.0, 12.0, 15.0, 20.0, 25.0, 30.0)}
+        r1_acc: Dict[float, List[Dict[str, float]]] = {fr: [] for fr in (0.0, 0.005, 0.01, 0.02, 0.05, 0.10)}
+        r2_acc: List[Dict[str, float]] = []
+        r3_acc: Dict[float, List[Dict[str, float]]] = {b: [] for b in (0.0, 0.25, 0.50, 1.0)}
+
+        for _ in range(max(1, int(n_splits_b3))):
+            # MESMA permutacao para todos os templates Truth (preserva C_01!)
+            p_tr = rng.permutation(j_tr)
+            tr_a, tr_b = p_tr[: j_tr // 2], p_tr[j_tr // 2 :]
+            p_mx = rng.permutation(labs["mix"].J)
+            mx_a_idx, mx_b_idx = p_mx[: labs["mix"].J // 2], p_mx[labs["mix"].J // 2 :]
+
+            sps_a = StackJobs({k: v[tr_a] for k, v in labs["sps"].stk.items()})
+            sps_b = StackJobs({k: v[tr_b] for k, v in labs["sps"].stk.items()})
+            sdps_a = StackJobs({k: v[tr_a] for k, v in labs["sdps"].stk.items()})
+            sdps_b = StackJobs({k: v[tr_b] for k, v in labs["sdps"].stk.items()})
+            s01_a = StackJobs({k: v[tr_a] for k, v in labs["sps01"].stk.items()})
+            dpt_b = StackJobs({k: v[tr_b] for k, v in labs["dpstruth"].stk.items()})
+            mx_a = StackJobs({k: v[mx_a_idx] for k, v in labs["mix"].stk.items()})
+            mx_b = StackJobs({k: v[mx_b_idx] for k, v in labs["mix"].stk.items()})
+            off_b = None
+            if "off" in labs:
+                p_of = rng.permutation(labs["off"].J)
+                off_b = StackJobs({k: v[p_of[labs["off"].J // 2 :]] for k, v in labs["off"].stk.items()})
+
+            ps0_a, Ps0_a_jk, C00_a = _extract_shape_jk(sps_a, obs, sel, cut, rebin2=True)
+            ps1_a, Ps1_a_jk, C11_a = _extract_shape_jk(sdps_a, obs, sel, cut, rebin2=True)
+            ps01_a, _, C01s_a = _extract_shape_jk(s01_a, obs, sel, cut, rebin2=True)
+            pm_a, _, Cm_a = _extract_shape_jk(mx_a, obs, sel, cut, rebin2=True)
+            C01_a = _cross_cov_jk(Ps0_a_jk, Ps1_a_jk)
+            T_a = float(nsel(mx_a.tot, cut, sel) / mx_a.tot[f"nz0_{cut}"][0])
+
+            def _eval_pseudo(pon_b: StackJobs, seff_true: float, f0_b: float, r_on_p: float) -> Dict[str, float]:
+                g_true = 1.0 / seff_true
+                pon_v, _, Con_v = _extract_shape_jk(pon_b, obs, sel, cut, rebin2=True)
+                keep = _keep_indices([pon_v, ps0_a, ps1_a, pm_a], nb_b3)
+                fitA = fit_model_0_or_a(pon_v, Con_v, ps01_a, C01s_a, pm_a, Cm_a, keep, f0_b, T_a, r_on_p)
+                fitB = fit_model_b(pon_v, Con_v, ps0_a, C00_a, ps1_a, C11_a, C01_a, pm_a, Cm_a, keep, f0_b, T_a, r_on_p, alpha_mc)
+                fitR = fit_rate_b_direct(pon_b, sps_a, sdps_a, mx_a, obs[0], sel, cut, alpha_mc, rebin2=True)
+                sA = fitA["sigma_eff"]
+                sB = fitB["nuisance_profiled"]["rel_35pct"]["sigma_eff_cdps"]
+                sR = fitR["sigma_eff_cdps"]
+                gA = 1.0 / sA if np.isfinite(sA) and sA > 0 else 0.0
+                gB = 1.0 / sB if np.isfinite(sB) and sB > 0 else 0.0
+                gR = 1.0 / sR if np.isfinite(sR) and sR > 0 else 0.0
+                return {
+                    "A_g_bias_pct": (gA / g_true - 1.0) * 100.0,
+                    "A_seff_bias_pct": (sA / seff_true - 1.0) * 100.0 if np.isfinite(sA) else float("inf"),
+                    "B_g_bias_pct": (gB / g_true - 1.0) * 100.0,
+                    "B_seff_bias_pct": (sB / seff_true - 1.0) * 100.0 if np.isfinite(sB) else float("inf"),
+                    "rateB_g_bias_pct": (gR / g_true - 1.0) * 100.0,
+                    "rateB_seff_bias_pct": (sR / seff_true - 1.0) * 100.0 if np.isfinite(sR) else float("inf"),
+                }
+
+            r_sps_b = float(nsel(sps_b.tot, cut, sel) / sps_b.tot[f"nz_{cut}"][0])
+            T_b = float(nsel(mx_b.tot, cut, sel) / mx_b.tot[f"nz0_{cut}"][0])
+            f0_est = float(sps_b.tot[f"nj_{cut}"][0][0] / sps_b.tot[f"nz_{cut}"][0])
+            for seff_target in scan_acc:
+                g_t = 1.0 / seff_target
+                ratio_c = (g_t * f0_est * T_b) / max(r_sps_b, 1e-30)
+                ratio_s = ratio_c * (alpha_mc / max(1.0 - alpha_mc, 1e-6))
+                denom = 1.0 + ratio_c + ratio_s
+                try:
+                    pon_b, seff_true, f0_b, info = build_pseudo_on_v2(
+                        sps_b, mx_b, cut, sel, f_cdps=ratio_c / denom, sdps_b=sdps_b, f_sdps=ratio_s / denom, bg_is_sps_from_on=True,
+                    )
+                    scan_acc[seff_target].append(_eval_pseudo(pon_b, seff_true, f0_b, info["r_on_pseudo"]))
+                except ValueError:
+                    continue
+
+            for f_rest in r1_acc:
+                if f_cdps_nom + f_sdps_nom + f_rest >= 0.98:
+                    continue
+                try:
+                    pon_r1, seff_r1, f0_r1, info_r1 = build_pseudo_on_v2(
+                        sps_b, mx_b, cut, sel, f_cdps=f_cdps_nom, sdps_b=sdps_b, f_sdps=f_sdps_nom,
+                        bg_is_sps_from_on=True, rest_shape_d=rest_vec, f_rest=f_rest, obs_for_rest=obs,
+                    )
+                    r1_acc[f_rest].append(_eval_pseudo(pon_r1, seff_r1, f0_r1, info_r1["r_on_pseudo"]))
+                except ValueError:
+                    continue
+
+            pon_r2, seff_r2, f0_r2, info_r2 = build_pseudo_on_v2(
+                sps_b, mx_b, cut, sel, f_cdps=f_cdps_nom, sdps_b=sdps_b, f_sdps=f_sdps_nom,
+                bg_is_sps_from_on=True, dpstruth_b=dpt_b, use_dpstruth_signal=True,
+            )
+            r2_acc.append(_eval_pseudo(pon_r2, seff_r2, f0_r2, info_r2["r_on_pseudo"]))
+
+            if off_b is not None:
+                for beta in r3_acc:
+                    pon_r3, seff_r3, f0_r3, info_r3 = build_pseudo_on_v2(
+                        sps_b, mx_b, cut, sel, f_cdps=f_cdps_nom, sdps_b=sdps_b, f_sdps=f_sdps_nom,
+                        bg_is_sps_from_on=True, beta_off_mix=beta, off_b=off_b,
+                    )
+                    r3_acc[beta].append(_eval_pseudo(pon_r3, seff_r3, f0_r3, info_r3["r_on_pseudo"]))
+
         seff_scan = []
-        r_sps_b = float(nsel(sps_b.tot, cut, sel) / sps_b.tot[f"nz_{cut}"][0])
-        T_b = float(nsel(mx_b.tot, cut, sel) / mx_b.tot[f"nz0_{cut}"][0])
-        f0_est = float(sps_b.tot[f"nj_{cut}"][0][0] / sps_b.tot[f"nz_{cut}"][0])
-        for seff_target in (10.0, 12.0, 15.0, 20.0, 25.0, 30.0):
-            # Aproximacao controlada para f_cdps e f_sdps correspondente a seff_target
-            g_t = 1.0 / seff_target
-            # f_cdps / (1 - f_cdps - f_sdps) = g_t * f0 * T / r_sps
-            ratio_c = (g_t * f0_est * T_b) / max(r_sps_b, 1e-30)
-            ratio_s = ratio_c * (alpha_mc / max(1.0 - alpha_mc, 1e-6))
-            denom = 1.0 + ratio_c + ratio_s
-            fc = ratio_c / denom
-            fs = ratio_s / denom
-            try:
-                pon_b, seff_true, f0_b, info = build_pseudo_on_v2(
-                    sps_b, mx_b, cut, sel, f_cdps=fc, sdps_b=sdps_b, f_sdps=fs, bg_is_sps_from_on=True,
-                )
-            except ValueError:
+        for seff_target, recs in scan_acc.items():
+            if not recs:
                 continue
-            pon_v, _, Con_v = _extract_shape_jk(pon_b, obs, sel, cut)
-            keep = _keep_indices([pon_v, ps0_a, ps1_a, pm_a], NB)
-            r_on_p = info["r_on_pseudo"]
-            fitA = fit_model_0_or_a(pon_v, Con_v, ps01_a, C01s_a, pm_a, Cm_a, keep, f0_b, T_a, r_on_p)
-            fitB = fit_model_b(pon_v, Con_v, ps0_a, C00_a, ps1_a, C11_a, C01_a, pm_a, Cm_a, keep, f0_b, T_a, r_on_p, alpha_mc)
-            seff_B = fitB["nuisance_profiled"]["rel_35pct"]["sigma_eff_cdps"]
             seff_scan.append({
                 "sigma_eff_target": seff_target,
-                "sigma_eff_true": seff_true,
-                "modelA_seff": fitA["sigma_eff"],
-                "modelA_rel_bias_pct": (fitA["sigma_eff"] / seff_true - 1.0) * 100.0,
-                "modelB_prof35_seff": seff_B,
-                "modelB_prof35_rel_bias_pct": (seff_B / seff_true - 1.0) * 100.0,
+                "modelA": _agg_g_seff(recs, "A"),
+                "modelB_prof35": _agg_g_seff(recs, "B"),
+                "rateB": _agg_g_seff(recs, "rateB"),
             })
 
-        # 7.2 Proxy R1 (TPS sintetico) separando 0.5-2% (plausivel) vs 5-10% (estresse)
-        r1_rows = []
-        for f_rest in (0.0, 0.005, 0.01, 0.02, 0.05, 0.10):
-            if f_cdps_nom + f_sdps_nom + f_rest >= 0.98:
-                continue
-            try:
-                pon_r1, seff_r1, f0_r1, info_r1 = build_pseudo_on_v2(
-                    sps_b, mx_b, cut, sel, f_cdps=f_cdps_nom, sdps_b=sdps_b, f_sdps=f_sdps_nom,
-                    bg_is_sps_from_on=True, rest_shape_d=rest_vec, f_rest=f_rest, obs_for_rest=obs,
-                )
-            except ValueError:
-                continue
-            pon_v, _, Con_v = _extract_shape_jk(pon_r1, obs, sel, cut)
-            keep = _keep_indices([pon_v, ps0_a, ps1_a, pm_a], NB)
-            fitB = fit_model_b(pon_v, Con_v, ps0_a, C00_a, ps1_a, C11_a, C01_a, pm_a, Cm_a, keep, f0_r1, T_a, info_r1["r_on_pseudo"], alpha_mc)
-            sb = fitB["nuisance_profiled"]["rel_35pct"]["sigma_eff_cdps"]
-            r1_rows.append({"f_rest": f_rest, "tier": "stress" if f_rest >= 0.05 else "plausible", "bias_pct": (sb / seff_r1 - 1.0) * 100.0})
-
-        # 7.2 Proxy R2 (dpstruth_b vs mix_b)
-        pon_r2, seff_r2, f0_r2, info_r2 = build_pseudo_on_v2(
-            sps_b, mx_b, cut, sel, f_cdps=f_cdps_nom, sdps_b=sdps_b, f_sdps=f_sdps_nom,
-            bg_is_sps_from_on=True, dpstruth_b=dpt_b, use_dpstruth_signal=True,
-        )
-        pon_v2, _, Con_v2 = _extract_shape_jk(pon_r2, obs, sel, cut)
-        keep2 = _keep_indices([pon_v2, ps0_a, ps1_a, pm_a], NB)
-        fitB_r2 = fit_model_b(pon_v2, Con_v2, ps0_a, C00_a, ps1_a, C11_a, C01_a, pm_a, Cm_a, keep2, f0_r2, T_a, info_r2["r_on_pseudo"], alpha_mc)
-        sb_r2 = fitB_r2["nuisance_profiled"]["rel_35pct"]["sigma_eff_cdps"]
-
-        # 7.2 Proxy R3 (beta in {0.0, 0.25, 0.50, 1.0})
-        r3_rows = []
-        if off_b is not None:
-            for beta in (0.0, 0.25, 0.50, 1.0):
-                pon_r3, seff_r3, f0_r3, info_r3 = build_pseudo_on_v2(
-                    sps_b, mx_b, cut, sel, f_cdps=f_cdps_nom, sdps_b=sdps_b, f_sdps=f_sdps_nom,
-                    bg_is_sps_from_on=True, beta_off_mix=beta, off_b=off_b,
-                )
-                pon_v3, _, Con_v3 = _extract_shape_jk(pon_r3, obs, sel, cut)
-                keep3 = _keep_indices([pon_v3, ps0_a, ps1_a, pm_a], NB)
-                fitB_r3 = fit_model_b(pon_v3, Con_v3, ps0_a, C00_a, ps1_a, C11_a, C01_a, pm_a, Cm_a, keep3, f0_r3, T_a, info_r3["r_on_pseudo"], alpha_mc)
-                sb_r3 = fitB_r3["nuisance_profiled"]["rel_35pct"]["sigma_eff_cdps"]
-                r3_rows.append({"beta": beta, "tier": "stress" if beta >= 0.5 else "plausible", "bias_pct": (sb_r3 / seff_r3 - 1.0) * 100.0})
+        r1_rows = [{"f_rest": fr, "tier": "stress" if fr >= 0.05 else "plausible", "modelB_prof35": _agg_g_seff(recs, "B"), "rateB": _agg_g_seff(recs, "rateB")}
+                   for fr, recs in r1_acc.items() if recs]
+        r3_rows = [{"beta": b, "tier": "stress" if b >= 0.5 else "plausible", "modelB_prof35": _agg_g_seff(recs, "B"), "rateB": _agg_g_seff(recs, "rateB")}
+                   for b, recs in r3_acc.items() if recs]
 
         out["layer1_stress_envelope"][cut] = {
             "sigma_eff_scan_all": seff_scan,
@@ -916,7 +1099,7 @@ def _run_block3_physical_injections(labs: Dict[str, Jobs], cuts: Sequence[str], 
         out["layer2_plausible_systematics"][cut] = {
             "sigma_eff_scan_12_25mb": [r for r in seff_scan if 12.0 <= r["sigma_eff_target"] <= 25.0],
             "proxy_R1_plausible_0_2pct": [r for r in r1_rows if r["tier"] == "plausible"],
-            "proxy_R2_dpstruth_vs_mix_bias_pct": (sb_r2 / seff_r2 - 1.0) * 100.0,
+            "proxy_R2_dpstruth_vs_mix": {"modelB_prof35": _agg_g_seff(r2_acc, "B"), "rateB": _agg_g_seff(r2_acc, "rateB")},
             "proxy_R3_plausible_beta_025": [r for r in r3_rows if r["tier"] == "plausible"],
         }
     return out
@@ -936,6 +1119,7 @@ def run_wave1_models_and_injections(
     cuts: Sequence[str] = ("cz2", "cz5", "cz10", "cz20"),
     sels: Sequence[str] = ("eq2", "ge2"),
     n_splits: int = 25,
+    n_splits_b3: int = 10,
     n_toys: int = 500,
     seed: int = 20260402,
 ) -> Dict[str, Any]:
@@ -951,7 +1135,7 @@ def run_wave1_models_and_injections(
     rng = np.random.default_rng(np.random.SeedSequence(seed))
     b1 = _run_block1_real_on(labs, cuts, sels)
     b2 = _run_block2_stat_closure(labs, cuts, sels, n_splits=n_splits, n_toys=n_toys, rng=rng)
-    b3 = _run_block3_physical_injections(labs, cuts, rng=rng)
+    b3 = _run_block3_physical_injections(labs, cuts, rng=rng, n_splits_b3=n_splits_b3)
 
     res = {"block1_models_comparison": b1, "block2_stat_closure": b2, "block3_physical_injections": b3}
     with open(os.path.join(outdir, "models_and_injections_results.json"), "w", encoding="utf-8") as fh:
@@ -989,6 +1173,7 @@ def main() -> None:
     ap.add_argument("--cuts", nargs="+", default=["cz2", "cz5", "cz10", "cz20"])
     ap.add_argument("--sels", nargs="+", default=["eq2", "ge2"])
     ap.add_argument("--n-splits", type=int, default=25)
+    ap.add_argument("--n-splits-b3", type=int, default=10)
     ap.add_argument("--n-toys", type=int, default=500)
     ap.add_argument("--seed", type=int, default=20260402)
     ap.add_argument("--workers", type=int, default=4)
@@ -997,7 +1182,7 @@ def main() -> None:
     args = ap.parse_args()
     run_wave1_models_and_injections(
         args.npz, args.outdir, cuts=args.cuts, sels=args.sels,
-        n_splits=args.n_splits, n_toys=args.n_toys, seed=args.seed,
+        n_splits=args.n_splits, n_splits_b3=args.n_splits_b3, n_toys=args.n_toys, seed=args.seed,
     )
 
 

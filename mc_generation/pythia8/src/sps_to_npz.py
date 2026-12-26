@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
 """
-sps_to_npz.py <out_prefix_do_gerador> <outdir> <tag> [--fthr 0.5] [--method gen|dr|cms_veto] [--cms-pt-cut 0.0]
+sps_to_npz.py <out_prefix_do_gerador> <outdir> <tag> [--fthr 0.5] [--method gen|dr|cms_veto] [--cms-pt-cut 0.0] [--branch default|common_prl|ak4_full]
 
-Le <prefix>.cat.txt e <prefix>.truth.json (suporta tanto o formato 12 colunas de
-shower_minnlo_cp5_truth.cc com pesos NLO quanto o formato legado 7 colunas de gen_zj_sps.cc)
-e escreve, no formato padrao de ana_onoffmix_merge_v2.py:
-  partial_onoffmix_sps_<tag>.npz       cat == 0 (SPS puro: 0 jatos lideres de MPI)
-  partial_onoffmix_sdps_<tag>.npz      cat == 1 (sDPS: exatamente 1 jato lider de MPI)
-  partial_onoffmix_dpstruth_<tag>.npz  cat == 2 (cDPS: 2 jatos lideres de MPI)
-  partial_onoffmix_sps01_<tag>.npz     cat <= 1 (uniao SPS + sDPS, para comparacao)
+Le <prefix>.cat.txt (ou .prl.cat.txt / .ak4full.cat.txt no formato v2) e <prefix>.truth.json
+(suporta formatos 7, 12 e 22 colunas com pesos NLO e guarda |w| <= 1e7) e escreve:
+  partial_onoffmix_sps_<tag>.npz       cat == 0 (SPS puro)
+  partial_onoffmix_sdps_<tag>.npz      cat == 1 (sDPS)
+  partial_onoffmix_dpstruth_<tag>.npz  cat == 2 (cDPS)
+  partial_onoffmix_sps01_<tag>.npz     cat <= 1 (uniao SPS + sDPS)
 """
 from __future__ import annotations
 
@@ -25,6 +24,9 @@ if _REPO_ROOT not in sys.path:
 import numpy as np
 from analysis.common.io.onoff_common import Acc, CUTS
 
+MAX_ABS_WEIGHT = 1.0e7
+BRANCH_SUFFIX = {"default": ".cat.txt", "common_prl": ".prl.cat.txt", "ak4_full": ".ak4full.cat.txt"}
+
 
 def convert_truth_to_npz(
     prefix: str,
@@ -33,28 +35,36 @@ def convert_truth_to_npz(
     fthr: float = 0.5,
     method: str = "gen",
     cms_pt_cut: float = 0.0,
+    branch: str = "default",
 ) -> dict:
+    if branch not in BRANCH_SUFFIX:
+        raise ValueError(f"branch desconhecido: {branch}")
+
     os.makedirs(outdir, exist_ok=True)
     with open(prefix + ".truth.json", encoding="utf-8") as jf:
-        tj = json.load(jf)
+        tj_root = json.load(jf)
+
+    if branch != "default" and "branches" in tj_root and branch in tj_root["branches"]:
+        tj = tj_root["branches"][branch]
+    else:
+        tj = tj_root
 
     names = list(tj["cuts"])
     if names != list(CUTS):
         raise ValueError(f"cortes do gerador {names} != onoff_common {list(CUTS)}")
 
-    cat_path = prefix + ".cat.txt"
+    cat_path = prefix + BRANCH_SUFFIX[branch]
     data = np.loadtxt(cat_path, ndmin=2) if os.path.exists(cat_path) and os.path.getsize(cat_path) > 40 else np.zeros((0, 12))
     if data.size == 0:
         data = np.zeros((0, 12))
 
     ncol = data.shape[1]
-    if ncol not in (7, 12):
-        raise ValueError(f"Formato inesperado em {cat_path}: {ncol} colunas (esperado 7 ou 12)")
+    if ncol not in (7, 12, 22):
+        raise ValueError(f"Formato inesperado em {cat_path}: {ncol} colunas (esperado 7, 12 ou 22)")
     if ncol == 7 and method != "dr":
         method = "dr"
 
     acc = {lab: Acc() for lab in ("sps", "sdps", "dpstruth", "sps01")}
-    # Preenche nz_<c> e nj_<c>[0, 1] a partir dos contadores totais do truth.json
     nz_w = tj["nz_w"] if "nz_w" in tj else tj["nz"]
     nz_w2 = tj["nz_w2"] if "nz_w2" in tj else tj["nz"]
     nz_n = tj["nz_n"] if "nz_n" in tj else tj["nz"]
@@ -72,17 +82,28 @@ def convert_truth_to_npz(
 
     ncat = np.zeros(3, dtype=int)
     wcat = np.zeros(3, dtype=float)
-    wcat_by_cut = {c: np.zeros(3, dtype=float) for c in CUTS}
+    wcat_ge2 = {c: np.zeros(3, dtype=float) for c in CUTS}
+    wcat_eq2 = {c: np.zeros(3, dtype=float) for c in CUTS}
     n_agree = 0
+    n_spikes = 0
+    n_kept = 0
 
     for row in data:
-        if ncol == 12:
+        if ncol == 22:
+            w, ptz, nj, f1_dr, f2_dr, f1_gen, f2_gen, n_mpi_eta2, _max_pt_mpi, dpt, ds, dphi, pt2_mpi_eta2 = row[:13]
+        elif ncol == 12:
             w, ptz, nj, f1_dr, f2_dr, f1_gen, f2_gen, n_mpi_eta2, max_pt_mpi, dpt, ds, dphi = row
+            pt2_mpi_eta2 = max_pt_mpi
         else:
             ptz, nj, f1_dr, f2_dr, dpt, ds, dphi = row
             w = 1.0
             f1_gen, f2_gen = f1_dr, f2_dr
-            n_mpi_eta2, max_pt_mpi = 0.0, 0.0
+            n_mpi_eta2, pt2_mpi_eta2 = 0.0, 0.0
+
+        if not np.isfinite(w) or abs(w) > MAX_ABS_WEIGHT:
+            n_spikes += 1
+            continue
+        n_kept += 1
 
         cat_gen = int(f1_gen > fthr) + int(f2_gen > fthr)
         cat_dr = int(f1_dr > fthr) + int(f2_dr > fthr)
@@ -94,53 +115,60 @@ def convert_truth_to_npz(
         elif method == "dr":
             cat = cat_dr
         elif method == "cms_veto":
-            # Veto estilo CMS W+2j: evento com >=2 partons MPI em |eta|<2.0 acima de cms_pt_cut e' removido do SPS
-            vetoed = (n_mpi_eta2 >= 2) and (max_pt_mpi >= cms_pt_cut)
+            # Veto estilo CMS W+2j: exige >=2 partons MPI em |eta|<2.0 com 2o maior pT >= cms_pt_cut
+            vetoed = (n_mpi_eta2 >= 2) and (pt2_mpi_eta2 >= cms_pt_cut)
             cat = 2 if vetoed else 0
         else:
             raise ValueError(f"Metodo desconhecido: {method}")
 
         ncat[cat] += 1
         wcat[cat] += w
+        nj_int = int(nj)
         for c, cut in CUTS.items():
             if ptz < cut:
-                wcat_by_cut[c][cat] += w
+                wcat_ge2[c][cat] += w
+                if nj_int == 2:
+                    wcat_eq2[c][cat] += w
 
         obs = {"dptrel": dpt, "ds": (ds if ds >= 0 else None), "dphijj": dphi}
         if cat == 0:
-            acc["sps"].fill(w, ptz, int(nj), obs, None, count_z=False)
-            acc["sps01"].fill(w, ptz, int(nj), obs, None, count_z=False)
+            acc["sps"].fill(w, ptz, nj_int, obs, None, count_z=False)
+            acc["sps01"].fill(w, ptz, nj_int, obs, None, count_z=False)
         elif cat == 1:
-            acc["sdps"].fill(w, ptz, int(nj), obs, None, count_z=False)
-            acc["sps01"].fill(w, ptz, int(nj), obs, None, count_z=False)
+            acc["sdps"].fill(w, ptz, nj_int, obs, None, count_z=False)
+            acc["sps01"].fill(w, ptz, nj_int, obs, None, count_z=False)
         else:
-            acc["dpstruth"].fill(w, ptz, int(nj), obs, None, count_z=False)
+            acc["dpstruth"].fill(w, ptz, nj_int, obs, None, count_z=False)
 
     extra = {
         "fthr": np.array([fthr]),
         "truth_method": np.array([method]),
         "cms_pt_cut": np.array([cms_pt_cut]),
+        "truth_branch": np.array([branch]),
     }
     for lab, a in acc.items():
         a.save(os.path.join(outdir, f"partial_onoffmix_{lab}_{tag}.npz"), extra)
 
     summary = {
-        "n_ge2j": int(len(data)),
+        "branch": branch,
+        "ncol": int(ncol),
+        "n_ge2j": int(n_kept),
+        "n_spikes_gt_1e7": int(n_spikes),
         "ncat": ncat.tolist(),
         "wcat": wcat.tolist(),
-        "agree_gen_vs_dr": (n_agree / len(data)) if len(data) else 1.0,
+        "agree_gen_vs_dr": (n_agree / n_kept) if n_kept else 1.0,
         "by_cut": {},
+        "by_cut_eq2": {},
     }
-    print(f"{prefix}: >=2j = {len(data)} | cat0/1/2 = {ncat.tolist()} | method={method} fthr={fthr}")
-    if ncol == 12 and len(data):
-        print(f"  concordancia gen vs dR = {n_agree / len(data):.2%}")
+    print(f"{prefix} [{branch}, {ncol}col]: >=2j={n_kept} (spikes={n_spikes}) | cat0/1/2={ncat.tolist()} | method={method} fthr={fthr}")
+    if ncol in (12, 22) and n_kept:
+        print(f"  concordancia gen/sys vs dR = {n_agree / n_kept:.2%}")
     for c in CUTS:
-        wc = wcat_by_cut[c]
-        wtot = float(wc.sum())
-        if wtot != 0:
-            f0, f1, f2 = wc[0] / wtot, wc[1] / wtot, wc[2] / wtot
-            summary["by_cut"][c] = {"f_sps": f0, "f_sdps": f1, "f_cdps": f2}
-            print(f"  [{c:4s}] f_SPS={f0:.3f}  f_sDPS={f1:.3f}  f_cDPS={f2:.3f}")
+        for dst, wdict in ((summary["by_cut"], wcat_ge2), (summary["by_cut_eq2"], wcat_eq2)):
+            wc = wdict[c]
+            wtot = float(wc.sum())
+            if wtot != 0:
+                dst[c] = {"f_sps": wc[0] / wtot, "f_sdps": wc[1] / wtot, "f_cdps": wc[2] / wtot}
     return summary
 
 
@@ -152,8 +180,12 @@ def main() -> None:
     ap.add_argument("--fthr", type=float, default=0.5)
     ap.add_argument("--method", default="gen", choices=["gen", "dr", "cms_veto"])
     ap.add_argument("--cms-pt-cut", type=float, default=0.0)
+    ap.add_argument("--branch", default="default", choices=list(BRANCH_SUFFIX.keys()))
     args = ap.parse_args()
-    convert_truth_to_npz(args.prefix, args.outdir, args.tag, fthr=args.fthr, method=args.method, cms_pt_cut=args.cms_pt_cut)
+    convert_truth_to_npz(
+        args.prefix, args.outdir, args.tag,
+        fthr=args.fthr, method=args.method, cms_pt_cut=args.cms_pt_cut, branch=args.branch,
+    )
 
 
 if __name__ == "__main__":

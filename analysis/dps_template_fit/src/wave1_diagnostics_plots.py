@@ -251,7 +251,14 @@ def check_camp007_vs_camp008_drift(labs: Dict[str, Jobs], camp007_json: Optional
     if camp007_json and os.path.exists(camp007_json) and cur is not None:
         with open(camp007_json, encoding="utf-8") as fh:
             j7 = json.load(fh)
-        rec = j7[0] if isinstance(j7, list) else j7
+        if isinstance(j7, list):
+            matches = [r for r in j7 if isinstance(r, dict) and r.get("cut") == "cz2"]
+            rec = matches[0] if matches else None
+        else:
+            rec = j7 if j7.get("cut", "cz2") == "cz2" else None
+        if rec is None:
+            out["camp007_match_error"] = "cut=='cz2' nao encontrado no camp007_json"
+            return out
         seff7 = float(rec.get("rate_fit", {}).get("sigma_eff", np.nan))
         f7 = float(rec.get("rate_fit", {}).get("f_dps", np.nan))
         out["camp007_rate_sigma_eff"] = seff7
@@ -262,8 +269,12 @@ def check_camp007_vs_camp008_drift(labs: Dict[str, Jobs], camp007_json: Optional
     return out
 
 
-def check_mix_vs_onoff_file_overlap(list_mix: Optional[str], list_onoff: Optional[str]) -> Dict[str, Any]:
-    if not list_mix or not list_onoff or not os.path.exists(list_mix) or not os.path.exists(list_onoff):
+def check_mix_vs_onoff_file_overlap(
+    list_mix: Optional[str],
+    list_onoff: Optional[str],
+    off_dir: Optional[str] = None,
+) -> Dict[str, Any]:
+    if not list_mix or not os.path.exists(list_mix):
         return {"available": False}
     z_mix = set()
     with open(list_mix, encoding="utf-8") as fh:
@@ -274,19 +285,29 @@ def check_mix_vs_onoff_file_overlap(list_mix: Optional[str], list_onoff: Optiona
             tok = s.split()[0]
             z_mix.add(os.path.basename(tok))
     z_off = set()
-    with open(list_onoff, encoding="utf-8") as fh:
-        for line in fh:
-            s = line.strip()
-            if not s or s.startswith("#"):
-                continue
-            parts = s.replace(",", " ").split()
-            if "off" in parts:
-                for p in parts:
-                    if p.endswith(".hepmc.gz") or p.endswith(".hepmc"):
-                        z_off.add(os.path.basename(p))
+    off_source = "file_list"
+    if list_onoff and os.path.exists(list_onoff):
+        with open(list_onoff, encoding="utf-8") as fh:
+            for line in fh:
+                s = line.strip()
+                if not s or s.startswith("#"):
+                    continue
+                parts = s.replace(",", " ").split()
+                if "off" in parts:
+                    for p in parts:
+                        if p.endswith(".hepmc.gz") or p.endswith(".hepmc"):
+                            z_off.add(os.path.basename(p))
+    if not z_off and off_dir and os.path.isdir(off_dir):
+        off_source = "off_dir"
+        for fp in glob.glob(os.path.join(off_dir, "*.hepmc*")):
+            if not fp.endswith(".xsec.json"):
+                z_off.add(os.path.basename(fp))
+    if not z_off:
+        return {"available": False, "n_mix_z_files": len(z_mix), "n_onoff_off_files": 0}
     inter = sorted(z_mix & z_off)
     return {
         "available": True,
+        "off_source": off_source,
         "n_mix_z_files": len(z_mix),
         "n_onoff_off_files": len(z_off),
         "n_overlap": len(inter),
@@ -301,6 +322,7 @@ def compute_diagnostics(
     truth_dir: Optional[str] = None,
     list_mix: Optional[str] = None,
     list_onoff: Optional[str] = None,
+    off_dir: Optional[str] = None,
     camp007_json: Optional[str] = None,
     cuts: Sequence[str] = ("cz2", "cz5", "cz10", "cz20"),
     sels: Sequence[str] = ("eq2", "ge2"),
@@ -319,7 +341,7 @@ def compute_diagnostics(
             "2_truth_eq2_vs_ge2_and_spikes": check_truth_eq2_vs_ge2_and_spikes(truth_rows, n_spikes, labs),
             "3_z_plus_1j_and_mix_sdps_readiness": check_z_plus_1j_and_mix_sdps_readiness(labs, cuts),
             "4_camp007_vs_camp008_drift": check_camp007_vs_camp008_drift(labs, camp007_json),
-            "5_mix_vs_onoff_file_overlap": check_mix_vs_onoff_file_overlap(list_mix, list_onoff),
+            "5_mix_vs_onoff_file_overlap": check_mix_vs_onoff_file_overlap(list_mix, list_onoff, off_dir=off_dir),
         },
     }
     return summary, d, labs
@@ -490,6 +512,7 @@ def run_wave1_diagnostics(
     truth_dir: Optional[str] = None,
     list_mix: Optional[str] = None,
     list_onoff: Optional[str] = None,
+    off_dir: Optional[str] = None,
     camp007_json: Optional[str] = None,
     cuts: Sequence[str] = ("cz2", "cz5", "cz10", "cz20"),
     sels: Sequence[str] = ("eq2", "ge2"),
@@ -498,7 +521,7 @@ def run_wave1_diagnostics(
 ) -> Dict[str, Any]:
     os.makedirs(outdir, exist_ok=True)
     summary, d, labs = compute_diagnostics(
-        npz_path, truth_dir=truth_dir, list_mix=list_mix, list_onoff=list_onoff,
+        npz_path, truth_dir=truth_dir, list_mix=list_mix, list_onoff=list_onoff, off_dir=off_dir,
         camp007_json=camp007_json, cuts=cuts, sels=sels, obs_list=obs_list,
     )
     try:
@@ -522,6 +545,7 @@ def main() -> None:
     ap.add_argument("--truth-dir", default=None)
     ap.add_argument("--list-mix", default=None)
     ap.add_argument("--list-onoff", default=None)
+    ap.add_argument("--off-dir", default=None)
     ap.add_argument("--camp007-json", default=None)
     ap.add_argument("--cuts", nargs="+", default=["cz2", "cz5", "cz10", "cz20"])
     ap.add_argument("--sels", nargs="+", default=["eq2", "ge2"])
@@ -531,7 +555,7 @@ def main() -> None:
     args = ap.parse_args()
     run_wave1_diagnostics(
         args.npz, args.outdir,
-        truth_dir=args.truth_dir, list_mix=args.list_mix, list_onoff=args.list_onoff,
+        truth_dir=args.truth_dir, list_mix=args.list_mix, list_onoff=args.list_onoff, off_dir=args.off_dir,
         camp007_json=args.camp007_json, cuts=args.cuts, sels=args.sels,
         obs_list=args.obs, make_plots=(not args.no_plots),
     )

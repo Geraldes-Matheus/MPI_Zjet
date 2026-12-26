@@ -1,0 +1,62 @@
+# =============================================================================
+# submit_minnlo_cp5_truth_v2.sub (mc_generation/powheg/condor)
+# Subamostra Truth Tagging v2 (partonSystems + multi-selecao + 22 colunas) em
+# MiNNLO + CP5. Isolada em truth_v2/ e JOB_OFFSET=6000..6999 (nao toca v1).
+#
+# Modos via CLI:
+#   condor_submit pilot=1  submit_minnlo_cp5_truth_v2.sub  # 1 job x 2k ev (teste)
+#   condor_submit batch1=1 submit_minnlo_cp5_truth_v2.sub  # 500 jobs x 20k = 10M (offset 6000)
+#   condor_submit batch2=1 submit_minnlo_cp5_truth_v2.sub  # 500 jobs x 20k = 10M (offset 6500)
+#
+# Antes de submeter:
+#   bash batch/scripts/build_job_package.sh --include-local-env
+# =============================================================================
+
+include : ../../../config/condor_paths.inc
+
+if defined pilot
+    NEVENTS    = 2000
+    JOB_OFFSET = 6000
+    NJOBS      = 1
+    FLAVOUR    = "workday"
+elif defined batch1
+    NEVENTS    = 20000
+    JOB_OFFSET = 6000
+    NJOBS      = 500
+    FLAVOUR    = "tomorrow"
+elif defined batch2
+    NEVENTS    = 20000
+    JOB_OFFSET = 6500
+    NJOBS      = 500
+    FLAVOUR    = "tomorrow"
+else
+    error "Informe o modo: condor_submit pilot=1 | batch1=1 | batch2=1 submit_minnlo_cp5_truth_v2.sub"
+endif
+
+executable = ../scripts/run_minnlo_pythia_cp5_truth_v2.sh
+arguments  = $(Process) $(NEVENTS) $(Cluster) $(JOB_OFFSET)
+
+universe = vanilla
+getenv   = False
+
+output = $(LOGS_DIR)/minnlo_truth_v2_off$(JOB_OFFSET)_$(Process).$(Cluster).out
+error  = $(LOGS_DIR)/minnlo_truth_v2_off$(JOB_OFFSET)_$(Process).$(Cluster).err
+log    = $(LOGS_DIR)/minnlo_truth_v2_off$(JOB_OFFSET).$(Cluster).log
+
+transfer_input_files    = ../scripts/run_minnlo_pythia_cp5_truth_v2.sh, \
+                          $(JOB_PACKAGE), \
+                          ../../../mc_generation/pythia8/src/shower_minnlo_cp5_truth_v2.cc, \
+                          ../../../mc_generation/pythia8/scripts/compile_shower_minnlo_cp5.sh
+transfer_output_files   = ""
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+
+on_exit_remove = (ExitBySignal == False) && (ExitCode == 0)
+max_retries    = 0
+
+request_cpus   = 1
+request_memory = 2500 MB
+request_disk   = 4 GB
++JobFlavour    = $(FLAVOUR)
+
+queue $(NJOBS)

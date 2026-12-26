@@ -18,16 +18,19 @@ import numpy as np
 from analysis.common.io.onoff_common import EDGES, NB, NJMAX, THR
 from analysis.dps_template_fit.src.closure_test import StackJobs
 from analysis.dps_template_fit.src.fit_fdps import Jobs, run_one
-from analysis.dps_template_fit.src.wave1_diagnostics_plots import run_wave1_diagnostics
+from analysis.dps_template_fit.src.wave1_diagnostics_plots import check_camp007_vs_camp008_drift, run_wave1_diagnostics
 from analysis.dps_template_fit.src.wave1_models_and_injections import (
     _extract_shape_jk,
     _keep_indices,
+    _run_block3_physical_injections,
     build_pseudo_on_v2,
     fit_model_0_or_a,
     fit_model_b,
     fit_model_c,
+    fit_rate_b_direct,
     run_wave1_models_and_injections,
 )
+from mc_generation.pythia8.src.sps_to_npz import convert_truth_to_npz
 from analysis.dps_template_fit.src.wave1_truth_scan_and_clf import (
     _neff_traffic_light,
     load_truth_jobs,
@@ -268,6 +271,108 @@ class TestWave1ValidationSuite(unittest.TestCase):
             self.assertIn("3_z_plus_1j_and_mix_sdps_readiness", summ["checks"])
             self.assertIn("4_camp007_vs_camp008_drift", summ["checks"])
             self.assertIn("5_mix_vs_onoff_file_overlap", summ["checks"])
+
+    def test_peelle_irls_invariance_under_inflated_c11(self):
+        """IRLS em Modelo B nao sofre vies de Peelle mesmo com C11 artificialmente inflada."""
+        nb = 10
+        p0 = np.array([0.30, 0.22, 0.16, 0.11, 0.08, 0.05, 0.03, 0.02, 0.02, 0.01])
+        p1 = np.array([0.08, 0.10, 0.12, 0.14, 0.14, 0.12, 0.10, 0.08, 0.07, 0.05])
+        pm = np.array([0.02, 0.03, 0.04, 0.06, 0.08, 0.10, 0.13, 0.16, 0.18, 0.20])
+        keep = np.arange(nb - 1)
+        C_id = 1e-5 * np.eye(nb)
+        C11_huge = 1e-1 * np.eye(nb)  # 10000x maior -> Peelle puxaria f_dps para cima sem IRLS
+        pon = 0.60 * p0 + 0.10 * p1 + 0.30 * pm
+        rB = fit_model_b(pon, C_id, p0, C_id, p1, C11_huge, np.zeros((nb, nb)), pm, C_id, keep, f0=0.9, T=0.5, r_on=0.05, alpha_mc=0.25)
+        self.assertAlmostEqual(rB["fixed_alpha"]["f_dps"], 0.40, places=4)
+        self.assertAlmostEqual(rB["nuisance_profiled"]["rel_35pct"]["f_dps"], 0.40, places=4)
+
+    def test_fit_rate_b_direct_propagates_cov_sps_sdps(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p1 = os.path.join(tmp, "s1.npz")
+            _make_synthetic_wave1_npz(p1, n_on=24, n_mix=20, n_truth=18)
+            with np.load(p1) as d:
+                labs = {l: Jobs(d, l) for l in ("on", "mix", "sps", "sdps")}
+                rb = fit_rate_b_direct(labs["on"], labs["sps"], labs["sdps"], labs["mix"], "dptrel", "eq2", "cz2", alpha_mc=0.25)
+                self.assertTrue(rb["cov_sps_sdps_included"])
+                self.assertTrue(np.isfinite(rb["sigma_eff_cdps"]))
+                self.assertGreater(rb["sigma_eff_cdps"], 0.0)
+
+    def test_model_c_red_on_boundary_5e3_and_low_neff(self):
+        nb = 10
+        p0 = np.array([0.30, 0.22, 0.16, 0.11, 0.08, 0.05, 0.03, 0.02, 0.02, 0.01])
+        p1 = np.array([0.08, 0.10, 0.12, 0.14, 0.14, 0.12, 0.10, 0.08, 0.07, 0.05])
+        pm = np.array([0.02, 0.03, 0.04, 0.06, 0.08, 0.10, 0.13, 0.16, 0.18, 0.20])
+        keep = np.arange(nb - 1)
+        C_id = 1e-5 * np.eye(nb)
+        pon_b = 0.698 * p0 + 0.002 * p1 + 0.300 * pm  # f1=2e-3 < 5e-3
+        rC = fit_model_c(pon_b, C_id, p0, C_id, p1, C_id, np.zeros((nb, nb)), pm, C_id, keep, f0=0.9, T=0.5, r_on=0.05)
+        self.assertTrue(rC["on_boundary"])
+        self.assertEqual(rC["identifiability_light"], "RED")
+
+        # Mesmo no interior, neff_min_bin < 5 ou n_nonpos_bins > 0 forca RED
+        pon_int = 0.50 * p0 + 0.20 * p1 + 0.30 * pm
+        rC_low = fit_model_c(pon_int, C_id, p0, C_id, p1, C_id, np.zeros((nb, nb)), pm, C_id, keep, f0=0.9, T=0.5, r_on=0.05, neff_min_bin=3.2, n_nonpos_bins=1)
+        self.assertEqual(rC_low["identifiability_light"], "RED")
+
+    def test_block3_paired_rebin2_reports_finite_g_and_rate_b(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p1 = os.path.join(tmp, "s1.npz")
+            _make_synthetic_wave1_npz(p1, n_on=24, n_mix=24, n_truth=24)
+            with np.load(p1) as d:
+                labs = {l: Jobs(d, l) for l in ("on", "off", "mix", "sps", "sdps", "sps01", "dpstruth")}
+                b3 = _run_block3_physical_injections(labs, ("cz20",), np.random.default_rng(7), n_splits_b3=2)
+                self.assertTrue(b3["rebin2"])
+                self.assertEqual(b3["nb_per_obs"], 5)
+                l2 = b3["layer2_plausible_systematics"]["cz20"]
+                self.assertTrue(np.isfinite(l2["proxy_R2_dpstruth_vs_mix"]["rateB"]["g_bias_median_pct"]))
+
+    def test_sps_to_npz_truth_v2_22col_branches_and_cms_veto(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pref = os.path.join(tmp, "tv2")
+            outdir = os.path.join(tmp, "out")
+            br = {
+                "cuts": ["incl", "cz20", "cz10", "cz5", "cz2"],
+                "nz_w": [100.0, 40.0, 20.0, 10.0, 5.0],
+                "nz_w2": [100.0, 40.0, 20.0, 10.0, 5.0],
+                "nz_n": [100, 40, 20, 10, 5],
+                "n0_w": [80.0, 32.0, 16.0, 8.0, 4.0],
+                "n0_w2": [80.0, 32.0, 16.0, 8.0, 4.0],
+                "n1_w": [10.0, 4.0, 2.0, 1.0, 0.5],
+                "n1_w2": [10.0, 4.0, 2.0, 1.0, 0.5],
+            }
+            tj = {**br, "branches": {"default": br, "common_prl": br, "ak4_full": br}}
+            with open(pref + ".truth.json", "w", encoding="utf-8") as fh:
+                json.dump(tj, fh)
+
+            # 22 colunas:
+            # 0:w 1:ptz 2:nj 3:f1_dr 4:f2_dr 5:f1_sys 6:f2_sys 7:n_mpi_eta2 8:max_pt_mpi
+            # 9:dptrel 10:ds 11:dphijj 12:pt2_mpi_eta2 13:same_mpi 14:pt3 15:f_mpi_j3 16..21:angulos
+            rows = [
+                [2.0, 1.5, 2, 0.1, 0.1, 0.1, 0.1, 2, 25.0, 0.2, 2.5, 2.8, 12.0, -1, 0.0, -1.0, 2.0, 1.0, 0.3, -1, -1, -1],  # pt2=12 < 20 -> nao vetado em cms_veto!
+                [3.0, 1.5, 2, 0.9, 0.8, 0.9, 0.8, 2, 30.0, 0.8, 1.0, 1.5, 22.0, 1, 0.0, -1.0, 1.0, 2.0, 0.7, -1, -1, -1],   # pt2=22 >= 20 -> vetado
+                [2e8, 1.5, 2, 0.1, 0.1, 0.1, 0.1, 0, 0.0,  0.2, 2.0, 2.0, 0.0, -1, 0.0, -1.0, 1.0, 2.0, 0.2, -1, -1, -1],    # spike > 1e7 ignorado
+            ]
+            np.savetxt(pref + ".prl.cat.txt", np.array(rows))
+            summ = convert_truth_to_npz(pref, outdir, "t2", method="cms_veto", cms_pt_cut=20.0, branch="common_prl")
+            self.assertEqual(summ["ncol"], 22)
+            self.assertEqual(summ["n_spikes_gt_1e7"], 1)
+            self.assertEqual(summ["ncat"], [1, 0, 1])
+
+    def test_check_camp007_matches_cz2_in_list_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p1 = os.path.join(tmp, "s1.npz")
+            _make_synthetic_wave1_npz(p1)
+            j7_path = os.path.join(tmp, "c007.json")
+            with open(j7_path, "w", encoding="utf-8") as fh:
+                json.dump([
+                    {"cut": "cz20", "rate_fit": {"sigma_eff": 10.1, "f_dps": 0.30}},
+                    {"cut": "cz2",  "rate_fit": {"sigma_eff": 14.8, "f_dps": 0.71}},
+                ], fh)
+            with np.load(p1) as d:
+                labs = {l: Jobs(d, l) for l in ("on", "off", "mix")}
+                res = check_camp007_vs_camp008_drift(labs, j7_path)
+                self.assertAlmostEqual(res["camp007_rate_sigma_eff"], 14.8)
+                self.assertAlmostEqual(res["camp007_rate_f_dps"], 0.71)
 
 
 if __name__ == "__main__":
