@@ -64,6 +64,44 @@ def inner(t, o, sel, c):
     return t[f"h_{o}_{sel}_{c}"][:, 1:-1]
 
 
+def _nsel_per_job(jobs, c, sel):
+    nj = jobs.stk[f"nj_{c}"][:, 0, :]
+    return nj[:, 2:].sum(axis=1) if sel == "ge2" else nj[:, 2]
+
+
+def _truth_jackknife(nd_j, ns_j, ns1_j):
+    """Jackknife delete-1-job simultaneo sobre os jobs Truth compartilhados."""
+    j_cnt = len(nd_j)
+    if j_cnt < 3:
+        return {k: float("nan") for k in ("err_cdps", "err_sdps", "err_dps_tot", "err_alpha")}
+    tot_d, tot_s, tot_s1 = nd_j.sum(), ns_j.sum(), ns1_j.sum()
+    vc, vs1, vt, va = [], [], [], []
+    for i in range(j_cnt):
+        di = tot_d - nd_j[i]
+        si = tot_s - ns_j[i]
+        s1i = tot_s1 - ns1_j[i]
+        den = di + si + s1i
+        d_tot = di + s1i
+        vc.append(di / den if den > 0 else np.nan)
+        vs1.append(s1i / den if den > 0 else np.nan)
+        vt.append(d_tot / den if den > 0 else np.nan)
+        va.append(s1i / d_tot if d_tot > 0 else np.nan)
+
+    def _jk_sd(arr):
+        a = np.asarray(arr, float)
+        if not np.all(np.isfinite(a)):
+            return float("nan")
+        dev = a - a.mean()
+        return float(np.sqrt((j_cnt - 1) / j_cnt * np.sum(dev * dev)))
+
+    return {
+        "err_cdps": _jk_sd(vc),
+        "err_sdps": _jk_sd(vs1),
+        "err_dps_tot": _jk_sd(vt),
+        "err_alpha": _jk_sd(va),
+    }
+
+
 def nsel(t, c, sel):
     nj = t[f"nj_{c}"][0]
     return nj[2:].sum() if sel == "ge2" else nj[2]
@@ -307,13 +345,55 @@ def run_one(d, J, c, sel, obs, sps_lab, outdir, plot=True, use_f0_cov=True):
 
     # ---- fechamento com a verdade
     if "dpstruth" in J and "sps" in J:
-        nd, ns = nsel(J["dpstruth"].tot, c, sel), nsel(J["sps"].tot, c, sel)
-        if nd + ns > 0:
-            ft_ = nd / (nd + ns)
-            eft = np.sqrt(ft_ * (1 - ft_) / (nd + ns))
-            st = f0 * T / (ft_ * r_on) if ft_ > 0 and r_on > 0 else float("nan")
-            print(f"  VERDADE (tag MPI): f_true = {ft_:.4f} +/- {eft:.4f}   sigma_eff implicito (mesmo T) = {fmt(st)} mb")
-            out["truth"] = {"f_true": ft_, "err": eft, "sigma_eff_implied": st}
+        has_sdps = "sdps" in J
+        nd = nsel(J["dpstruth"].tot, c, sel)
+        ns = nsel(J["sps"].tot, c, sel)
+        ns1 = nsel(J["sdps"].tot, c, sel) if has_sdps else 0.0
+        denom = nd + ns + ns1
+        if denom > 0:
+            ft_cdps = nd / denom
+            ft_sdps = ns1 / denom
+            ft_dps_tot = (nd + ns1) / denom
+            alpha_true = ns1 / (nd + ns1) if (nd + ns1) > 0 else 0.0
+
+            nd_j = _nsel_per_job(J["dpstruth"], c, sel)
+            ns_j = _nsel_per_job(J["sps"], c, sel)
+            if has_sdps:
+                ns1_j = _nsel_per_job(J["sdps"], c, sel)
+            else:
+                ns1_j = np.zeros_like(nd_j)
+
+            if len(nd_j) == len(ns_j) == len(ns1_j) and len(nd_j) >= 3:
+                jk_err = _truth_jackknife(nd_j, ns_j, ns1_j)
+                n_truth_jobs = int(len(nd_j))
+            else:
+                jk_err = {k: float("nan") for k in ("err_cdps", "err_sdps", "err_dps_tot", "err_alpha")}
+                n_truth_jobs = int(min(len(nd_j), len(ns_j), len(ns1_j)))
+
+            st = f0 * T / (ft_cdps * r_on) if ft_cdps > 0 and r_on > 0 else float("nan")
+            print(
+                f"  VERDADE (tag MPI, sdps={'sim' if has_sdps else 'NAO'}): "
+                f"f_cDPS = {ft_cdps:.4f} +/- {fmt(jk_err['err_cdps'], 3)}   "
+                f"f_sDPS = {ft_sdps:.4f}   f_DPS_tot = {ft_dps_tot:.4f}   "
+                f"alpha_true = {alpha_true:.4f}   "
+                f"sigma_eff^cDPS implicito = {fmt(st)} mb"
+            )
+            out["truth"] = {
+                "f_true": ft_cdps,
+                "err": jk_err["err_cdps"],
+                "sigma_eff_implied": st,
+                "f_cDPS_true": ft_cdps,
+                "err_cDPS_jk": jk_err["err_cdps"],
+                "sigma_eff_cDPS_implied": st,
+                "f_sDPS_true": ft_sdps,
+                "err_sDPS_jk": jk_err["err_sdps"],
+                "f_DPS_tot_true": ft_dps_tot,
+                "err_DPS_tot_jk": jk_err["err_dps_tot"],
+                "alpha_true": alpha_true,
+                "err_alpha_jk": jk_err["err_alpha"],
+                "sdps_included_in_denom": bool(has_sdps),
+                "n_truth_jobs": n_truth_jobs,
+            }
 
     if plot:
         try:

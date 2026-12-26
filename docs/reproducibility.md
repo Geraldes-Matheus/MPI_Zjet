@@ -73,5 +73,5 @@ Todo `metadata.json` deve registrar explicitamente (sem preencher valores descon
 
 - [`CHANGELOG.md`](../UPDATES.txt) / `UPDATES.txt`: histórico cronológico (`[update001]`, `[update002]`, ...) do que foi alterado e onde.
 - [`PROJECT_STATUS.md`](../PROJECT_STATUS.md): retrato atual do estado de cada pipeline e conjunto de resultados.
-- [`DECISIONS.md`](../DECISIONS.md): decisões técnicas e científicas permanentes (ex.: `DECISION-001` sobre consistência `eq2`/`ge2`).
+- [`DECISIONS.md`](../DECISIONS.md): decisões técnicas e científicas permanentes (ex.: `DECISION-003` sobre consistência `eq2`/`ge2`).
 - [`CONTEXT.txt`](../CONTEXT.txt): resumo compacto contínuo para preservação de contexto.

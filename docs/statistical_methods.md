@@ -33,7 +33,7 @@ Dois estimadores complementares são calculados em `analysis/dps_template_fit/sr
 
 1. **Estimador de taxa (`f_sub` / `rate_fit`):** independente da forma dos templates,
    $$f_{\mathrm{sub}} = 1 - \frac{r_{\mathrm{OFF}}}{r_{\mathrm{ON}}}, \quad r = \frac{N_{Z+\text{dijet}}}{N_Z}$$
-   Na implementação `rate_fit_joint` (`mk_rate_with_f0`), a razão basal $f_0 = r_{\mathrm{OFF}} / r_{\mathrm{ON}}$ e sua covariância conjunta com os histogramas são propagadas via jackknife/covariância (com opção `--no-f0-cov` apenas para diagnóstico de regressão).
+   Na implementação `rate_fit_joint` (`mk_rate_with_f0`), a fração basal de zero jatos $f_0 = N_{Z+0j}^{\mathrm{ON}} / N_Z^{\mathrm{ON}}$ e sua covariância conjunta com os histogramas são propagadas via jackknife/covariância (com opção `--no-f0-cov` apenas para diagnóstico de regressão; note que $r_{\mathrm{OFF}}/r_{\mathrm{ON}}$ entra apenas em $f_{\mathrm{sub}}$, não em $f_0$).
 2. **Estimador de forma (`shape_fit`):** verossimilhança multinomial / $\chi^2$ generalizado com matriz de covariância completa incluindo os erros estatísticos finitos dos templates OFF e MIX.
 
 ### 3.2 Testes de Closure
@@ -45,7 +45,7 @@ Dois estimadores complementares são calculados em `analysis/dps_template_fit/sr
 
 ## 4. Propagação de Incertezas na Pocket Formula (`extract_sigma_eff.py`)
 
-Para $\sigma_{\mathrm{eff}} = g(\sigma_B, f_{\mathrm{DPS}}, R) = \frac{\sigma_B}{f_{\mathrm{DPS}}\, R}$, a variância é calculada por propagação matricial em `analysis/common/statistics/uncertainties.py` (`pocket_sigma_eff`):
+Para $\sigma_{\mathrm{eff}} = g(\sigma_B, f_{\mathrm{DPS}}, R) = \frac{R}{f_{\mathrm{DPS}}}\,\sigma_B$ (onde $R = f_0\,\sigma_Z / \sigma_{Z+2j}$, equivalente a $\sigma_{\mathrm{eff}} = f_0\,T / (f_{\mathrm{DPS}}\,r_{\mathrm{ON}})$), a variância é calculada por propagação matricial em `analysis/common/statistics/uncertainties.py` (`pocket_sigma_eff`):
 $$\mathrm{Var}(\sigma_{\mathrm{eff}}) = \nabla g^T C \nabla g$$
 onde $C$ é a matriz de covariância de $\mathbf{x} = (\sigma_B, f_{\mathrm{DPS}}, R)^T$:
 - Inclui $\delta\sigma_B$, $\delta f_{\mathrm{DPS}}$ e $\delta R$ (com $\sum w^2$ e covariância entre $N_Z$ e $N_{Z+\text{dijet}}$ quando disponíveis).

@@ -567,3 +567,18 @@ Arquivos criados/modificados:
   - [criado]  results/campaigns/campaign_008_minnlo_cp5_bloco2/metadata.json
   - [criado]  results/campaigns/campaign_008_minnlo_cp5_bloco2/summary.md
   - [editado] PROJECT_STATUS.md, UPDATES.txt, CONTEXT.txt
+
+[update030] - 2026-12-25
+Resumo:
+  Atualizada a configuracao dos agentes em `.agents/` (`.agents/rules/planning-only.md`
+  e os 6 perfis em `.agents/agents/*.md`, ignorados pelo Git via `.gitignore`) para
+  operarem em `PLANNING ONLY` por padrao com saida mediante autorizacao explicita do
+  usuario a cada etapa (pergunta obrigatoria toda vez + retorno automatico ao concluir
+  o escopo aprovado), mantendo `commandExecutionPolicy: "off"` e habilitando
+  `edit_file`, `write_file`, `run_command` e `manage_task`. Alinhado
+  `docs/agent_context/PROJECT_OVERVIEW.md`.
+Arquivos modificados:
+  - [editado] .agents/rules/planning-only.md (ignorado pelo Git)
+  - [editado] .agents/agents/{hep-coordinator,condor-ops-engineer,dps-stats-analyst,event-mixing-specialist,mc-generator-engineer,qa-physics-auditor}.md (ignorados pelo Git)
+  - [editado] docs/agent_context/PROJECT_OVERVIEW.md
+  - [editado] UPDATES.txt

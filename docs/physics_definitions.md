@@ -46,7 +46,7 @@ Em termos da razão de taxas $R = N_Z / N_{Z+\text{dijet}}$ e da fração de DPS
 $$\sigma_{\mathrm{eff}} = \frac{\sigma_B}{f_{\mathrm{DPS}} \cdot \epsilon} = \frac{R}{f_{\mathrm{DPS}}} \cdot \sigma_B, \quad \epsilon = \frac{N_{Z+\text{dijet}}}{N_Z} = \frac{1}{R}$$
 
 > [!CAUTION]
-> **Consistência obrigatória (`DECISION-001`):** $R$, $\sigma_B$ e $f_{\mathrm{DPS}}$ **devem usar exatamente a mesma definição de multiplicidade de jatos**:
+> **Consistência obrigatória (`DECISION-003`):** $R$, $\sigma_B$ e $f_{\mathrm{DPS}}$ **devem usar exatamente a mesma definição de multiplicidade de jatos**:
 > - Modo **`ge2`** ($\ge 2$ jatos acima do limiar): usa $R_{\ge 2}$, $\sigma_B(\ge 2\text{ jatos})$ (`E2`) e $f_{\mathrm{DPS}}(\ge 2)$.
 > - Modo **`eq2`** ($= 2$ jatos acima do limiar): usa $R_{=2}$, $\sigma_B(=2\text{ jatos})$ (`E2_excl`) e $f_{\mathrm{DPS}}(=2)$.
 > Misturar $R_{=2}$ com $f_{\mathrm{DPS}}(\ge 2)$ introduz um viés sistemático da ordem de ~7%.

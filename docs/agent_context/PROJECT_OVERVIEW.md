@@ -1,6 +1,6 @@
 # Visão Geral do Projeto — `MPI_Zjet`
 
-> **Modo operacional atual:** `PLANNING ONLY` (somente leitura; ver `.agents/rules/planning-only.md`).
+> **Modo operacional atual:** `PLANNING ONLY` por padrão (somente leitura), com saída mediante autorização explícita do usuário a cada etapa (ver `.agents/rules/planning-only.md`).
 
 ---
 
@@ -40,12 +40,12 @@
 
 ---
 
-## 5. Arquitetura da Equipe de Agentes (`PLANNING ONLY`)
+## 5. Arquitetura da Equipe de Agentes (`PLANNING ONLY` por Padrão)
 
-A equipe em `.agents/agents/` segue a separação modular do repositório (`DECISION-001` a `DECISION-007`), devendo sempre consultar `docs/agent_context/` antes de iniciar qualquer análise:
-- **`hep-coordinator`** (agente principal): coordenação científica, governança de decisões/campanhas, delegação e consulta *read-only* ao Trello.
-- **`mc-generator-engineer`** (subagente *read-only*): `mc_generation/` e `cmssw_simulation/`.
-- **`event-mixing-specialist`** (subagente *read-only*): `analysis/event_mixing/` e ponte `analysis/data_das/`.
-- **`dps-stats-analyst`** (subagente *read-only*): `analysis/common/`, `sigma_eff_prl/`, `dps_template_fit/`, `prd_observables/`, `prl_observables/`, `experimental/`.
-- **`condor-ops-engineer`** (subagente *read-only*): `batch/`, `config/`, scripts `.sh`/`.sub` e convenções EOS/AFS.
-- **`qa-physics-auditor`** (subagente *read-only*): `tests/` (níveis 1–9), auditorias físicas/estatísticas e gate de transição `legacy/`.
+A equipe em `.agents/agents/` segue a separação modular do repositório (`DECISION-001` a `DECISION-007`), devendo sempre consultar `docs/agent_context/` antes de iniciar qualquer análise, operar em `PLANNING ONLY` por padrão e pedir autorização explícita ao usuário toda vez antes de executar edições ou comandos:
+- **`hep-coordinator`** (agente principal): coordenação científica, governança de decisões/campanhas, delegação e consulta ao Trello (escrita apenas sob autorização explícita).
+- **`mc-generator-engineer`** (subagente; *`PLANNING ONLY` por padrão; executa apenas sob autorização explícita por etapa*): `mc_generation/` e `cmssw_simulation/`.
+- **`event-mixing-specialist`** (subagente; *`PLANNING ONLY` por padrão; executa apenas sob autorização explícita por etapa*): `analysis/event_mixing/` e ponte `analysis/data_das/`.
+- **`dps-stats-analyst`** (subagente; *`PLANNING ONLY` por padrão; executa apenas sob autorização explícita por etapa*): `analysis/common/`, `sigma_eff_prl/`, `dps_template_fit/`, `prd_observables/`, `prl_observables/`, `experimental/`.
+- **`condor-ops-engineer`** (subagente; *`PLANNING ONLY` por padrão; executa apenas sob autorização explícita por etapa*): `batch/`, `config/`, scripts `.sh`/`.sub` e convenções EOS/AFS.
+- **`qa-physics-auditor`** (subagente; *`PLANNING ONLY` por padrão; executa apenas sob autorização explícita por etapa*): `tests/` (níveis 1–9), auditorias físicas/estatísticas e gate de transição `legacy/`.
