@@ -13,7 +13,7 @@
   - O desconhecido caiu para **`0.16%`** (`beam_remnant`) e `MultipartonInteractions:allowRescatter = false` no tune CP5. *(Ressalva: no dump de `5k` eventos houve `N = 3` eventos `cDPS`: `2/3` em v1 vs `3/3` em `partonSystems`.)*
 - **Impacto em `20M truth_v2` (`eq2`):**
   - `f_sDPS` real é **`0.86%–3.73%`** (`cz2..cz20`), muito menor que o aparente em v1 (`6.8%–12.1%`), eliminando a dependência forte em $\alpha_{\mathrm{MC}}$.
-  - **Contaminação TPS (`diff-MPI` dentro de `cat=2`):** medida diretamente em **`5.2%–8.0%`** (`92.0%–94.8%` `same-MPI` em 10M `batch1`).
+  - **Contaminação TPS (`diff-MPI` dentro de `cat=2` nos `20M` completos):** **`5.0%–6.1%`** em `default` (`93.9%–95.0%` `same-MPI`), **`1.0%–3.0%`** em `common_prl` e **`10.1%–13.2%`** em `ak4_full`.
 
 ---
 
@@ -37,8 +37,23 @@
 
 ---
 
-## 4. Itens Prontos para Execução Rápida no `lxplus` (`ready_to_run_on_lxplus`)
+## 4. Comparação Multi-Ramo (`20M truth_v2`, `eq2`) & Classificador `C-reduzido` (22 col)
 
-- `truth_scan` + `C-reduzido` nos `20M` (suporte 22 colunas recém-adicionado);
-- `rest_2d_bias_scan` (`--only-rest-2d`: grade 2D + `50` sorteios aleatórios `ON = SPS + DPS + rest` com `Proxy R1` sintético e `diff-MPI` real);
-- Comparação dos ramos `common_prl` e `ak4_full` já gravados nos `20M` no EOS.
+| Ramo ($N_{\mathrm{ev}}$) | Janela | `SPS` | `sDPS` | `cDPS` | `same-MPI` (`diff-MPI`) |
+|---|---|---:|---:|---:|---:|
+| `default` (`284,363`) | `cz2` / `cz20` | `0.3870` / `0.7801` | `0.0086` / `0.0373` | `0.6044` / `0.1826` | `94.6% (5.4%)` / `93.9% (6.1%)` |
+| `common_prl` (`187,770`) | `cz2` / `cz20` | `0.4788` / `0.8291` | `0.0079` / `0.0220` | `0.5132` / `0.1489` | `99.0% (1.0%)` / `97.4% (2.6%)` |
+| `ak4_full` (`577,375`) | `cz2` / `cz20` | `0.2801` / `0.6519` | `0.0498` / `0.1138` | `0.6701` / `0.2343` | `89.9% (10.1%)` / `86.8% (13.2%)` |
+
+- **`C-reduzido` (`default`):** `C2a_fisher_lda` atinge `AUC = 0.831` inclusivo (`0.839` com 6 features incluindo `dptrel_Zjj = 0.810` e `dphi_Zj1 = 0.714`), mas cai para `0.580–0.583` em `cz10` e `0.518–0.524` em `cz2` — confirmando a necessidade do `rate_B` (taxa+forma) em $p_T^Z$ baixo. `grey_zone = 2.7%`, `dr/gen = 0.621`.
+
+---
+
+## 5. Scan 2D + 50 Sorteios Aleatórios `ON = SPS + DPS + rest` (Inclinação por `1%` de `rest`)
+
+| Corte | Proxy `rest` (`grid=30`, `49–50` sorteios) | **`rate_B`** (`g = 1/σ_eff`) | `MB` (só forma) | `MA` (só forma) |
+|---|---|---:|---:|---:|
+| **`cz2`** | `synth_tps` / `real_diffMPI` | **`+3.09%` / `+0.28%`** | `-15.89%` / `-16.30%` | `-21.67%` / `-31.09%` |
+| **`cz5`** | `synth_tps` / `real_diffMPI` | **`+2.97%` / `+3.03%`** | `-0.12%` / `-1.90%` | `-15.93%` / `-8.25%` |
+| **`cz10`** | `synth_tps` / `real_diffMPI` | **`+3.16%` / `+2.56%`** | `+9.50%` / `+8.36%` | `-7.87%` / `-1.32%` |
+| **`cz20`** | `synth_tps` / `real_diffMPI` | **`+3.21%` / `+3.27%`** | `+3.31%` / `+3.50%` | `-0.67%` / `+0.84%` |

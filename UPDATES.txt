@@ -608,3 +608,22 @@ Arquivos criados/modificados:
   - [editado] analysis/dps_template_fit/src/fit_fdps.py, mc_generation/pythia8/{src/sps_to_npz.py,scripts/compile_shower_minnlo_cp5.sh}
   - [editado] docs/{statistical_methods,physics_definitions,reproducibility}.md
   - [editado] PROJECT_STATUS.md, UPDATES.txt, CONTEXT.txt
+
+[update032] - 2026-12-27
+Resumo:
+  Encerramento definitivo da Campanha 009 (nivel de particula 100% fechado):
+  - `build_pseudo_on_v2` (`wave1_models_and_injections.py`): adicionada guarda contra
+    soma <= 0 / escala explosiva (`ValueError` limpo em splits raros de `cz2` sDPS,
+    eliminando `OverflowError`) + teste unitario de regressao (`35/35 pytest` OK).
+  - Executados no lxplus os `20M` nos 3 ramos (`default`: `same-MPI=93.9%-95.0%`,
+    `C-reduzido` LDA 6 features `AUC=0.839` inclusivo / `0.518` em `cz2`;
+    `common_prl`: `same-MPI=97.0%-99.0%`; `ak4_full`: `same-MPI=86.8%-89.9%`,
+    `sDPS=5.0%-11.4%`) e `rest_2d_bias_scan` (`grid=30`, `49-50` sorteios):
+    `rate_B` estavel em `+0.28%..+3.27%` por `1% rest` vs `-16%..-31%` em `MB`/`MA` (`cz2`).
+  - Atualizados `campaign_009_model_validation/{metadata.json,summary.md}`,
+    `PROJECT_STATUS.md`, `CONTEXT.txt` e Trello (`[SYST]`).
+Arquivos modificados:
+  - [editado] analysis/dps_template_fit/src/wave1_models_and_injections.py
+  - [editado] tests/unit/test_wave1_validation_suite.py
+  - [editado] results/campaigns/campaign_009_model_validation/{metadata.json,summary.md}
+  - [editado] PROJECT_STATUS.md, UPDATES.txt, CONTEXT.txt

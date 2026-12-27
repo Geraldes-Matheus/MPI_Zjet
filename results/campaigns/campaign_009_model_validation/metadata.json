@@ -1,7 +1,7 @@
 {
   "campaign_id": "campaign_009_model_validation",
   "date": "2026-12-27",
-  "status": "validated_model_selection_and_truth_v2",
+  "status": "completed_and_validated",
   "generator": "POWHEG_MiNNLO_Zj + Pythia8 CMS CP5 (NNPDF31_nnlo_as_0118)",
   "samples": {
     "on_40M_jobs": 2000,
@@ -24,12 +24,42 @@
     "sys_unknown_pt_frac": 0.0015756077,
     "note_small_n_events": "N=3 eventos cDPS no dump (2/3 curr vs 3/3 sys same-MPI); achado estatisticamente robusto em N=2157 constituintes."
   },
-  "truth_v2_10M_same_mpi_summary": {
-    "incl_same_frac_w": 0.936,
-    "cz20_same_frac_w": 0.940,
-    "cz10_same_frac_w": 0.941,
-    "cz5_same_frac_w": 0.948,
-    "cz2_same_frac_w": 0.920
+  "truth_v2_20M_branches_eq2": {
+    "default": {
+      "n_events": 284363,
+      "cz2":  {"sps": 0.3870, "sps_err": 0.0219, "sdps": 0.0086, "sdps_err": 0.0038, "cdps": 0.6044, "cdps_err": 0.0221, "same_mpi_frac": 0.946, "n_same": 437, "n_diff": 27},
+      "cz5":  {"sps": 0.4928, "sps_err": 0.0097, "sdps": 0.0167, "sdps_err": 0.0024, "cdps": 0.4905, "cdps_err": 0.0097, "same_mpi_frac": 0.950, "n_same": 1890, "n_diff": 92},
+      "cz10": {"sps": 0.6240, "sps_err": 0.0055, "sdps": 0.0267, "sdps_err": 0.0017, "cdps": 0.3493, "cdps_err": 0.0054, "same_mpi_frac": 0.944, "n_same": 3743, "n_diff": 220},
+      "cz20": {"sps": 0.7801, "sps_err": 0.0027, "sdps": 0.0373, "sdps_err": 0.0011, "cdps": 0.1826, "cdps_err": 0.0025, "same_mpi_frac": 0.939, "n_same": 5530, "n_diff": 357},
+      "ambiguity": {"grey_zone_frac": 0.027, "cat1_j1_mpi_frac": 0.270, "dr_over_gen_mean_j1": 0.621},
+      "classifier_c_reduced_auc_cat2": {
+        "C1_cuts": {"incl": 0.502, "cz10": 0.527, "cz2": 0.529},
+        "C2a_fisher_lda": {"incl": 0.831, "cz10": 0.580, "cz2": 0.524},
+        "C2b_logreg_l2": {"incl": 0.827, "cz10": 0.574, "cz2": 0.523},
+        "C2c_cart_depth3": {"incl": 0.807, "cz10": 0.566, "cz2": 0.512},
+        "C2d_bayes_grid5": {"incl": 0.829, "cz10": 0.574, "cz2": 0.516}
+      },
+      "extra_angular_auc_22col": {
+        "dphi_Zj1": {"incl": 0.714, "cz10": 0.540, "cz2": 0.538},
+        "dphi_Zj2": {"incl": 0.562, "cz10": 0.507, "cz2": 0.532},
+        "dptrel_Zjj": {"incl": 0.810, "cz10": 0.562, "cz2": 0.519},
+        "lda_6features": {"incl": 0.839, "cz10": 0.583, "cz2": 0.518}
+      }
+    },
+    "common_prl": {
+      "n_events": 187770,
+      "cz2":  {"sps": 0.4788, "sps_err": 0.0270, "sdps": 0.0079, "sdps_err": 0.0046, "cdps": 0.5132, "cdps_err": 0.0271, "same_mpi_frac": 0.990, "n_same": 252, "n_diff": 4},
+      "cz5":  {"sps": 0.5713, "sps_err": 0.0116, "sdps": 0.0117, "sdps_err": 0.0024, "cdps": 0.4170, "cdps_err": 0.0116, "same_mpi_frac": 0.970, "n_same": 1095, "n_diff": 28},
+      "cz10": {"sps": 0.6940, "sps_err": 0.0063, "sdps": 0.0156, "sdps_err": 0.0016, "cdps": 0.2904, "cdps_err": 0.0062, "same_mpi_frac": 0.976, "n_same": 2163, "n_diff": 57},
+      "cz20": {"sps": 0.8291, "sps_err": 0.0030, "sdps": 0.0220, "sdps_err": 0.0011, "cdps": 0.1489, "cdps_err": 0.0028, "same_mpi_frac": 0.974, "n_same": 3168, "n_diff": 86}
+    },
+    "ak4_full": {
+      "n_events": 577375,
+      "cz2":  {"sps": 0.2801, "sps_err": 0.0115, "sdps": 0.0498, "sdps_err": 0.0049, "cdps": 0.6701, "cdps_err": 0.0120, "same_mpi_frac": 0.899, "n_same": 1466, "n_diff": 165},
+      "cz5":  {"sps": 0.3743, "sps_err": 0.0054, "sdps": 0.0594, "sdps_err": 0.0025, "cdps": 0.5662, "cdps_err": 0.0055, "same_mpi_frac": 0.895, "n_same": 5961, "n_diff": 697},
+      "cz10": {"sps": 0.5010, "sps_err": 0.0033, "sdps": 0.0836, "sdps_err": 0.0017, "cdps": 0.4154, "cdps_err": 0.0032, "same_mpi_frac": 0.890, "n_same": 11765, "n_diff": 1449},
+      "cz20": {"sps": 0.6519, "sps_err": 0.0019, "sdps": 0.1138, "sdps_err": 0.0012, "cdps": 0.2343, "cdps_err": 0.0017, "same_mpi_frac": 0.868, "n_same": 17278, "n_diff": 2562}
+    }
   },
   "truth_v2_20M_results_eq2": {
     "cz20": {
@@ -95,9 +125,22 @@
     "cz5":  {"scan_12_25mb_rateB": [-0.2, 0.4], "proxy_R2_rateB": -0.1, "proxy_R3_b025_rateB": 0.2},
     "cz2":  {"scan_12_25mb_rateB": [-5.7, -4.5], "proxy_R2_rateB": -10.1, "proxy_R3_b025_rateB": -4.9}
   },
-  "pending_lxplus_runs": {
-    "truth_scan_20M_22col": "ready_to_run_on_lxplus",
-    "rest_2d_bias_scan": "ready_to_run_on_lxplus",
-    "multi_branch_common_prl_ak4_full": "ready_to_run_on_lxplus"
+  "rest_2d_bias_scan_slope_pct_per_1pct_rest": {
+    "cz2": {
+      "proxy_R1_synth_tps":    {"grid": 30, "draws": 50, "rateB": 3.09, "MB": -15.89, "MA": -21.67},
+      "proxy_R1_real_diffMPI": {"grid": 30, "draws": 49, "rateB": 0.28, "MB": -16.30, "MA": -31.09}
+    },
+    "cz5": {
+      "proxy_R1_synth_tps":    {"grid": 30, "draws": 50, "rateB": 2.97, "MB": -0.12, "MA": -15.93},
+      "proxy_R1_real_diffMPI": {"grid": 30, "draws": 50, "rateB": 3.03, "MB": -1.90, "MA": -8.25}
+    },
+    "cz10": {
+      "proxy_R1_synth_tps":    {"grid": 30, "draws": 50, "rateB": 3.16, "MB": 9.50, "MA": -7.87},
+      "proxy_R1_real_diffMPI": {"grid": 30, "draws": 50, "rateB": 2.56, "MB": 8.36, "MA": -1.32}
+    },
+    "cz20": {
+      "proxy_R1_synth_tps":    {"grid": 30, "draws": 50, "rateB": 3.21, "MB": 3.31, "MA": -0.67},
+      "proxy_R1_real_diffMPI": {"grid": 30, "draws": 50, "rateB": 3.27, "MB": 3.50, "MA": 0.84}
+    }
   }
 }
