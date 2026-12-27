@@ -616,7 +616,7 @@ def build_pseudo_on_v2(
             raise ValueError(f"Template cDPS com soma <= 0 na Metade B ({cut}, {sel}): {sig_tot_sel}")
         scale_sig = add_cdps_tot / sig_tot_sel
         if not np.isfinite(scale_sig) or scale_sig > 1e12:
-            raise ValueError(f"scale_sig invalido na Metade B ({cut}, {sel}): {scale_sig}")
+            raise ValueError(f"scale_sig explosivo na Metade B ({cut}, {sel}): {scale_sig}")
     else:
         scale_sig = 0.0
 
@@ -626,7 +626,7 @@ def build_pseudo_on_v2(
             raise ValueError(f"Template sDPS com soma <= 0 na Metade B ({cut}, {sel}): {sdps_tot_sel}")
         scale_sdps = add_sdps_tot / sdps_tot_sel
         if not np.isfinite(scale_sdps) or scale_sdps > 1e12:
-            raise ValueError(f"scale_sdps invalido na Metade B ({cut}, {sel}): {scale_sdps}")
+            raise ValueError(f"scale_sdps explosivo na Metade B ({cut}, {sel}): {scale_sdps}")
     else:
         scale_sdps = 0.0
 
@@ -1084,7 +1084,7 @@ def _run_block3_physical_injections(
                 )
                 r2_acc.append(_eval_pseudo(pon_r2, seff_r2, f0_r2, info_r2["r_on_pseudo"]))
             except ValueError:
-                continue
+                pass
 
             if off_b is not None:
                 for beta in r3_acc:

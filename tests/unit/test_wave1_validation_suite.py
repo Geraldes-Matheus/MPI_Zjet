@@ -440,20 +440,24 @@ class TestWave1ValidationSuite(unittest.TestCase):
                 self.assertTrue(os.path.exists(os.path.join(tmp, "rest_2d_bias_scan.json")))
                 self.assertIsNone(extract_real_diff_mpi_shape(tmp, "cz20"))
 
-    def test_build_pseudo_on_v2_raises_value_error_on_nonpositive_sdps(self):
+    def test_build_pseudo_on_v2_raises_valueerror_on_nonpos_sdps(self):
         with tempfile.TemporaryDirectory() as tmp:
             p1 = os.path.join(tmp, "s1.npz")
             _make_synthetic_wave1_npz(p1, n_on=12, n_mix=12, n_truth=12)
             with np.load(p1) as d:
                 sps_b = Jobs(d, "sps")
                 mix_b = Jobs(d, "mix")
-                sdps_stk = {k: v.copy() for k, v in Jobs(d, "sdps").stk.items()}
-                sdps_stk["nj_cz2"][:, 0, 2] = -1.0
-                sdps_b = StackJobs(sdps_stk)
+                sdps_bad = StackJobs({k: np.zeros_like(v) for k, v in sps_b.stk.items()})
                 with self.assertRaises(ValueError):
                     build_pseudo_on_v2(
                         sps_b, mix_b, "cz2", "eq2",
-                        f_cdps=0.3, sdps_b=sdps_b, f_sdps=0.05, bg_is_sps_from_on=True,
+                        f_cdps=0.30, sdps_b=sdps_bad, f_sdps=0.05, bg_is_sps_from_on=True,
+                    )
+                sdps_neg = StackJobs({k: (-1.0 * v if k.startswith("nj_") else v) for k, v in sps_b.stk.items()})
+                with self.assertRaises(ValueError):
+                    build_pseudo_on_v2(
+                        sps_b, mix_b, "cz2", "eq2",
+                        f_cdps=0.30, sdps_b=sdps_neg, f_sdps=0.05, bg_is_sps_from_on=True,
                     )
 
 
