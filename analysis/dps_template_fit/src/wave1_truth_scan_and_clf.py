@@ -39,8 +39,13 @@ EXCL_SLICES = [("ptz_0_2", 0.0, 2.0), ("ptz_2_5", 2.0, 5.0), ("ptz_5_10", 5.0, 1
 ALL_SLICES = CUMUL_SLICES + EXCL_SLICES
 
 
-def load_truth_jobs(truth_dir: str) -> Dict[str, Any]:
-    """Carrega pares .truth.json + .cat.txt com guarda |w| <= 1e7."""
+BRANCH_SUFFIX = {"default": ".cat.txt", "common_prl": ".prl.cat.txt", "ak4_full": ".ak4full.cat.txt"}
+
+
+def load_truth_jobs(truth_dir: str, branch: str = "default") -> Dict[str, Any]:
+    """Carrega pares .truth.json + .cat.txt (12 ou 22 colunas) com guarda |w| <= 1e7."""
+    if branch not in BRANCH_SUFFIX:
+        raise ValueError(f"branch desconhecido: {branch}")
     jfiles = sorted(glob.glob(os.path.join(truth_dir, "*.truth.json")))
     if not jfiles:
         raise FileNotFoundError(f"Nenhum *.truth.json encontrado em {truth_dir}")
@@ -49,26 +54,31 @@ def load_truth_jobs(truth_dir: str) -> Dict[str, Any]:
     job_idx_list = []
     tj_list = []
     n_spikes = 0
+    suffix = BRANCH_SUFFIX[branch]
 
     for jid, jf in enumerate(jfiles):
         prefix = jf[: -len(".truth.json")]
         with open(jf, encoding="utf-8") as fh:
-            tj = json.load(fh)
+            tj_root = json.load(fh)
+        tj = tj_root["branches"][branch] if (branch != "default" and "branches" in tj_root and branch in tj_root["branches"]) else tj_root
         tj_list.append(tj)
-        cat_path = prefix + ".cat.txt"
+        cat_path = prefix + suffix
         if os.path.exists(cat_path) and os.path.getsize(cat_path) > 40:
             arr = np.loadtxt(cat_path, ndmin=2)
-            if arr.size > 0 and arr.shape[1] == 12:
+            if arr.size > 0 and arr.shape[1] in (12, 22):
                 mask = np.isfinite(arr[:, 0]) & (np.abs(arr[:, 0]) <= MAX_ABS_WEIGHT)
                 n_spikes += int(np.sum(~mask))
                 if np.any(mask):
                     rows_list.append(arr[mask])
                     job_idx_list.append(np.full(int(np.sum(mask)), jid, dtype=int))
 
-    rows = np.vstack(rows_list) if rows_list else np.zeros((0, 12))
+    ncol = rows_list[0].shape[1] if rows_list else 12
+    rows = np.vstack(rows_list) if rows_list else np.zeros((0, ncol))
     job_idx = np.concatenate(job_idx_list) if job_idx_list else np.zeros(0, dtype=int)
     return {
         "n_jobs": len(jfiles),
+        "branch": branch,
+        "ncol": int(ncol),
         "truth_jsons": tj_list,
         "rows": rows,
         "job_idx": job_idx,
@@ -508,6 +518,23 @@ def run_part_a_fthr_scan(
         "r_scale_dr_over_gen_mean_j2": float(np.sum(w[f2_g > 0.1] * (f2_d[f2_g > 0.1] / f2_g[f2_g > 0.1])) / max(np.sum(w[f2_g > 0.1]), 1e-300)),
     }
 
+    if rows.shape[1] == 22:
+        same_col = rows[:, 13].astype(int)
+        cat_g05 = (f1_g > 0.5).astype(int) + (f2_g > 0.5).astype(int)
+        sm_sum = {}
+        for s_name, lo, hi in CUMUL_SLICES:
+            for sel in ("eq2", "ge2"):
+                ms = (ptz >= lo) & (ptz < hi) & ((nj == 2) if sel == "eq2" else (nj >= 2)) & (cat_g05 == 2)
+                w_same = float(np.sum(w[ms & (same_col == 1)]))
+                w_diff = float(np.sum(w[ms & (same_col == 0)]))
+                sm_sum[f"{s_name}_{sel}"] = {
+                    "n_same": int(np.sum(same_col[ms] == 1)),
+                    "n_diff": int(np.sum(same_col[ms] == 0)),
+                    "n_amb": int(np.sum(same_col[ms] == -1)),
+                    "same_frac_w": float(w_same / (w_same + w_diff)) if (w_same + w_diff) > 0 else float("nan"),
+                }
+        scan_res["same_mpi_summary"] = sm_sum
+
     # Estabilidade pareada de g(t) e sigma_eff(t) se --npz fornecido
     if d_npz is not None and labs_base is not None:
         seff_stab: Dict[str, Any] = {}
@@ -788,6 +815,42 @@ def run_part_b_classifier(data_obj: Dict[str, Any], fthr: float = 0.5) -> Dict[s
             if np.any(ms):
                 by_ptz[s_name] = _evaluate_oof(y[ms], oof_pred[ms], oof_probs[ms], w[ms])
         res["models"][mname] = {"incl": ev_all, "by_ptz": by_ptz}
+
+    # Bloco paralelo para os novos observaveis angulares (cols 16..18: dphi_Zj1, dphi_Zj2, dptrel_Zjj) em 22 col
+    if R.shape[1] == 22:
+        extra_cols = {"dphi_Zj1": 16, "dphi_Zj2": 17, "dptrel_Zjj": 18}
+        extra_auc: Dict[str, Any] = {}
+        y_bin = (y == 2).astype(int)
+        for ename, col_i in extra_cols.items():
+            v = R[:, col_i]
+            m_ok = v >= 0.0
+            a1 = _roc_auc_weighted(y_bin[m_ok], v[m_ok], w[m_ok])
+            a2 = _roc_auc_weighted(y_bin[m_ok], -v[m_ok], w[m_ok])
+            extra_auc[ename] = {"incl_auc_cat2": float(max(a1, a2)) if np.isfinite(a1) else float("nan")}
+            for s_name, lo, hi in (("cz2", 0.0, 2.0), ("cz10", 0.0, 10.0), ("cz20", 0.0, 20.0)):
+                ms = m_ok & (ptz >= lo) & (ptz < hi)
+                if np.any(ms):
+                    b1 = _roc_auc_weighted(y_bin[ms], v[ms], w[ms])
+                    b2 = _roc_auc_weighted(y_bin[ms], -v[ms], w[ms])
+                    extra_auc[ename][f"{s_name}_auc_cat2"] = float(max(b1, b2)) if np.isfinite(b1) else float("nan")
+        # LDA conjunto com 6 features ({dptrel, ds, dphijj, dphi_Zj1, dphi_Zj2, dptrel_Zjj})
+        X6 = R[:, [9, 10, 11, 16, 17, 18]]
+        m6 = np.all(X6 >= 0.0, axis=1)
+        if np.sum(m6) > 50:
+            oof6 = np.zeros((int(np.sum(m6)), 3))
+            X6m, ym, wm, Jm = X6[m6], y[m6], w[m6], J_id[m6]
+            for fold_jobs in folds:
+                m_te = np.isin(Jm, fold_jobs)
+                m_tr = ~m_te
+                if np.any(m_tr) and np.any(m_te):
+                    mod6 = _fit_lda(X6m[m_tr], ym[m_tr], wm[m_tr])
+                    _, oof6[m_te] = _predict_lda(mod6, X6m[m_te])
+            extra_auc["lda_6features"] = {
+                "incl_auc_cat2": _roc_auc_weighted((ym == 2).astype(int), oof6[:, 2], wm),
+                "cz10_auc_cat2": _roc_auc_weighted((ym[ptz[m6] < 10.0] == 2).astype(int), oof6[ptz[m6] < 10.0, 2], wm[ptz[m6] < 10.0]) if np.any(ptz[m6] < 10.0) else float("nan"),
+                "cz2_auc_cat2": _roc_auc_weighted((ym[ptz[m6] < 2.0] == 2).astype(int), oof6[ptz[m6] < 2.0, 2], wm[ptz[m6] < 2.0]) if np.any(ptz[m6] < 2.0) else float("nan"),
+            }
+        res["extra_angular_auc_22col"] = extra_auc
     return res
 
 
@@ -863,14 +926,18 @@ def run_wave1_truth_scan_and_clf(
     n_boot: int = 4000,
     seed: int = 20260401,
     make_plots: bool = True,
+    branch: str = "default",
 ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     os.makedirs(outdir, exist_ok=True)
-    data_obj = load_truth_jobs(truth_dir)
+    data_obj = load_truth_jobs(truth_dir, branch=branch)
     d_npz = np.load(npz_path) if npz_path else None
-    labs_base = {l: Jobs(d_npz, l) for l in ("on", "mix") if any(k.startswith(l + "__") for k in d_npz.files)} if d_npz is not None else None
-
-    scan_res = run_part_a_fthr_scan(data_obj, fthr_grid=fthr_grid, n_boot=n_boot, seed=seed, d_npz=d_npz, labs_base=labs_base)
-    clf_res = run_part_b_classifier(data_obj, fthr=0.5)
+    try:
+        labs_base = {l: Jobs(d_npz, l) for l in ("on", "mix") if any(k.startswith(l + "__") for k in d_npz.files)} if d_npz is not None else None
+        scan_res = run_part_a_fthr_scan(data_obj, fthr_grid=fthr_grid, n_boot=n_boot, seed=seed, d_npz=d_npz, labs_base=labs_base)
+        clf_res = run_part_b_classifier(data_obj, fthr=0.5)
+    finally:
+        if d_npz is not None:
+            d_npz.close()
 
     if make_plots:
         plots = make_wave1_truth_plots(scan_res, clf_res, outdir)
@@ -891,13 +958,14 @@ def main() -> None:
     ap.add_argument("--fthr-grid", type=float, nargs="+", default=[0.3, 0.4, 0.5, 0.6, 0.7])
     ap.add_argument("--n-boot", type=int, default=4000)
     ap.add_argument("--seed", type=int, default=20260401)
+    ap.add_argument("--branch", default="default", choices=list(BRANCH_SUFFIX.keys()))
     ap.add_argument("--no-plots", action="store_true")
     ap.add_argument("--outdir", default="results/campaigns/campaign_009_model_validation/truth_scan")
     args = ap.parse_args()
     run_wave1_truth_scan_and_clf(
         args.truth_dir, args.outdir, npz_path=args.npz,
         fthr_grid=args.fthr_grid, n_boot=args.n_boot, seed=args.seed,
-        make_plots=(not args.no_plots),
+        make_plots=(not args.no_plots), branch=args.branch,
     )
 
 

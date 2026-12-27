@@ -24,10 +24,12 @@ from analysis.dps_template_fit.src.wave1_models_and_injections import (
     _keep_indices,
     _run_block3_physical_injections,
     build_pseudo_on_v2,
+    extract_real_diff_mpi_shape,
     fit_model_0_or_a,
     fit_model_b,
     fit_model_c,
     fit_rate_b_direct,
+    run_2d_rest_bias_scan,
     run_wave1_models_and_injections,
 )
 from mc_generation.pythia8.src.sps_to_npz import convert_truth_to_npz
@@ -373,6 +375,70 @@ class TestWave1ValidationSuite(unittest.TestCase):
                 res = check_camp007_vs_camp008_drift(labs, j7_path)
                 self.assertAlmostEqual(res["camp007_rate_sigma_eff"], 14.8)
                 self.assertAlmostEqual(res["camp007_rate_f_dps"], 0.71)
+
+    def test_truth_scan_and_clf_22col_and_branch_common_prl(self):
+        rng = np.random.default_rng(4242)
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = os.path.join(tmp, "truth22")
+            os.makedirs(tdir, exist_ok=True)
+            br = {
+                "cuts": ["incl", "cz20", "cz10", "cz5", "cz2"],
+                "nz_w": [1000.0, 400.0, 200.0, 100.0, 50.0],
+                "nz_w2": [1000.0, 400.0, 200.0, 100.0, 50.0],
+                "nz_n": [500, 200, 100, 50, 25],
+                "n0_w": [800.0, 320.0, 160.0, 80.0, 40.0],
+                "n0_w2": [800.0, 320.0, 160.0, 80.0, 40.0],
+                "n1_w": [100.0, 40.0, 20.0, 10.0, 5.0],
+                "n1_w2": [100.0, 40.0, 20.0, 10.0, 5.0],
+            }
+            for j in range(10):
+                pref = os.path.join(tdir, f"tv2_p{j}")
+                with open(pref + ".truth.json", "w", encoding="utf-8") as fh:
+                    json.dump({**br, "branches": {"default": br, "common_prl": br, "ak4_full": br}}, fh)
+                rows = []
+                for _ in range(100):
+                    cat = int(rng.choice([0, 1, 2], p=[0.5, 0.2, 0.3]))
+                    f1 = float(rng.uniform(0.7, 0.98) if cat >= 1 else rng.uniform(0.0, 0.2))
+                    f2 = float(rng.uniform(0.7, 0.98) if cat == 2 else rng.uniform(0.0, 0.2))
+                    same = int(rng.choice([1, 1, 1, 0])) if cat == 2 else -1
+                    dpt = float(rng.beta(4.0, 1.5) if cat == 2 else rng.beta(1.5, 4.0))
+                    ds = float(rng.uniform(0.1, 2.5) if cat == 2 else rng.uniform(1.2, 3.1))
+                    dphi = float(rng.uniform(0.1, 3.1))
+                    zjj = float(rng.uniform(0.5, 0.9) if cat == 2 else rng.uniform(0.1, 0.5))
+                    rows.append([
+                        2.0, float(rng.uniform(0.1, 18.0)), 2, f1, f2, f1, f2, cat, 25.0 if cat > 0 else 0.0,
+                        dpt, ds, dphi, 22.0 if cat == 2 else 0.0, same, 0.0, -1.0,
+                        float(rng.uniform(0.1, 3.1)), float(rng.uniform(0.1, 3.1)), zjj, -1.0, -1.0, -1.0,
+                    ])
+                np.savetxt(pref + ".prl.cat.txt", np.array(rows))
+
+            d_obj = load_truth_jobs(tdir, branch="common_prl")
+            self.assertEqual(d_obj["ncol"], 22)
+            self.assertEqual(len(d_obj["rows"]), 1000)
+            scan = run_part_a_fthr_scan(d_obj, fthr_grid=(0.3, 0.5, 0.7), n_boot=100, seed=11)
+            self.assertIn("same_mpi_summary", scan)
+            self.assertGreater(scan["same_mpi_summary"]["cz20_eq2"]["n_same"], 0)
+            clf = run_part_b_classifier(d_obj, fthr=0.5)
+            self.assertIn("extra_angular_auc_22col", clf)
+            self.assertGreater(clf["extra_angular_auc_22col"]["lda_6features"]["incl_auc_cat2"], 0.65)
+
+    def test_2d_rest_bias_scan_and_random_draws(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p1 = os.path.join(tmp, "s1.npz")
+            _make_synthetic_wave1_npz(p1, n_on=24, n_mix=24, n_truth=24)
+            with np.load(p1) as d:
+                labs = {l: Jobs(d, l) for l in ("on", "off", "mix", "sps", "sdps", "sps01", "dpstruth")}
+                res = run_2d_rest_bias_scan(
+                    labs, ("cz20",), np.random.default_rng(19),
+                    n_splits_grid=1, n_random_draws=6, outdir=tmp, make_plots=False,
+                )
+                self.assertTrue(res["available"])
+                c20 = res["by_cut"]["cz20"]["proxy_R1_synth_tps"]
+                self.assertGreater(len(c20["grid_2d"]), 5)
+                self.assertEqual(len(c20["random_draws"]), 6)
+                self.assertIn("rateB_g_bias_pct", c20["linear_sensitivity"])
+                self.assertTrue(os.path.exists(os.path.join(tmp, "rest_2d_bias_scan.json")))
+                self.assertIsNone(extract_real_diff_mpi_shape(tmp, "cz20"))
 
 
 if __name__ == "__main__":

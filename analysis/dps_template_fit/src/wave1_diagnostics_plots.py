@@ -63,15 +63,21 @@ def _neff(sw: np.ndarray, sw2: np.ndarray) -> np.ndarray:
         return np.where(sw2 > 0, (sw ** 2) / sw2, 0.0)
 
 
-def _load_truth_rows(truth_dir: str) -> Tuple[np.ndarray, int]:
-    files = sorted(glob.glob(os.path.join(truth_dir, "*.cat.txt")))
+BRANCH_SUFFIX = {"default": ".cat.txt", "common_prl": ".prl.cat.txt", "ak4_full": ".ak4full.cat.txt"}
+
+
+def _load_truth_rows(truth_dir: str, branch: str = "default") -> Tuple[np.ndarray, int]:
+    suffix = BRANCH_SUFFIX.get(branch, ".cat.txt")
+    files = sorted(glob.glob(os.path.join(truth_dir, f"*{suffix}")))
     rows = []
     n_spikes = 0
     for fp in files:
+        if branch == "default" and (fp.endswith(".prl.cat.txt") or fp.endswith(".ak4full.cat.txt")):
+            continue
         if os.path.getsize(fp) <= 40:
             continue
         arr = np.loadtxt(fp, ndmin=2)
-        if arr.size == 0 or arr.shape[1] != 12:
+        if arr.size == 0 or arr.shape[1] not in (12, 22):
             continue
         mask = np.isfinite(arr[:, 0]) & (np.abs(arr[:, 0]) <= MAX_ABS_WEIGHT)
         n_spikes += int(np.sum(~mask))
@@ -168,6 +174,16 @@ def check_truth_eq2_vs_ge2_and_spikes(
                 wt = float(wc.sum())
                 fr = (wc / wt).tolist() if wt != 0 else [0.0, 0.0, 0.0]
                 cres[f"{s}_{meth}"] = {"f_sps": fr[0], "f_sdps": fr[1], "f_cdps": fr[2], "w_tot": wt}
+            if truth_rows.shape[1] == 22:
+                same_col = truth_rows[:, 13].astype(int)
+                m2 = m & (cat_gen == 2)
+                w_same = float(np.sum(w[m2 & (same_col == 1)]))
+                w_diff = float(np.sum(w[m2 & (same_col == 0)]))
+                cres[f"{s}_same_mpi"] = {
+                    "n_same": int(np.sum(same_col[m2] == 1)),
+                    "n_diff": int(np.sum(same_col[m2] == 0)),
+                    "same_frac_w": float(w_same / (w_same + w_diff)) if (w_same + w_diff) > 0 else float("nan"),
+                }
         if all(k in labs for k in ("sps", "sdps", "dpstruth")):
             for s in ("eq2", "ge2"):
                 w_npz = np.array([nsel(labs[k].tot, c, s) for k in ("sps", "sdps", "dpstruth")], float)

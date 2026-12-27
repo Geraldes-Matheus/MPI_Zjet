@@ -17,6 +17,7 @@ Uso:
 from __future__ import annotations
 
 import argparse
+import glob
 import hashlib
 import json
 import os
@@ -33,7 +34,7 @@ import numpy as np
 from scipy.optimize import brentq, minimize, minimize_scalar
 from scipy.stats import chi2 as chi2dist, kstest
 
-from analysis.common.io.onoff_common import EDGES, NB, NJMAX
+from analysis.common.io.onoff_common import CUTS, EDGES, NB, NJMAX
 from analysis.dps_template_fit.src.closure_test import StackJobs
 from analysis.dps_template_fit.src.fit_fdps import Jobs, nsel, pval, rate_fit_joint, shape_fit, solve_chi2
 
@@ -1113,6 +1114,262 @@ def _sha256_file(path: str) -> str:
     return h.hexdigest()
 
 
+def extract_real_diff_mpi_shape(
+    truth_dir: Optional[str],
+    cut: str,
+    sel: str = "eq2",
+    obs: Sequence[str] = ("dptrel", "ds"),
+) -> Optional[np.ndarray]:
+    """Extrai forma normalizada de `diff-MPI` (cat==2 & same_mpi==0) de arquivos truth_v2 (22 col)."""
+    if not truth_dir or not os.path.isdir(truth_dir):
+        return None
+    files = sorted(glob.glob(os.path.join(truth_dir, "*.cat.txt")))
+    rows = []
+    for fp in files:
+        if fp.endswith(".prl.cat.txt") or fp.endswith(".ak4full.cat.txt") or os.path.getsize(fp) <= 40:
+            continue
+        arr = np.loadtxt(fp, ndmin=2)
+        if arr.size == 0 or arr.shape[1] != 22:
+            continue
+        m = np.isfinite(arr[:, 0]) & (np.abs(arr[:, 0]) <= 1e7)
+        if np.any(m):
+            rows.append(arr[m])
+    if not rows:
+        return None
+    R = np.vstack(rows)
+    w, ptz, nj = R[:, 0], R[:, 1], R[:, 2].astype(int)
+    cat = (R[:, 5] > 0.5).astype(int) + (R[:, 6] > 0.5).astype(int)
+    same = R[:, 13].astype(int)
+    ms = (ptz < CUTS[cut]) & ((nj == 2) if sel == "eq2" else (nj >= 2)) & (cat == 2) & (same == 0)
+    if int(np.sum(ms)) < 20:
+        return None
+    col_map = {"dptrel": 9, "ds": 10, "dphijj": 11}
+    parts = []
+    for o in obs:
+        v = R[ms, col_map[o]]
+        ws = w[ms]
+        if o == "ds":
+            ok = v >= 0.0
+            v, ws = v[ok], ws[ok]
+        h, _ = np.histogram(v, bins=EDGES[o], weights=ws)
+        h = np.maximum(h, 0.0)
+        s = float(h.sum())
+        if s <= 0:
+            return None
+        parts.append(h / s)
+    return np.concatenate(parts)
+
+
+def run_2d_rest_bias_scan(
+    labs: Dict[str, Jobs],
+    cuts: Sequence[str],
+    rng: np.random.Generator,
+    truth_dir: Optional[str] = None,
+    n_splits_grid: int = 5,
+    n_random_draws: int = 50,
+    outdir: Optional[str] = None,
+    make_plots: bool = True,
+) -> Dict[str, Any]:
+    """Scan 2D (f_DPS^true x f_rest^true) + sorteios aleatorios em ON = SPS + DPS + rest."""
+    if not all(k in labs for k in ("sps", "sdps", "sps01", "dpstruth", "mix")):
+        return {"available": False}
+
+    obs = ("dptrel", "ds")
+    sel = "eq2"
+    nb_b3 = NB // 2
+    tps_map = _synthetic_tps_shape(NB)
+    synth_vec = np.concatenate([tps_map[o] for o in obs])
+    j_tr = labs["sps"].J
+
+    f_dps_grid = (0.10, 0.20, 0.30, 0.40, 0.50)
+    f_rest_grid = (0.00, 0.005, 0.01, 0.02, 0.05, 0.10)
+
+    out: Dict[str, Any] = {
+        "available": True,
+        "f_dps_grid": list(f_dps_grid),
+        "f_rest_grid": list(f_rest_grid),
+        "n_splits_grid": int(n_splits_grid),
+        "n_random_draws": int(n_random_draws),
+        "by_cut": {},
+        "plots": [],
+    }
+
+    for cut in cuts:
+        nd_mc = nsel(labs["dpstruth"].tot, cut, sel)
+        ns1_mc = nsel(labs["sdps"].tot, cut, sel)
+        alpha_mc = float(ns1_mc / (nd_mc + ns1_mc)) if (nd_mc + ns1_mc) > 0 else 0.15
+
+        proxies: Dict[str, np.ndarray] = {"proxy_R1_synth_tps": synth_vec}
+        real_vec = extract_real_diff_mpi_shape(truth_dir, cut, sel=sel, obs=obs)
+        if real_vec is not None:
+            proxies["proxy_R1_real_diffMPI"] = real_vec
+
+        cut_res: Dict[str, Any] = {}
+        for pname, rest_vec in proxies.items():
+            # 1) Grade 2D deterministica
+            grid_rows = []
+            for fd in f_dps_grid:
+                fs = fd * (alpha_mc / max(1.0 - alpha_mc, 1e-6))
+                for fr in f_rest_grid:
+                    if fd + fs + fr >= 0.92:
+                        continue
+                    g_b_arr, g_r_arr, g_a_arr = [], [], []
+                    for _ in range(max(1, int(n_splits_grid))):
+                        p_tr = rng.permutation(j_tr)
+                        tr_a, tr_b = p_tr[: j_tr // 2], p_tr[j_tr // 2 :]
+                        p_mx = rng.permutation(labs["mix"].J)
+                        mx_a_i, mx_b_i = p_mx[: labs["mix"].J // 2], p_mx[labs["mix"].J // 2 :]
+
+                        sps_a = StackJobs({k: v[tr_a] for k, v in labs["sps"].stk.items()})
+                        sps_b = StackJobs({k: v[tr_b] for k, v in labs["sps"].stk.items()})
+                        sdps_a = StackJobs({k: v[tr_a] for k, v in labs["sdps"].stk.items()})
+                        sdps_b = StackJobs({k: v[tr_b] for k, v in labs["sdps"].stk.items()})
+                        s01_a = StackJobs({k: v[tr_a] for k, v in labs["sps01"].stk.items()})
+                        mx_a = StackJobs({k: v[mx_a_i] for k, v in labs["mix"].stk.items()})
+                        mx_b = StackJobs({k: v[mx_b_i] for k, v in labs["mix"].stk.items()})
+
+                        try:
+                            pon_b, seff_t, f0_b, info = build_pseudo_on_v2(
+                                sps_b, mx_b, cut, sel, f_cdps=fd, sdps_b=sdps_b, f_sdps=fs,
+                                bg_is_sps_from_on=True, rest_shape_d=rest_vec, f_rest=fr, obs_for_rest=obs,
+                            )
+                        except ValueError:
+                            continue
+                        ps0_a, Ps0_jk, C00_a = _extract_shape_jk(sps_a, obs, sel, cut, rebin2=True)
+                        ps1_a, Ps1_jk, C11_a = _extract_shape_jk(sdps_a, obs, sel, cut, rebin2=True)
+                        ps01_a, _, C01s_a = _extract_shape_jk(s01_a, obs, sel, cut, rebin2=True)
+                        pm_a, _, Cm_a = _extract_shape_jk(mx_a, obs, sel, cut, rebin2=True)
+                        C01_a = _cross_cov_jk(Ps0_jk, Ps1_jk)
+                        T_a = float(nsel(mx_a.tot, cut, sel) / mx_a.tot[f"nz0_{cut}"][0])
+
+                        pon_v, _, Con_v = _extract_shape_jk(pon_b, obs, sel, cut, rebin2=True)
+                        keep = _keep_indices([pon_v, ps0_a, ps1_a, pm_a], nb_b3)
+                        fitA = fit_model_0_or_a(pon_v, Con_v, ps01_a, C01s_a, pm_a, Cm_a, keep, f0_b, T_a, info["r_on_pseudo"])
+                        fitB = fit_model_b(pon_v, Con_v, ps0_a, C00_a, ps1_a, C11_a, C01_a, pm_a, Cm_a, keep, f0_b, T_a, info["r_on_pseudo"], alpha_mc)
+                        fitR = fit_rate_b_direct(pon_b, sps_a, sdps_a, mx_a, obs[0], sel, cut, alpha_mc, rebin2=True)
+
+                        g_true = 1.0 / seff_t
+                        for arr_dst, sv in ((g_a_arr, fitA["sigma_eff"]), (g_b_arr, fitB["nuisance_profiled"]["rel_35pct"]["sigma_eff_cdps"]), (g_r_arr, fitR["sigma_eff_cdps"])):
+                            gv = (1.0 / sv) if (np.isfinite(sv) and sv > 0) else 0.0
+                            arr_dst.append((gv / g_true - 1.0) * 100.0)
+
+                    if g_r_arr:
+                        grid_rows.append({
+                            "f_dps_true": fd,
+                            "f_rest_true": fr,
+                            "rateB_g_bias_med_pct": float(np.median(g_r_arr)),
+                            "modelB_g_bias_med_pct": float(np.median(g_b_arr)),
+                            "modelA_g_bias_med_pct": float(np.median(g_a_arr)),
+                        })
+
+            # 2) Sorteios aleatorios (f_DPS, f_rest) para medir sensibilidade linear d(bias_g%)/d(f_rest%)
+            rand_draws = []
+            for _ in range(max(0, int(n_random_draws))):
+                fd = float(rng.uniform(0.10, 0.55))
+                fs = fd * (alpha_mc / max(1.0 - alpha_mc, 1e-6))
+                fr = float(rng.uniform(0.00, 0.10))
+                if fd + fs + fr >= 0.92:
+                    continue
+                p_tr = rng.permutation(j_tr)
+                tr_a, tr_b = p_tr[: j_tr // 2], p_tr[j_tr // 2 :]
+                p_mx = rng.permutation(labs["mix"].J)
+                mx_a_i, mx_b_i = p_mx[: labs["mix"].J // 2], p_mx[labs["mix"].J // 2 :]
+
+                sps_a = StackJobs({k: v[tr_a] for k, v in labs["sps"].stk.items()})
+                sps_b = StackJobs({k: v[tr_b] for k, v in labs["sps"].stk.items()})
+                sdps_a = StackJobs({k: v[tr_a] for k, v in labs["sdps"].stk.items()})
+                sdps_b = StackJobs({k: v[tr_b] for k, v in labs["sdps"].stk.items()})
+                s01_a = StackJobs({k: v[tr_a] for k, v in labs["sps01"].stk.items()})
+                mx_a = StackJobs({k: v[mx_a_i] for k, v in labs["mix"].stk.items()})
+                mx_b = StackJobs({k: v[mx_b_i] for k, v in labs["mix"].stk.items()})
+
+                try:
+                    pon_b, seff_t, f0_b, info = build_pseudo_on_v2(
+                        sps_b, mx_b, cut, sel, f_cdps=fd, sdps_b=sdps_b, f_sdps=fs,
+                        bg_is_sps_from_on=True, rest_shape_d=rest_vec, f_rest=fr, obs_for_rest=obs,
+                    )
+                except ValueError:
+                    continue
+                ps0_a, Ps0_jk, C00_a = _extract_shape_jk(sps_a, obs, sel, cut, rebin2=True)
+                ps1_a, Ps1_jk, C11_a = _extract_shape_jk(sdps_a, obs, sel, cut, rebin2=True)
+                ps01_a, _, C01s_a = _extract_shape_jk(s01_a, obs, sel, cut, rebin2=True)
+                pm_a, _, Cm_a = _extract_shape_jk(mx_a, obs, sel, cut, rebin2=True)
+                C01_a = _cross_cov_jk(Ps0_jk, Ps1_jk)
+                T_a = float(nsel(mx_a.tot, cut, sel) / mx_a.tot[f"nz0_{cut}"][0])
+
+                pon_v, _, Con_v = _extract_shape_jk(pon_b, obs, sel, cut, rebin2=True)
+                keep = _keep_indices([pon_v, ps0_a, ps1_a, pm_a], nb_b3)
+                fitA = fit_model_0_or_a(pon_v, Con_v, ps01_a, C01s_a, pm_a, Cm_a, keep, f0_b, T_a, info["r_on_pseudo"])
+                fitB = fit_model_b(pon_v, Con_v, ps0_a, C00_a, ps1_a, C11_a, C01_a, pm_a, Cm_a, keep, f0_b, T_a, info["r_on_pseudo"], alpha_mc)
+                fitR = fit_rate_b_direct(pon_b, sps_a, sdps_a, mx_a, obs[0], sel, cut, alpha_mc, rebin2=True)
+
+                g_true = 1.0 / seff_t
+                sR, sB, sA = fitR["sigma_eff_cdps"], fitB["nuisance_profiled"]["rel_35pct"]["sigma_eff_cdps"], fitA["sigma_eff"]
+                gR = (1.0 / sR) if (np.isfinite(sR) and sR > 0) else 0.0
+                gB = (1.0 / sB) if (np.isfinite(sB) and sB > 0) else 0.0
+                gA = (1.0 / sA) if (np.isfinite(sA) and sA > 0) else 0.0
+                rand_draws.append({
+                    "f_dps_true": fd,
+                    "f_rest_true": fr,
+                    "rateB_g_bias_pct": (gR / g_true - 1.0) * 100.0,
+                    "modelB_g_bias_pct": (gB / g_true - 1.0) * 100.0,
+                    "modelA_g_bias_pct": (gA / g_true - 1.0) * 100.0,
+                })
+
+            slopes = {}
+            if len(rand_draws) >= 5:
+                xs_pct = np.array([r["f_rest_true"] * 100.0 for r in rand_draws])
+                for key in ("rateB_g_bias_pct", "modelB_g_bias_pct", "modelA_g_bias_pct"):
+                    ys = np.array([r[key] for r in rand_draws])
+                    sl, ic = np.polyfit(xs_pct, ys, 1)
+                    slopes[key] = {"slope_per_1pct_rest": float(sl), "intercept_pct": float(ic)}
+
+            cut_res[pname] = {"grid_2d": grid_rows, "random_draws": rand_draws, "linear_sensitivity": slopes}
+
+            if outdir and make_plots and grid_rows:
+                import matplotlib
+                matplotlib.use("Agg")
+                import matplotlib.pyplot as plt
+
+                os.makedirs(outdir, exist_ok=True)
+                fds_u = sorted({r["f_dps_true"] for r in grid_rows})
+                frs_u = sorted({r["f_rest_true"] for r in grid_rows})
+                fig, axes = plt.subplots(1, 2, figsize=(11.2, 4.4), constrained_layout=True)
+                for ax, mkey, title in (
+                    (axes[0], "rateB_g_bias_med_pct", "rate_B (taxa+forma)"),
+                    (axes[1], "modelB_g_bias_med_pct", "Modelo B (p35, forma)"),
+                ):
+                    mat = np.full((len(frs_u), len(fds_u)), np.nan)
+                    for r in grid_rows:
+                        mat[frs_u.index(r["f_rest_true"]), fds_u.index(r["f_dps_true"])] = r[mkey]
+                    im = ax.imshow(mat, origin="lower", aspect="auto", cmap="RdBu_r", vmin=-25, vmax=25)
+                    ax.set_xticks(range(len(fds_u)))
+                    ax.set_xticklabels([f"{x:.2f}" for x in fds_u])
+                    ax.set_yticks(range(len(frs_u)))
+                    ax.set_yticklabels([f"{y * 100:.1f}%" for y in frs_u])
+                    ax.set_xlabel(r"$f_{\mathrm{DPS}}^{\mathrm{true}}$")
+                    ax.set_ylabel(r"$f_{\mathrm{rest}}^{\mathrm{true}}$")
+                    ax.set_title(f"{title} [{cut}, {pname}]")
+                    for yi in range(len(frs_u)):
+                        for xi in range(len(fds_u)):
+                            if np.isfinite(mat[yi, xi]):
+                                ax.text(xi, yi, f"{mat[yi, xi]:+.1f}", ha="center", va="center", fontsize=7.5)
+                    fig.colorbar(im, ax=ax, label=r"Viés mediano em $g$ [%]")
+                for ext in ("png", "pdf"):
+                    p = os.path.join(outdir, f"rest_2d_bias_heatmap_{cut}_{pname}.{ext}")
+                    fig.savefig(p, dpi=140)
+                    out["plots"].append(p)
+                plt.close(fig)
+
+        out["by_cut"][cut] = cut_res
+
+    if outdir:
+        os.makedirs(outdir, exist_ok=True)
+        with open(os.path.join(outdir, "rest_2d_bias_scan.json"), "w", encoding="utf-8") as fh:
+            json.dump(out, fh, indent=2, default=float)
+    return out
+
+
 def run_wave1_models_and_injections(
     npz_path: str,
     outdir: str,
@@ -1122,6 +1379,10 @@ def run_wave1_models_and_injections(
     n_splits_b3: int = 10,
     n_toys: int = 500,
     seed: int = 20260402,
+    truth_dir: Optional[str] = None,
+    only_rest_2d: bool = False,
+    n_rest_draws: int = 50,
+    make_plots: bool = True,
 ) -> Dict[str, Any]:
     if "incl" in cuts:
         raise ValueError("PROIBIDO --cut incl quando MIX estiver ativo (z_ptz_max=45 trunca incl).")
@@ -1133,6 +1394,14 @@ def run_wave1_models_and_injections(
         raise KeyError("npz precisa conter pelo menos 'on' e 'mix'")
 
     rng = np.random.default_rng(np.random.SeedSequence(seed))
+    if only_rest_2d:
+        res_2d = run_2d_rest_bias_scan(
+            labs, cuts, rng, truth_dir=truth_dir,
+            n_splits_grid=5, n_random_draws=n_rest_draws, outdir=outdir, make_plots=make_plots,
+        )
+        print(f"Scan 2D + {n_rest_draws} sorteios ON=SPS+DPS+rest salvos em: {outdir}/rest_2d_bias_scan.json")
+        return {"rest_2d_bias_scan": res_2d}
+
     b1 = _run_block1_real_on(labs, cuts, sels)
     b2 = _run_block2_stat_closure(labs, cuts, sels, n_splits=n_splits, n_toys=n_toys, rng=rng)
     b3 = _run_block3_physical_injections(labs, cuts, rng=rng, n_splits_b3=n_splits_b3)
@@ -1177,12 +1446,16 @@ def main() -> None:
     ap.add_argument("--n-toys", type=int, default=500)
     ap.add_argument("--seed", type=int, default=20260402)
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--only-rest-2d", action="store_true")
+    ap.add_argument("--n-rest-draws", type=int, default=50)
     ap.add_argument("--no-plots", action="store_true")
     ap.add_argument("--outdir", default="results/campaigns/campaign_009_model_validation/models_injections")
     args = ap.parse_args()
     run_wave1_models_and_injections(
         args.npz, args.outdir, cuts=args.cuts, sels=args.sels,
         n_splits=args.n_splits, n_splits_b3=args.n_splits_b3, n_toys=args.n_toys, seed=args.seed,
+        truth_dir=args.truth_dir, only_rest_2d=args.only_rest_2d,
+        n_rest_draws=args.n_rest_draws, make_plots=(not args.no_plots),
     )
 
 

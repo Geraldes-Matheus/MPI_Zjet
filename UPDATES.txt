@@ -582,3 +582,29 @@ Arquivos modificados:
   - [editado] .agents/agents/{hep-coordinator,condor-ops-engineer,dps-stats-analyst,event-mixing-specialist,mc-generator-engineer,qa-physics-auditor}.md (ignorados pelo Git)
   - [editado] docs/agent_context/PROJECT_OVERVIEW.md
   - [editado] UPDATES.txt
+
+[update031] - 2026-12-27
+Resumo:
+  Fechamento da Campanha 009 (Onda 1 + Onda 2A/2B com 20M truth_v2 via partonSystems):
+  - `fit_fdps.py`: corrigido denominador `truth` (`sdps` incluido) e erro jackknife.
+  - Criados `wave1_diagnostics_plots.py`, `wave1_truth_scan_and_clf.py` (suporte 12/22 col
+    + 3 ramos + 6 novos angulos), `wave1_models_and_injections.py` (IRLS anti-Peelle,
+    `rate_B` com `Cov(r_sps, p_sdps)` exata, Modelo C `[RED]` acoplado a `N_eff`, Bloco 3
+    pareado `NB=5` e scan 2D + sorteios aleatorios `ON = SPS + DPS + rest`) e
+    `wave1_pythia_origin_dump.cc`.
+  - Criado `truth_v2` isolado (`shower_minnlo_cp5_truth_v2.cc`, `sps_to_npz.py` 22 col,
+    `submit_minnlo_cp5_truth_v2.sub`): `1000/1000` jobs (`20M`, `156 MB` EOS) validados.
+  - Resultado definitivo `40M ON + 74 MIX + 20M truth_v2`: `rate_B` = `16.69-18.56 mb`
+    (`cz2..cz20`, `p=0.28-0.77`) vs Verdade `16.80-17.74 mb`; Bloco 3 `<2%` em `cz5..cz20`.
+  - Criados `results/campaigns/campaign_009_model_validation/{metadata.json,summary.md}`,
+    atualizados `PROJECT_STATUS.md`, `CONTEXT.txt` e Trello (`[SYST]`).
+Arquivos criados/modificados:
+  - [criado]  analysis/dps_template_fit/src/wave1_{diagnostics_plots,truth_scan_and_clf,models_and_injections}.py
+  - [criado]  mc_generation/validation/wave1_pythia_origin_dump.cc
+  - [criado]  mc_generation/pythia8/src/shower_minnlo_cp5_truth_v2.cc
+  - [criado]  mc_generation/powheg/{scripts/run_minnlo_pythia_cp5_truth_v2.sh,condor/submit_minnlo_cp5_truth_v2.sub}
+  - [criado]  tests/unit/test_wave1_validation_suite.py
+  - [criado]  results/campaigns/campaign_009_model_validation/{metadata.json,summary.md}
+  - [editado] analysis/dps_template_fit/src/fit_fdps.py, mc_generation/pythia8/{src/sps_to_npz.py,scripts/compile_shower_minnlo_cp5.sh}
+  - [editado] docs/{statistical_methods,physics_definitions,reproducibility}.md
+  - [editado] PROJECT_STATUS.md, UPDATES.txt, CONTEXT.txt
