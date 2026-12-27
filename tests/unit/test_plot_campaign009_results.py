@@ -9,8 +9,10 @@ import tempfile
 import unittest
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
-if str(_REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(_REPO_ROOT))
+_UNIT_DIR = Path(__file__).resolve().parent
+for _p in (str(_REPO_ROOT), str(_UNIT_DIR)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 import numpy as np
 
@@ -20,7 +22,7 @@ from analysis.dps_template_fit.src.plot_campaign009_results import (
     plot_obs_fthr_variation,
 )
 from analysis.dps_template_fit.src.wave1_models_and_injections import run_wave1_models_and_injections
-from tests.unit.test_wave1_validation_suite import _make_synthetic_truth_dir, _make_synthetic_wave1_npz
+from test_wave1_validation_suite import _make_synthetic_truth_dir, _make_synthetic_wave1_npz
 
 
 class TestPlotCampaign009Results(unittest.TestCase):
