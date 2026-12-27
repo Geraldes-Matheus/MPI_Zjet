@@ -611,9 +611,24 @@ def build_pseudo_on_v2(
     # Sinal MIX ou dpstruth
     sig_blk = dpt_blk if (use_dpstruth_signal and dpt_blk is not None) else mix_blk
     sig_tot_sel = float(nsel(sig_blk.tot, cut, sel))
-    scale_sig = add_cdps_tot / max(sig_tot_sel, 1e-300)
+    if add_cdps_tot > 0.0:
+        if sig_tot_sel <= 0.0:
+            raise ValueError(f"Template cDPS com soma <= 0 na Metade B ({cut}, {sel}): {sig_tot_sel}")
+        scale_sig = add_cdps_tot / sig_tot_sel
+        if not np.isfinite(scale_sig) or scale_sig > 1e12:
+            raise ValueError(f"scale_sig invalido na Metade B ({cut}, {sel}): {scale_sig}")
+    else:
+        scale_sig = 0.0
 
-    scale_sdps = (add_sdps_tot / max(float(nsel(sdps_blk.tot, cut, sel)), 1e-300)) if (sdps_blk is not None and add_sdps_tot > 0) else 0.0
+    if sdps_blk is not None and add_sdps_tot > 0.0:
+        sdps_tot_sel = float(nsel(sdps_blk.tot, cut, sel))
+        if sdps_tot_sel <= 0.0:
+            raise ValueError(f"Template sDPS com soma <= 0 na Metade B ({cut}, {sel}): {sdps_tot_sel}")
+        scale_sdps = add_sdps_tot / sdps_tot_sel
+        if not np.isfinite(scale_sdps) or scale_sdps > 1e12:
+            raise ValueError(f"scale_sdps invalido na Metade B ({cut}, {sel}): {scale_sdps}")
+    else:
+        scale_sdps = 0.0
 
     # Interpolacao Proxy R3 (beta * OFF + (1 - beta) * sps) mantendo r_bg total
     stk: Dict[str, np.ndarray] = {}
@@ -1062,19 +1077,25 @@ def _run_block3_physical_injections(
                 except ValueError:
                     continue
 
-            pon_r2, seff_r2, f0_r2, info_r2 = build_pseudo_on_v2(
-                sps_b, mx_b, cut, sel, f_cdps=f_cdps_nom, sdps_b=sdps_b, f_sdps=f_sdps_nom,
-                bg_is_sps_from_on=True, dpstruth_b=dpt_b, use_dpstruth_signal=True,
-            )
-            r2_acc.append(_eval_pseudo(pon_r2, seff_r2, f0_r2, info_r2["r_on_pseudo"]))
+            try:
+                pon_r2, seff_r2, f0_r2, info_r2 = build_pseudo_on_v2(
+                    sps_b, mx_b, cut, sel, f_cdps=f_cdps_nom, sdps_b=sdps_b, f_sdps=f_sdps_nom,
+                    bg_is_sps_from_on=True, dpstruth_b=dpt_b, use_dpstruth_signal=True,
+                )
+                r2_acc.append(_eval_pseudo(pon_r2, seff_r2, f0_r2, info_r2["r_on_pseudo"]))
+            except ValueError:
+                continue
 
             if off_b is not None:
                 for beta in r3_acc:
-                    pon_r3, seff_r3, f0_r3, info_r3 = build_pseudo_on_v2(
-                        sps_b, mx_b, cut, sel, f_cdps=f_cdps_nom, sdps_b=sdps_b, f_sdps=f_sdps_nom,
-                        bg_is_sps_from_on=True, beta_off_mix=beta, off_b=off_b,
-                    )
-                    r3_acc[beta].append(_eval_pseudo(pon_r3, seff_r3, f0_r3, info_r3["r_on_pseudo"]))
+                    try:
+                        pon_r3, seff_r3, f0_r3, info_r3 = build_pseudo_on_v2(
+                            sps_b, mx_b, cut, sel, f_cdps=f_cdps_nom, sdps_b=sdps_b, f_sdps=f_sdps_nom,
+                            bg_is_sps_from_on=True, beta_off_mix=beta, off_b=off_b,
+                        )
+                        r3_acc[beta].append(_eval_pseudo(pon_r3, seff_r3, f0_r3, info_r3["r_on_pseudo"]))
+                    except ValueError:
+                        continue
 
         seff_scan = []
         for seff_target, recs in scan_acc.items():
