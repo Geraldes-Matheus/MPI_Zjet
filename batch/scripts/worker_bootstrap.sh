@@ -26,3 +26,21 @@ if [ -r "$LCG_SETUP" ] && [ -z "${LCG_VIEW_LOADED:-}" ]; then
 fi
 
 export PYTHONPATH="${PWD}${PYTHONPATH:+:${PYTHONPATH}}${PYTHON_LIBS:+:${PYTHON_LIBS}}"
+
+# Copia arquivo local ($1) para diretorio de saida ($2), usando xrdcp quando destino e' EOS.
+save_output_file() {
+    local src="$1"
+    local dest_dir="$2"
+    local base
+    base="$(basename "$src")"
+    if [[ "$dest_dir" == /eos/user/* ]]; then
+        eos root://eosuser.cern.ch mkdir -p "$dest_dir" >/dev/null 2>&1 || true
+        xrdcp -f "$src" "root://eosuser.cern.ch/${dest_dir}/${base}"
+    elif [[ "$dest_dir" == /eos/cms/* ]]; then
+        eos root://eoscms.cern.ch mkdir -p "$dest_dir" >/dev/null 2>&1 || true
+        xrdcp -f "$src" "root://eoscms.cern.ch/${dest_dir}/${base}"
+    else
+        mkdir -p "$dest_dir"
+        cp -f "$src" "${dest_dir}/${base}"
+    fi
+}

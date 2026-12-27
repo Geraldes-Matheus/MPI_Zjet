@@ -20,6 +20,7 @@ from analysis.dps_template_fit.src.plot_campaign009_results import (
     plot_injection_results,
     plot_obs_cats_on_off,
     plot_obs_fthr_variation,
+    plot_rate_b_stacked_fit,
 )
 from analysis.dps_template_fit.src.wave1_models_and_injections import run_wave1_models_and_injections
 from test_wave1_validation_suite import _make_synthetic_truth_dir, _make_synthetic_wave1_npz
@@ -86,6 +87,23 @@ class TestPlotCampaign009Results(unittest.TestCase):
                 self.assertTrue(os.path.exists(p), f"Falta {p}")
                 self.assertGreater(os.path.getsize(p), 1000)
             self.assertGreaterEqual(len(paths), 16)
+
+    def test_family4_rate_b_stacked_fit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            npz_p = os.path.join(tmp, "m.npz")
+            out4 = os.path.join(tmp, "f4")
+            _make_synthetic_wave1_npz(npz_p, n_on=20, n_mix=20, n_truth=20)
+            paths = plot_rate_b_stacked_fit(npz_p, out4, cuts=("cz2", "cz20"), sel="eq2", obs="dptrel")
+            self.assertEqual(len(paths), 6)  # 2 cuts + 1 panel * 2 ext
+            for fn in (
+                "rateB_fit_dptrel_eq2_cz2.png",
+                "rateB_fit_dptrel_eq2_cz20.pdf",
+                "rateB_fit_dptrel_eq2_panel_2cuts.png",
+                "rateB_fit_summary.json",
+            ):
+                p = os.path.join(out4, fn)
+                self.assertTrue(os.path.exists(p), f"Falta {p}")
+                self.assertGreater(os.path.getsize(p), 500)
 
 
 if __name__ == "__main__":

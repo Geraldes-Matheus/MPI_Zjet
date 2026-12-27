@@ -66,8 +66,7 @@ if [ ! -f "$OUT_PREFIX" ]; then
     echo "ERRO: $OUT_PREFIX nao gerado"
     exit 1
 fi
-mkdir -p "$OUT_PARTIAL"
-cp "$OUT_PREFIX" "$OUT_PARTIAL/$OUT_PREFIX"
+save_output_file "$OUT_PREFIX" "$OUT_PARTIAL"
 echo "Salvo em $OUT_PARTIAL/$OUT_PREFIX"
 
 rm -f "$HEPMC_LOCAL" "${HEPMC_LOCAL}.xsec.json" "${HEPMC_LOCAL}.mix.json" "$OUT_PREFIX"

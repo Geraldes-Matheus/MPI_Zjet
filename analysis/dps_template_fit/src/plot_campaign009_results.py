@@ -27,7 +27,8 @@ import numpy as np
 
 from analysis.common.io.onoff_common import CUTS, EDGES, NB
 from analysis.common.plotting.style import PAPER_DPI
-from analysis.dps_template_fit.src.fit_fdps import Jobs
+from analysis.dps_template_fit.src.fit_fdps import Jobs, nsel, sig_from_g
+from analysis.dps_template_fit.src.wave1_models_and_injections import fit_rate_b_direct
 from analysis.dps_template_fit.src.wave1_truth_scan_and_clf import BRANCH_SUFFIX, load_truth_jobs
 
 OBS_META: Dict[str, Dict[str, Any]] = {
@@ -569,11 +570,14 @@ def plot_injection_results(
                     ehs.append(eh)
                 return np.array(ys, float), np.array(els, float), np.array(ehs, float)
 
-            y_rb, el_rb, eh_rb = _extract_series(lambda c: (
-                fits.get(f"{c}_{sel}_dptrel", {}).get("model_B_rate_direct", {}).get("sigma_eff_cdps", np.nan),
-                fits.get(f"{c}_{sel}_dptrel", {}).get("model_B_rate_direct", {}).get("err_low", 0.0) or 0.0,
-                fits.get(f"{c}_{sel}_dptrel", {}).get("model_B_rate_direct", {}).get("err_high", 0.0) or 0.0,
-            ))
+            def _rb_err(c: str) -> Tuple[float, float, float]:
+                rb = fits.get(f"{c}_{sel}_dptrel", {}).get("model_B_rate_direct", {})
+                if "g" in rb and rb.get("g", 0.0) > 0:
+                    s_val, el_s, eh_s = sig_from_g(rb["g"], rb.get("el"), rb.get("eh"))
+                    return float(s_val), float(el_s or 0.0), float(eh_s or 0.0)
+                return float(rb.get("sigma_eff_cdps", np.nan)), 0.0, 0.0
+
+            y_rb, el_rb, eh_rb = _extract_series(_rb_err)
             y_mb, _, _ = _extract_series(lambda c: (
                 fits.get(f"{c}_{sel}_dptrel+ds", {}).get("model_B", {}).get("nuisance_profiled", {}).get("rel_35pct", {}).get("sigma_eff_cdps", np.nan), 0.0, 0.0
             ))
@@ -789,6 +793,169 @@ def plot_injection_results(
     return saved
 
 
+# ==============================================================================
+# Familia 4: Histograma empilhado do ajuste nominal rate_B (SPS + sDPS + MIX)
+# ==============================================================================
+def plot_rate_b_stacked_fit(
+    npz_path: str,
+    outdir: str,
+    cuts: Sequence[str] = ("cz2", "cz5", "cz10", "cz20"),
+    sel: str = "eq2",
+    obs: str = "dptrel",
+) -> List[str]:
+    """Gera plots do ajuste nominal rate_B (MPI ON vs SPS + sDPS + MIX empilhado) e salva rateB_fit_summary.json."""
+    saved: List[str] = []
+    os.makedirs(outdir, exist_ok=True)
+    with np.load(npz_path) as d:
+        req = ("on", "mix", "sps", "sdps", "dpstruth")
+        if not all(any(k.startswith(l + "__") for k in d.files) for l in req):
+            return saved
+        on_jb, mx_jb = Jobs(d, "on"), Jobs(d, "mix")
+        sp0_jb, sp1_jb, dpt_jb = Jobs(d, "sps"), Jobs(d, "sdps"), Jobs(d, "dpstruth")
+        edges = np.asarray(d[f"edge_{obs}"], float) if f"edge_{obs}" in d.files else EDGES[obs]
+
+    widths = np.diff(edges)
+    centers = 0.5 * (edges[:-1] + edges[1:])
+    meta = OBS_META[obs]
+    summary: Dict[str, Any] = {}
+    panel_cache: Dict[str, Dict[str, Any]] = {}
+
+    for cut in cuts:
+        nd_t = float(nsel(dpt_jb.tot, cut, sel))
+        ns1_t = float(nsel(sp1_jb.tot, cut, sel))
+        alpha_mc = float(ns1_t / (nd_t + ns1_t)) if (nd_t + ns1_t) > 0 else 0.15
+        rb = fit_rate_b_direct(on_jb, sp0_jb, sp1_jb, mx_jb, obs, sel, cut, alpha_mc, rebin2=False)
+        seff, el_s, eh_s = sig_from_g(rb["g"], rb["el"], rb["eh"])
+
+        # Taxas por Z em cada bin (divididas pela largura dx)
+        nz_on = float(on_jb.tot[f"nz_{cut}"][0])
+        h_on = on_jb.tot[f"h_{obs}_{sel}_{cut}"][0, 1:-1]
+        r_on_bin = h_on / (nz_on * widths)
+        if on_jb.J >= 3:
+            nz_jk = nz_on - on_jb.stk[f"nz_{cut}"][:, 0]
+            h_jk = h_on[None, :] - on_jb.stk[f"h_{obs}_{sel}_{cut}"][:, 0, 1:-1]
+            r_jk = h_jk / (nz_jk[:, None] * widths[None, :])
+            dev = r_jk - r_jk.mean(0, keepdims=True)
+            e_on_bin = np.sqrt((on_jb.J - 1.0) / on_jb.J * np.sum(dev * dev, axis=0))
+        else:
+            e_on_bin = np.sqrt(np.maximum(on_jb.tot[f"h_{obs}_{sel}_{cut}"][1, 1:-1], 0.0)) / (nz_on * widths)
+
+        nz_tr = float(sp0_jb.tot[f"nz_{cut}"][0])
+        r_sps = np.maximum(sp0_jb.tot[f"h_{obs}_{sel}_{cut}"][0, 1:-1], 0.0) / (nz_tr * widths)
+
+        f0 = float(on_jb.tot[f"nj_{cut}"][0, 0] / nz_on)
+        nz0_mx = float(mx_jb.tot[f"nz0_{cut}"][0])
+        T_v = np.maximum(mx_jb.tot[f"h_{obs}_{sel}_{cut}"][0, 1:-1], 0.0) / nz0_mx
+        T_tot = float(T_v.sum())
+        h_s1 = np.maximum(sp1_jb.tot[f"h_{obs}_{sel}_{cut}"][0, 1:-1], 0.0)
+        p_sdps = h_s1 / max(float(h_s1.sum()), 1e-30)
+
+        g_opt = float(rb["g"])
+        c_a = alpha_mc / max(1.0 - alpha_mc, 1e-6)
+        r_cdps = (g_opt * f0 * T_v) / widths
+        r_sdps = (g_opt * f0 * c_a * T_tot * p_sdps) / widths
+        r_fit = r_sps + r_sdps + r_cdps
+
+        tot_fit_rate = float(np.sum(r_fit * widths))
+        f_cdps_fit = float(np.sum(r_cdps * widths) / tot_fit_rate) if tot_fit_rate > 0 else 0.0
+        f_sdps_fit = float(np.sum(r_sdps * widths) / tot_fit_rate) if tot_fit_rate > 0 else 0.0
+
+        summary[cut] = {
+            "sigma_eff_mb": float(seff),
+            "err_low_mb": float(el_s) if el_s is not None else None,
+            "err_high_mb": float(eh_s) if eh_s is not None else None,
+            "f_cdps_fit": f_cdps_fit,
+            "f_sdps_fit": f_sdps_fit,
+            "alpha_mc": alpha_mc,
+            "chi2": float(rb["chi2"]),
+            "ndof": int(rb["ndof"]),
+            "p": float(rb["p"]),
+        }
+        panel_cache[cut] = {
+            "r_on": r_on_bin, "e_on": e_on_bin, "r_sps": r_sps, "r_sdps": r_sdps,
+            "r_cdps": r_cdps, "r_fit": r_fit, "seff": seff, "el": el_s, "eh": eh_s,
+            "f_cdps": f_cdps_fit, "chi2": rb["chi2"], "ndof": rb["ndof"], "p": rb["p"],
+        }
+
+        # Plot individual 2 paineis
+        fig, (ax, ax_r) = plt.subplots(
+            2, 1, figsize=(6.6, 5.8), sharex=True,
+            gridspec_kw={"height_ratios": [2.7, 1.0], "hspace": 0.06},
+        )
+        y1 = np.append(r_sps, r_sps[-1])
+        y2 = np.append(r_sps + r_sdps, (r_sps + r_sdps)[-1])
+        y3 = np.append(r_fit, r_fit[-1])
+        ax.fill_between(edges, 0.0, y1, step="post", color="#8da0cb", alpha=0.75, label="SPS (cat=0)")
+        ax.fill_between(edges, y1, y2, step="post", color="#fc8d62", alpha=0.80, label="sDPS (cat=1)")
+        ax.fill_between(edges, y2, y3, step="post", color="#66c2a5", alpha=0.80, label="cDPS / Event Mixing")
+        ax.step(edges, y3, where="post", color="#1b4f72", lw=2.0, label="Ajuste total (rate_B)")
+        ax.errorbar(centers, r_on_bin, yerr=e_on_bin, fmt="o", color="#111111", ms=4.8, elinewidth=1.1, capsize=0, label="MPI ON (MiNNLO CP5)")
+
+        el_txt = f"-{el_s:.2f}" if el_s is not None else "-?"
+        eh_txt = f"+{eh_s:.2f}" if eh_s is not None else "+?"
+        info_txt = (
+            rf"$\sigma_{{\mathrm{{eff}}}}^{{\mathrm{{cDPS}}}} = {seff:.2f}^{{{eh_txt}}}_{{{el_txt}}}\ \mathrm{{mb}}$ (stat)" + "\n"
+            rf"$f_{{\mathrm{{cDPS}}}} = {100*f_cdps_fit:.1f}\%$, $f_{{\mathrm{{sDPS}}}} = {100*f_sdps_fit:.1f}\%$" + "\n"
+            rf"$\chi^2/\mathrm{{ndof}} = {rb['chi2']:.1f}/{rb['ndof']}$, $p = {rb['p']:.2f}$"
+        )
+        ax.text(0.04, 0.94, info_txt, transform=ax.transAxes, va="top", fontsize=9.0,
+                bbox={"boxstyle": "round,pad=0.35", "fc": "white", "ec": "0.75", "alpha": 0.92})
+        ax.set_ylabel(r"$(1/N_Z)\,\mathrm{d}N/\mathrm{d}x$", fontsize=11)
+        ax.set_title(f"Ajuste rate_B — {meta['label']} — {CUT_LABELS.get(cut, cut)} ({sel})", fontsize=11.5)
+        ax.set_ylim(0.0, max(float(np.max(r_on_bin + e_on_bin)), float(np.max(r_fit))) * 1.32)
+        ax.legend(frameon=False, fontsize=8.5, loc="upper right")
+        _style_axes(ax)
+
+        with np.errstate(divide="ignore", invalid="ignore"):
+            rat = np.where(r_fit > 0, r_on_bin / r_fit, np.nan)
+            erat = np.where(r_fit > 0, e_on_bin / r_fit, np.nan)
+        ax_r.axhline(1.0, color="0.3", ls="--", lw=0.9)
+        ok = np.isfinite(rat)
+        ax_r.errorbar(centers[ok], rat[ok], yerr=erat[ok], fmt="o", color="#111111", ms=4.2, elinewidth=1.0, capsize=0)
+        ax_r.set_xlabel(meta["label"], fontsize=11)
+        ax_r.set_ylabel("ON / Fit", fontsize=10)
+        ax_r.set_xlim(meta["xlim"])
+        ax_r.set_ylim(0.75, 1.25)
+        _style_axes(ax_r)
+        saved.extend(_save_fig(fig, outdir, f"rateB_fit_{obs}_{sel}_{cut}"))
+
+    # Painel 2x2 com os 4 cortes
+    if len(cuts) >= 2:
+        ncols = 2
+        nrows = (len(cuts) + 1) // 2
+        fig, axes = plt.subplots(nrows, ncols, figsize=(11.4, 4.4 * nrows), sharex=True, constrained_layout=True)
+        axes_flat = np.atleast_1d(axes).ravel()
+        for idx_c, (ax, cut) in enumerate(zip(axes_flat, cuts)):
+            pc = panel_cache[cut]
+            y1 = np.append(pc["r_sps"], pc["r_sps"][-1])
+            y2 = np.append(pc["r_sps"] + pc["r_sdps"], (pc["r_sps"] + pc["r_sdps"])[-1])
+            y3 = np.append(pc["r_fit"], pc["r_fit"][-1])
+            ax.fill_between(edges, 0.0, y1, step="post", color="#8da0cb", alpha=0.75, label="SPS (cat=0)" if idx_c == 0 else None)
+            ax.fill_between(edges, y1, y2, step="post", color="#fc8d62", alpha=0.80, label="sDPS (cat=1)" if idx_c == 0 else None)
+            ax.fill_between(edges, y2, y3, step="post", color="#66c2a5", alpha=0.80, label="cDPS / MIX" if idx_c == 0 else None)
+            ax.step(edges, y3, where="post", color="#1b4f72", lw=1.9, label="Ajuste rate_B" if idx_c == 0 else None)
+            ax.errorbar(centers, pc["r_on"], yerr=pc["e_on"], fmt="o", color="#111111", ms=4.2, elinewidth=1.0, capsize=0, label="MPI ON" if idx_c == 0 else None)
+            el_t = f"-{pc['el']:.2f}" if pc["el"] is not None else "-?"
+            eh_t = f"+{pc['eh']:.2f}" if pc["eh"] is not None else "+?"
+            ax.text(0.04, 0.93, rf"$\sigma_{{\mathrm{{eff}}}}={pc['seff']:.2f}^{{{eh_t}}}_{{{el_t}}}\,\mathrm{{mb}}$, $\chi^2/\nu={pc['chi2']:.1f}/{pc['ndof']}$, $p={pc['p']:.2f}$",
+                    transform=ax.transAxes, va="top", fontsize=8.4, bbox={"boxstyle": "round,pad=0.25", "fc": "white", "ec": "0.8", "alpha": 0.9})
+            ax.set_title(f"{CUT_LABELS.get(cut, cut)} ({sel})", fontsize=11)
+            ax.set_ylim(0.0, max(float(np.max(pc["r_on"] + pc["e_on"])), float(np.max(pc["r_fit"]))) * 1.28)
+            ax.set_xlim(meta["xlim"])
+            _style_axes(ax)
+            if idx_c == 0:
+                ax.legend(frameon=False, fontsize=8.2, loc="upper right")
+        for ax in axes_flat[-ncols:]:
+            ax.set_xlabel(meta["label"], fontsize=10.5)
+        for ax in axes_flat[::ncols]:
+            ax.set_ylabel(r"$(1/N_Z)\,\mathrm{d}N/\mathrm{d}x$", fontsize=10.5)
+        saved.extend(_save_fig(fig, outdir, f"rateB_fit_{obs}_{sel}_panel_{len(cuts)}cuts"))
+
+    with open(os.path.join(outdir, "rateB_fit_summary.json"), "w", encoding="utf-8") as fh:
+        json.dump(summary, fh, indent=2)
+    return saved
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Plots de publicacao/dissertacao da Campanha 009")
     ap.add_argument("--npz", default=None, help="Arquivo merged_v2_*.npz com on, off, mix, sps, sdps, dpstruth")
@@ -804,12 +971,16 @@ def main() -> None:
     args = ap.parse_args()
 
     os.makedirs(args.outdir, exist_ok=True)
-    manifest: Dict[str, List[str]] = {"family1_obs_cats": [], "family2_fthr": [], "family3_injections": []}
+    manifest: Dict[str, List[str]] = {"family1_obs_cats": [], "family2_fthr": [], "family3_injections": [], "family4_rateB_fit": []}
 
     if args.npz:
         manifest["family1_obs_cats"] = plot_obs_cats_on_off(
             args.npz, os.path.join(args.outdir, "1_obs_cats_on_off"),
             cuts=args.cuts_obs, sel=args.sel,
+        )
+        manifest["family4_rateB_fit"] = plot_rate_b_stacked_fit(
+            args.npz, os.path.join(args.outdir, "4_rateB_fit"),
+            cuts=args.cuts_inj, sel=args.sel,
         )
     if args.truth_dir:
         manifest["family2_fthr"] = plot_obs_fthr_variation(

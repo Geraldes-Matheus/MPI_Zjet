@@ -48,3 +48,4 @@ environment/
 *.npz
 .ipynb_checkpoints/
 *.bak*
+batch/lists/*.txt

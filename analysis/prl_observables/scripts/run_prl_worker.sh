@@ -37,8 +37,7 @@ xrdcp -f "root://eoscms.cern.ch/${HEPMC_EOS}" "$HEPMC_LOCAL"
 python3 -m analysis.prl_observables.src.ana_zjets_PRL_worker "$HEPMC_LOCAL" "$MPI_LABEL" "$JOB_TAG"
 
 [ -f "$OUT_PREFIX" ] || { echo "ERRO: $OUT_PREFIX nao gerado"; exit 1; }
-mkdir -p "$OUT_DIR"
-cp "$OUT_PREFIX" "$OUT_DIR/$OUT_PREFIX"
+save_output_file "$OUT_PREFIX" "$OUT_DIR"
 echo "Salvo em $OUT_DIR/$OUT_PREFIX"
 
 rm -f "$HEPMC_LOCAL" "$OUT_PREFIX"

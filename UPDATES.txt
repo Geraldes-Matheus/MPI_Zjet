@@ -627,3 +627,25 @@ Arquivos modificados:
   - [editado] tests/unit/test_wave1_validation_suite.py
   - [editado] results/campaigns/campaign_009_model_validation/{metadata.json,summary.md}
   - [editado] PROJECT_STATUS.md, UPDATES.txt, CONTEXT.txt
+
+[update033] - 2026-12-27
+Resumo:
+  Organizacao `legacy/`, roteamento de saidas para EOS pessoal e plot empilhado do `rate_B`:
+  - Arquivados em `legacy/` os codigos, scripts, testes e resultados antigos ja
+    substituidos (`analysis/{MC,mix,test}`, `mc_generation/test`, `results/{figures,tables}`,
+    `tests/{pureDPS,npz,shower_zjets_prd_sts1.cc}`, `powheg.input` e geradores LO/MinBias/SPS
+    obsoletos), movendo listas de entrada Condor para `batch/lists/` e atualizando os 7 `.sub`.
+  - Adicionada `save_output_file()` em `batch/scripts/worker_bootstrap.sh` (usando `xrdcp`
+    para `/eos/user/*` e `/eos/cms/*`), atualizados os 6 wrappers Condor e os modelos
+    `config/cern.env.example` / `config/condor_paths.inc.example` para `OUTPUT_BASE` no
+    EOS pessoal (`/eos/user/<INITIAL>/<USER>/mestrado/MPI/output`), mantendo logs no AFS.
+  - Adicionado `plot_rate_b_stacked_fit()` em `plot_campaign009_results.py` (plot empilhado
+    `MPI ON` vs `SPS + sDPS + MIX` com erro estatistico exato de `rate_B`, `chi2/ndof` e `p`,
+    alem de `rateB_fit_summary.json`) e teste unitario correspondente.
+Arquivos criados/modificados/movidos:
+  - [criado]  batch/lists/README.md
+  - [movido]  legacy/{analysis_MC,analysis_mix,analysis_test,mc_generation_test,results_figures,results_tables,tests_pureDPS,tests_npz,mc_generation}/*
+  - [editado] .gitignore, legacy/README.md, UPDATES.txt
+  - [editado] config/{cern.env.example,condor_paths.inc.example}
+  - [editado] batch/scripts/worker_bootstrap.sh e 6 wrappers Condor + 7 arquivos `.sub`
+  - [editado] analysis/dps_template_fit/src/plot_campaign009_results.py, tests/unit/test_plot_campaign009_results.py

@@ -28,4 +28,4 @@ request_memory = 8000 MB
 max_retries    = 1
 on_exit_remove = (ExitBySignal == False) && (ExitCode == 0)
 
-queue filepath from $(PROJECT_BASE)/analysis/MC/src/sigma_eff_prl/files_sjet.txt
+queue filepath from $(PROJECT_BASE)/batch/lists/files_sjet.txt

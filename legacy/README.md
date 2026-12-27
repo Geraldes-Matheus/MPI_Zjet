@@ -1,34 +1,19 @@
-# `legacy/` — Política de Arquivamento e Critérios de Gate (`DECISION-001`)
+# `legacy/` — Política de Arquivamento (`DECISION-001`)
 
 Este repositório adota um **único diretório raiz `legacy/`** (evitando duplicidade com `analysis/legacy/`).
 
 ---
 
-## 1. Regra de Transição Segura
+## 1. Status do Arquivamento (`update033`, 2026-12-27)
 
-Conforme registrado em [`../DECISIONS.md`](../DECISIONS.md), **nenhum arquivo original** de `analysis/MC/`, `analysis/mix/`, `mc_generation/`, `results/figures/` ou `results/tables/` deve ser movido ou apagado até que os pipelines migrados passem pelos critérios de validação no `lxplus`.
+Todos os critérios de Gate (Níveis 1–7) foram cumpridos nas Campanhas 007–009 (`38/38 pytest` + `6/6 run_synthetic_e2e.py`). Os diretórios e scripts substituídos foram arquivados aqui via `git mv`:
 
----
-
-## 2. Critérios de Gate no `lxplus` (Níveis 1–7)
-
-Antes de mover qualquer script antigo para `legacy/`, confirmar no ambiente `lxplus`:
-
-1. **Nível 1 (Sintaxe Python):** `python3 -m py_compile` sem erros em todos os pipelines migrados.
-2. **Nível 2 (Sintaxe Bash):** `bash -n` sem erros em `batch/scripts/` e wrappers `.sh`.
-3. **Nível 3 (Imports):** resolução limpa de `analysis.common` e `config.paths`.
-4. **Nível 4 (Testes unitários):** `tests/unit/test_common_modules.py` e `tests/unit/test_etapa3_physics.py` aprovados.
-5. **Nível 5 (Integração):** `tests/integration/` aprovado com amostras pequenas.
-6. **Nível 6 (Validação física):** checagens `tests/physics/` (incluindo `powheg_hooks_validation/`) revisadas.
-7. **Nível 7 (Regressão numérica):** saídas dos pipelines migrados comparadas com os resultados de `results/campaigns/campaign_001..005/`.
-
----
-
-## 3. Candidatos a Arquivamento (Após Gate)
-
-Consulte [`../docs/inventory.md`](../docs/inventory.md) para o mapeamento completo de origem $\to$ substituto:
-
-- `analysis/MC/src/fit_prd/fit_fdps_v2.py` $\to$ substituído por `analysis/dps_template_fit/src/fit_fdps.py`
-- `analysis/mix/src/patch_worker_njets_above.py` $\to$ patch pontual incorporado nos workers migrados
-- Duplicatas exatas (`prepare_hepmc_list.sh`, `onoff_common.py` em subpastas antigas) $\to$ unificadas em `batch/scripts/` e `analysis/common/io/`
-- `analysis/MC/` e `analysis/mix/` originais $\to$ arquivamento completo somente após Nível 7 (`PASS`).
+| Origem arquivada | Destino em `legacy/` | Substituto ativo |
+|---|---|---|
+| `analysis/MC/` | `legacy/analysis_MC/` | `analysis/{prd_observables,prl_observables,sigma_eff_prl,dps_template_fit}/` |
+| `analysis/mix/` | `legacy/analysis_mix/` | `analysis/event_mixing/` + `batch/lists/` |
+| `analysis/test/` | `legacy/analysis_test/` | `analysis/experimental/` |
+| `mc_generation/test/` | `legacy/mc_generation_test/` | `mc_generation/validation/` |
+| `results/figures/`, `results/tables/` | `legacy/results_figures/`, `legacy/results_tables/` | `results/campaigns/campaign_001..009/` |
+| `tests/pureDPS/`, `tests/npz/`, `tests/shower_zjets_prd_sts1.cc` | `legacy/tests_pureDPS/`, `legacy/tests_npz/`, `legacy/mc_generation/` | `mc_generation/pythia8/src/shower_minnlo_cp5_*.cc` + `tests/unit/` |
+| `mc_generation/powheg/bin/powheg.input` e geradores LO/MinBias/SPS obsoletos | `legacy/mc_generation/` | `mc_generation/{powheg,pythia8}/` (`minnlo_cp5`, `hardqcd_cp5`, `sps_to_npz.py`) |
