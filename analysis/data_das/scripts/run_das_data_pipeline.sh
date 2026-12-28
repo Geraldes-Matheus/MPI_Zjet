@@ -22,17 +22,18 @@ K_REUSE="20"
 N_JOBS="16"
 DRY_RUN=0
 
-JEC_JSON="${DAS_BASE}/tables/jsonpog-integration/POG/JME/2017_UL/jet_jerc.json.gz"
-JEC_CAMP_DATA="Summer19UL17_RunH_V5_DATA"
+JEC_JSON_DATA="/eos/cms/store/group/phys_smp/ec/DAS/0047/info/Summer20UL17_RunH_V5_DATA_AK4PFchs.json"
+JEC_CAMP_DATA="Summer20UL17_RunH"
+JEC_JSON_MC="${DAS_BASE}/tables/jsonpog-integration/POG/JME/2017_UL/jet_jerc.json.gz"
 JEC_CAMP_MC="Summer19UL17_V5_MC"
 ROCCO_TXT="${DAS_BASE}/tables/Rochester/RoccoR2017UL.txt"
 MUON_ID_SF="${DAS_BASE}/tables/jsonpog-integration/POG/MUO/2017_UL/muon_Z.json.gz:NUM_TightID_DEN_TrackerMuons"
 MUON_ISO_SF="${DAS_BASE}/tables/jsonpog-integration/POG/MUO/2017_UL/muon_Z.json.gz:NUM_TightRelIso_DEN_TightIDandIPCut"
 
-LOW_LUMI=""
+LOW_LUMI="${DAS_BASE}/tables/triggers/lumi/2017/HLT_HIAK4PFJet.info"
 LOW_TURNONS=""
 LOW_EFF=""
-HIGH_LUMI=""
+HIGH_LUMI="${DAS_BASE}/tables/triggers/lumi/2017/HLT_HIAK4PFJet.info"
 HIGH_TURNONS=""
 HIGH_EFF=""
 
@@ -46,7 +47,9 @@ while [[ $# -gt 0 ]]; do
     --lumi-pb) LUMI_PB="$2"; shift 2 ;;
     --k-reuse) K_REUSE="$2"; shift 2 ;;
     --n-jobs) N_JOBS="$2"; shift 2 ;;
-    --jec-json) JEC_JSON="$2"; shift 2 ;;
+    --jec-json) JEC_JSON_DATA="$2"; JEC_JSON_MC="$2"; shift 2 ;;
+    --jec-json-data) JEC_JSON_DATA="$2"; shift 2 ;;
+    --jec-json-mc) JEC_JSON_MC="$2"; shift 2 ;;
     --jec-camp-data) JEC_CAMP_DATA="$2"; shift 2 ;;
     --jec-camp-mc) JEC_CAMP_MC="$2"; shift 2 ;;
     --rocco) ROCCO_TXT="$2"; shift 2 ;;
@@ -99,7 +102,7 @@ if [[ "${STEP}" == "all" || "${STEP}" == "z_data" ]]; then
            "${WORK_DIR}/D7_z_all" "${WORK_DIR}/D8_z_0j"
   run_das "parallel -j${N_JOBS} mergeNtuples '${SM_DIR}' '${WORK_DIR}/D1_muon' /dev/null /dev/null -f"
   run_das "parallel -j${N_JOBS} applyRochesterCorr '${WORK_DIR}/D1_muon' '${WORK_DIR}/D2_roch' '${ROCCO_TXT}' 0 -f"
-  run_das "parallel -j${N_JOBS} applyJEScorrections '${WORK_DIR}/D2_roch' '${WORK_DIR}/D3_jec' '${JEC_JSON}' '${JEC_CAMP_DATA}' -f"
+  run_das "parallel -j${N_JOBS} applyJEScorrections '${WORK_DIR}/D2_roch' '${WORK_DIR}/D3_jec' '${JEC_JSON_DATA}' '${JEC_CAMP_DATA}' -f"
   run_das "parallel -j${N_JOBS} applyMuonSelection '${WORK_DIR}/D3_jec' '${WORK_DIR}/D4_muid' '${MUON_ID_SF}' -f"
   run_das "parallel -j${N_JOBS} applyMuonSelection '${WORK_DIR}/D4_muid' '${WORK_DIR}/D5_muiso' '${MUON_ISO_SF}' -f"
   run_das "parallel -j${N_JOBS} applyTFormula '${WORK_DIR}/D5_muiso' '${WORK_DIR}/D6_trig' '@muonTrigger.Bit[2] == 1' -f"
@@ -122,7 +125,7 @@ if [[ "${STEP}" == "all" || "${STEP}" == "dijet_data" ]]; then
            "${WORK_DIR}/J_merged"
 
   run_das "parallel -j${N_JOBS} mergeNtuples '${LOW_DIR}' '${WORK_DIR}/J_low_merge' /dev/null /dev/null -f"
-  run_das "parallel -j${N_JOBS} applyJEScorrections '${WORK_DIR}/J_low_merge' '${WORK_DIR}/J_low_jec' '${JEC_JSON}' '${JEC_CAMP_DATA}' -f"
+  run_das "parallel -j${N_JOBS} applyJEScorrections '${WORK_DIR}/J_low_merge' '${WORK_DIR}/J_low_jec' '${JEC_JSON_DATA}' '${JEC_CAMP_DATA}' -f"
   LOW_PRE="${WORK_DIR}/J_low_jec"
   if [[ -n "${LOW_LUMI}" && -n "${LOW_TURNONS}" && -n "${LOW_EFF}" ]]; then
     run_das "parallel -j${N_JOBS} applyDataNormalisation '${WORK_DIR}/J_low_jec' '${WORK_DIR}/J_low_norm' '${LOW_LUMI}' '${LOW_TURNONS}' '${LOW_EFF}' pt prescales -f"
@@ -133,7 +136,7 @@ if [[ "${STEP}" == "all" || "${STEP}" == "dijet_data" ]]; then
   run_das "parallel -j${N_JOBS} applyTFormula '${LOW_PRE}' '${WORK_DIR}/J_low_cut' '@recJets.size() >= 2 && @recJets.at(0).CorrPt() < 133.0' -f"
 
   run_das "parallel -j${N_JOBS} mergeNtuples '${HIGH_DIR}' '${WORK_DIR}/J_high_merge' /dev/null /dev/null -f"
-  run_das "parallel -j${N_JOBS} applyJEScorrections '${WORK_DIR}/J_high_merge' '${WORK_DIR}/J_high_jec' '${JEC_JSON}' '${JEC_CAMP_DATA}' -f"
+  run_das "parallel -j${N_JOBS} applyJEScorrections '${WORK_DIR}/J_high_merge' '${WORK_DIR}/J_high_jec' '${JEC_JSON_DATA}' '${JEC_CAMP_DATA}' -f"
   HIGH_PRE="${WORK_DIR}/J_high_jec"
   if [[ -n "${HIGH_LUMI}" && -n "${HIGH_TURNONS}" && -n "${HIGH_EFF}" ]]; then
     run_das "parallel -j${N_JOBS} applyDataNormalisation '${WORK_DIR}/J_high_jec' '${WORK_DIR}/J_high_norm' '${HIGH_LUMI}' '${HIGH_TURNONS}' '${HIGH_EFF}' pt prescales -f"
@@ -159,7 +162,7 @@ if [[ "${STEP}" == "all" || "${STEP}" == "mc" ]]; then
            "${WORK_DIR}/M4_muid" "${WORK_DIR}/M5_muiso" "${WORK_DIR}/M6_z_all"
   run_das "parallel -j${N_JOBS} mergeNtuples '${MC_DIR}' '${WORK_DIR}/M1_merged' /dev/null /dev/null -f"
   run_das "parallel -j${N_JOBS} applyRochesterCorr '${WORK_DIR}/M1_merged' '${WORK_DIR}/M2_roch' '${ROCCO_TXT}' 0 -f"
-  run_das "parallel -j${N_JOBS} applyJEScorrections '${WORK_DIR}/M2_roch' '${WORK_DIR}/M3_jec' '${JEC_JSON}' '${JEC_CAMP_MC}' -f"
+  run_das "parallel -j${N_JOBS} applyJEScorrections '${WORK_DIR}/M2_roch' '${WORK_DIR}/M3_jec' '${JEC_JSON_MC}' '${JEC_CAMP_MC}' -f"
   run_das "parallel -j${N_JOBS} applyMuonSelection '${WORK_DIR}/M3_jec' '${WORK_DIR}/M4_muid' '${MUON_ID_SF}' -f"
   run_das "parallel -j${N_JOBS} applyMuonSelection '${WORK_DIR}/M4_muid' '${WORK_DIR}/M5_muiso' '${MUON_ISO_SF}' -f"
   run_das "parallel -j${N_JOBS} applyDPSskim '${WORK_DIR}/M5_muiso' '${WORK_DIR}/M6_z_all' Muoncut Zcut CleanJets -f"
