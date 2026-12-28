@@ -311,9 +311,40 @@ class TestDataDas(unittest.TestCase):
                 nz0 = float(np.sum(z["mix__nz0_incl"]))
                 self.assertAlmostEqual(nz0, 60.0, places=6)
                 t_meas = float(np.sum(z["mix__h_dptrel_eq2_incl"][:, 0, 1:-1])) / nz0
-                sigma_sel_tot_mb = 120 * w_pb * PB_TO_MB / 5.0  # per block (matching run_quantitative_data_mixing pool)
+                sigma_sel_tot_mb = 120 * w_pb * PB_TO_MB
                 p_acc = mix_stats["accepted"] / mix_stats["attempted"]
-                self.assertAlmostEqual(t_meas, sigma_sel_tot_mb * p_acc, delta=sigma_sel_tot_mb * 0.15)
+                self.assertAlmostEqual(t_meas, sigma_sel_tot_mb * p_acc, delta=sigma_sel_tot_mb * 0.05)
+
+            # Verify invariance with match_run=False
+            part_dir2 = tpath / "partials_nomatch"
+            mix_stats2 = run_quantitative_data_mixing(
+                z0_events,
+                dijet_events,
+                part_dir2,
+                k_reuse=10,
+                n_blocks=5,
+                dr_mu_jet=0.4,
+                dr_jet_jet=0.4,
+                match_run=False,
+                seed=11,
+            )
+            merged2 = tpath / "merged2.npz"
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(REPO_ROOT / "analysis" / "dps_template_fit" / "src" / "ana_onoffmix_merge_v2.py"),
+                    str(part_dir2),
+                    str(merged2),
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            with np.load(merged2) as z2:
+                nz0_2 = float(np.sum(z2["mix__nz0_incl"]))
+                t_meas2 = float(np.sum(z2["mix__h_dptrel_eq2_incl"][:, 0, 1:-1])) / nz0_2
+                p_acc2 = mix_stats2["accepted"] / mix_stats2["attempted"]
+                self.assertAlmostEqual(t_meas2, sigma_sel_tot_mb * p_acc2, delta=sigma_sel_tot_mb * 0.05)
 
             plots = plot_data_vs_mc_control(merged, tpath / "plots", cuts=("incl",))
             # Z+0j has no jets so on/off have 0 eq2 entries; verify no crash and clean return

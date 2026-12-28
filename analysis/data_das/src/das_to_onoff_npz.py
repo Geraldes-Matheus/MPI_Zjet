@@ -302,12 +302,13 @@ def run_quantitative_data_mixing(
     if not valid_z0 or not valid_dj:
         raise ValueError(f"Insufficient events for mixing: Z+0j={len(valid_z0)}, dijet={len(valid_dj)}")
 
-    n_b = max(1, min(int(n_blocks), len(valid_z0), len(valid_dj)))
+    n_dj_tot = len(valid_dj)
+    n_b = max(1, min(int(n_blocks), len(valid_z0), n_dj_tot))
     rng = np.random.default_rng(seed)
 
     # Shuffle deterministically before partitioning into disjoint jackknife blocks
     z_idx = rng.permutation(len(valid_z0))
-    d_idx = rng.permutation(len(valid_dj))
+    d_idx = rng.permutation(n_dj_tot)
     z_blocks = np.array_split(z_idx, n_b)
     d_blocks = np.array_split(d_idx, n_b)
 
@@ -322,12 +323,14 @@ def run_quantitative_data_mixing(
         w_dj_arr = np.array([d["w_mb"] for d in db], dtype=float)
         sum_w = float(np.sum(w_dj_arr))
         sum_w2 = float(np.sum(w_dj_arr * w_dj_arr))
-        sigma_sel_mb = sum_w
+        # Scale block sum by N_tot / N_b so every block estimates the total selected cross section
+        sigma_sel_mb = sum_w * (float(n_dj_tot) / float(len(db)))
         neff_partners = (sum_w * sum_w / sum_w2) if sum_w2 > 0.0 else 0.0
 
         run_to_dj: dict[int, list[int]] = defaultdict(list)
         for idx_d, d in enumerate(db):
             run_to_dj[d["run"]].append(idx_d)
+        run_sum_w = {r: sum(db[i]["w_mb"] for i in idxs) for r, idxs in run_to_dj.items()}
         all_dj_indices = list(range(len(db)))
 
         acc = Acc()
@@ -343,7 +346,9 @@ def run_quantitative_data_mixing(
                 if z_info["ptz"] < cut:
                     acc.d[f"nz_{c}"] += (w_z_scaled, w_z_scaled * w_z_scaled, 1.0)
 
-            pool = run_to_dj.get(zev["run"]) if (match_run and run_to_dj.get(zev["run"])) else all_dj_indices
+            use_run = bool(match_run and run_to_dj.get(zev["run"]) and run_sum_w.get(zev["run"], 0.0) > 0.0)
+            pool = run_to_dj[zev["run"]] if use_run else all_dj_indices
+            sigma_pool_mb = run_sum_w[zev["run"]] if use_run else sum_w
             n_pool = len(pool)
             n_attempt = min(int(k_reuse), n_pool)
             chosen_pos = rng.choice(n_pool, size=n_attempt, replace=False)
@@ -380,7 +385,7 @@ def run_quantitative_data_mixing(
                     continue
 
                 tot_accepted += 1
-                w_pair = w_z * donor["w_mb"] * (float(n_pool) / float(n_attempt))
+                w_pair = w_z * sigma_sel_mb * (donor["w_mb"] / sigma_pool_mb) * (float(n_pool) / float(n_attempt))
                 obs = compute_dps_observables(z_info, dj_jets)
                 n_above = _n_above_grid(dj_jets, abs_y_max=abs_y_max)
                 acc.fill(w_pair, z_info["ptz"], len(dj_jets), obs=obs, n_above=n_above, count_z=False)

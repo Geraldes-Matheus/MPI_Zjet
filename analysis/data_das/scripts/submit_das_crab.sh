@@ -47,19 +47,15 @@ render_json() {
   local tmpl="$1"
   local dest="$2"
   local is_pilot="$3"
-  python3 - "$tmpl" "$dest" "$OUT_LFN" "$is_pilot" << 'PY'
+  python3 -c '
 import json, sys
 from pathlib import Path
 tmpl, dest, out_lfn, is_pilot = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4] == "1"
 txt = Path(tmpl).read_text(encoding="utf-8").replace("${CRAB_OUT_LFN_BASE}", out_lfn)
 data = json.loads(txt)
-if is_pilot:
-    data["maxEvents"] = 100
-    data["name"] = "pilot_" + data["name"]
-    for ds in data.get("datasets", {}):
-        data["datasets"][ds] = {}
+is_pilot and data.update({"maxEvents": 100, "name": "pilot_" + data["name"], "datasets": {k: {} for k in data.get("datasets", {})}})
 Path(dest).write_text(json.dumps(data, indent=4) + "\n", encoding="utf-8")
-PY
+' "$tmpl" "$dest" "$OUT_LFN" "$is_pilot"
 }
 
 run_mkntuples() {
