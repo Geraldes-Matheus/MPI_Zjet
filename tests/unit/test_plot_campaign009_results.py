@@ -89,21 +89,32 @@ class TestPlotCampaign009Results(unittest.TestCase):
             self.assertGreaterEqual(len(paths), 16)
 
     def test_family4_rate_b_stacked_fit(self):
+        import json
         with tempfile.TemporaryDirectory() as tmp:
             npz_p = os.path.join(tmp, "m.npz")
             out4 = os.path.join(tmp, "f4")
             _make_synthetic_wave1_npz(npz_p, n_on=20, n_mix=20, n_truth=20)
             paths = plot_rate_b_stacked_fit(npz_p, out4, cuts=("cz2", "cz20"), sel="eq2", obs="dptrel")
-            self.assertEqual(len(paths), 6)  # 2 cuts + 1 panel * 2 ext
+            self.assertEqual(len(paths), 16)  # (2 mix + 1 mix panel + 2 cdps + 1 cdps panel + 1 compare + 1 shape) * 2 ext
             for fn in (
-                "rateB_fit_dptrel_eq2_cz2.png",
-                "rateB_fit_dptrel_eq2_cz20.pdf",
-                "rateB_fit_dptrel_eq2_panel_2cuts.png",
+                "rateB_fit_mix_dptrel_eq2_cz2.png",
+                "rateB_fit_mix_dptrel_eq2_cz20.pdf",
+                "rateB_fit_mix_dptrel_eq2_panel_2cuts.png",
+                "rateB_fit_cdps_truth_dptrel_eq2_cz2.png",
+                "rateB_fit_cdps_truth_dptrel_eq2_panel_2cuts.pdf",
+                "rateB_compare_mix_vs_cdps_truth_dptrel_eq2.png",
+                "rateB_signal_shape_mix_vs_cdps_dptrel_eq2.png",
                 "rateB_fit_summary.json",
             ):
                 p = os.path.join(out4, fn)
                 self.assertTrue(os.path.exists(p), f"Falta {p}")
                 self.assertGreater(os.path.getsize(p), 500)
+            with open(os.path.join(out4, "rateB_fit_summary.json"), encoding="utf-8") as fh:
+                s = json.load(fh)
+            self.assertIn("event_mixing", s)
+            self.assertIn("cdps_truth_shape", s)
+            self.assertIn("cz2", s["event_mixing"])
+            self.assertIn("cz2", s["cdps_truth_shape"])
 
 
 if __name__ == "__main__":
