@@ -668,3 +668,22 @@ Arquivos modificados:
   - [editado] results/campaigns/campaign_009_model_validation/{metadata.json,summary.md}
   - [editado] PROJECT_STATUS.md, CONTEXT.txt, UPDATES.txt
   - [editado] docs/agent_context/{PROJECT_OVERVIEW,PRODUCTION_STATUS,OPEN_QUESTIONS,REPOSITORY_MAP}.md (ignorados pelo Git)
+
+[update035] - 2026-12-28
+Resumo:
+  Auditoria read-only do Bloco 3 (`[DATA-01]` + `[SIM-01]`) e sincronizacao de contexto/Trello:
+  - Confirmados via `DAS/0052/D0_mkNtuples/DPS.json` e `SS_project`: PDs `SingleMuon`,
+    `HighEGJet`, `LowEGJet`, `ZeroBias` (`Run2017H-09Aug2019_UL2017_LowPU-v1/MINIAOD`),
+    Golden JSON `Cert_306896-307082_13TeV_PromptReco_Collisions17_JSON_LowPU.txt`,
+    `L = 219.040602572 /pb`, `AK4PFchs` (`R=4`), `Summer20UL17_RunH_V5_DATA_AK4PFchs.json`,
+    `RoccoR2017UL.txt`.
+  - Contagens reais em `D9_DPSskim_Zcut` (16 arquivos, 83 MB): `==2j` em `incl=7944`,
+    `cz20=1644`, `cz10=601`, `cz5=180`, `cz2=30` (e `N_PV==1`: `792/176/63/12/0`),
+    definindo `cz20` e `cz10` como janelas principais nos dados reais.
+  - Mapeado estado Git de `~/DasAnalysisSystem` (`Core` na branch `feature/DPS`,
+    commit `e52854f0`) e localizados MCs oficiais CMS Low-PU MiNNLO (`94X` ~10M em `TAPE`;
+    `106X` `RunIILowPUSummer20UL17MiniAODv2` + `/eos/.../DAS/0060..0074` em verificacao).
+  - Atualizados arquivos de contexto e quadro Trello (`[DATA-01]` movido para In Progress).
+Arquivos modificados:
+  - [editado] data/README.md, PROJECT_STATUS.md, CONTEXT.txt, UPDATES.txt
+  - [editado] docs/agent_context/{PRODUCTION_STATUS,OPEN_QUESTIONS}.md (ignorados pelo Git)

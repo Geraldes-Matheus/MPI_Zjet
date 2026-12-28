@@ -1,33 +1,25 @@
 # Questões em Aberto — `MPI_Zjet`
 
-Lista estruturada das decisões pendentes, propostas não aprovadas, problemas técnicos e hipóteses a testar (com separação estrita entre **fato observado** e **hipótese**, e citação dos arquivos de sustentação):
+> Atualizado em `2026-12-28` (`update034`). Itens de nível de partícula (1–6 abaixo) foram **resolvidos** nas Campanhas 007–009; o foco aberto atual é o **Bloco 3 (Dados Reais Run 2017H Low-PU + CMSSW FullSim)**.
 
-1. **Amostra de $\sigma_{\mathrm{jet}}$ na Eq. (5) (`HardQCD MPI=on` vs `MPI=off`):**
-   - `campaign_006` usou `HardQCD MPI=off` para $\sigma_{\mathrm{jet}}$; `submit_gen_j_hardqcd_cp5.sub` agora suporta `mpion=1` para testar a mudança em $\sigma_{\mathrm{eff}}(p_{T,j}^{\min})$ com `MPI=on` (como no PRL) e investigar a dependência com $p_{T,j}^{\min}$ (rejeição da hipótese constante via GLS / *Peelle's Pertinent Puzzle*).
+## 1. Resolvido nas Campanhas 007–009 (Nível de Partícula Fechado)
+1. **$\sigma_{\mathrm{jet}}$ na Eq. (5) (`HardQCD MPI=on`):** resolvido com `100` jobs `MPI=on` (`cz2 = 23.500 ± 0.329 mb`, `cz15 = 19.435 ± 0.099 mb`, platô GLS `p = 0.17–0.21`).
+2. **Pré-filtro & Jackknife do Event Mixing:** resolvido (`eff = 100.00%`, `74` jobs MIX, $\kappa_S$ estável, `Event Mixing` vs `MC Truth cDPS` concorda em `0.0%–1.2%`).
+3. **Guarda `DECISION-007` (`|w| > 10^7`):** implementada em todos os workers e em `sps_to_npz.py`.
+4. **Pareamento `ON/OFF` por `GLOBAL_ID`:** implementado em `bootstrap.py` e `merge_sigma_eff.py` (`audit_sigeff_r152.py` confirma identidade Eq. 5 vs $r_{15/2}$ a `2.2e-16`).
+5. **Geometria/Normalização/Paths:** veto do mixer alinhado (`charged R=0.5 |eta|<2.0`), `legacy/` arquivado (`batch/lists/`), saída Condor roteada para EOS pessoal (`/eos/user/m/mgeralde/mestrado/MPI/`).
+6. **Tensão de Closure & Modelos (`0/A/B/C`):** resolvida na Campanha 009 com `truth_v2` (`partonSystems`, `20M`), IRLS anti-Peelle e `Cov(r_sps, p_sdps)` exata em `rate_B` (`16.69–18.56 mb` em `cz2..cz20`, fechamento `< 2%` em `cz5..cz20`).
 
-2. **Pré-filtro do Event Mixing (`R=0.4` full > 12 vs `R=0.5` chg >= 20) e Jackknife do `MIX`:**
-   - `check_prefilter_efficiency.py` criado para medir o viés exato do pré-filtro `12/2`; `submit_validation.sub` atualizado com `prefilt=1` (suportando pesos negativos NLO) para revalidar a amostra pré-filtrada; `extra_mix=1` preparado para elevar os `10` jobs MIX para `35–40` e ativar o *jackknife* completo em `cz2` no `fit_fdps.py`.
+---
 
-3. **Guarda `DECISION-007` (`|w| > 10^7`) — IMPLEMENTADA (`update015`):**
-   - Implementada via `read_event_weight` em `analysis/common/io/hepmc.py` nos 8 workers de análise (36 ocorrências filtradas nos 40M MiNNLO CP5 across 3 pipelines).
+## 2. Pendências Ativas (Bloco 3 — Ponte p/ Dados Reais CMS Run 2017H)
 
-4. **Estudo da Estrutura Estatística Pareada `ON/OFF` por `GLOBAL_ID`:**
-   - Na Opção A (`run_minnlo_pythia_cp5.sh`), `ON` e `OFF` compartilham o **mesmo LHE** por `GLOBAL_ID`, gerando uma estrutura estatística pareada. A covariância entre `ON` e `OFF` **precisa ser quantificada** por observável (sem assumir $\mathrm{Cov}(\text{ON}, \text{OFF}) > 0$ garantida para todos os observáveis), e deve ser **estudado** o uso de bootstrap/jackknife pareado por `GLOBAL_ID` (hoje `bootstrap.py`, `fit_fdps.py` e `extract_sigma_eff.py` tratam `ON` e `OFF` como independentes).
-
-5. **Correções de Normalização, Pesos Negativos, Geometria e Paths Legados:**
-   - *Normalização:* corrigir `ana_zjets_PRL_merge_mix.py:132-133, 186` (`sum(w_par)` $\to$ `z_weight_sum` do `.mix.json`); adicionar `.xsec.json` em `gen_z.cc`; remover `"seed"` duplicado em `gen_zj_secondhard.cc:362-363`.
-   - *Pesos negativos:* revisar fallback multinomial $J < 3\,\mathrm{dim}$ em `fit_fdps.py:74-77`, truncamento de variância na Fig. 2 em `prl_stats_utils.py:35-42`, `w <= 0` em `val_mixcheck_worker.py:85` e ausência total de pesos em `verify_truth.py`.
-   - *Geometria/seleção:* decidir alinhamento entre o veto do mixer (`R=0.4` full-particle hardcoded em `val_*.py`, `MIX_PTZMAX=45`) e as análises (`R=0.5` charged-only em `dps_template_fit`/`prd_observables`, `R=0.4` charged-only em `sigma_eff_prl`, e `pj_all` full-particle + `rho` nas Figs. 2–4 vs charged-only na Fig. 5 em `prl_observables`).
-   - *Paths legados:* atualizar os **7 arquivos `.sub` migrados** em `analysis/*/condor/` que ainda apontam para `$(PROJECT_BASE)/analysis/{mix,MC}/...`.
-
-6. **Tensão de Closure no `dps_template_fit` (Hipóteses em Aberto — NÃO Conclusões Físicas):**
-   - *Fato observado nas campanhas históricas pré-CP5:* em `campaign_004`, os 6 `WARN` de sobreposição conjunta ocorrem apenas em `all`/`ptz45` ($15 < p_T^Z < 45\text{ GeV}$), com `PASS` conjunto em `ptz15` e `ptz10` (`VAL_summary.txt:137-164`); contudo, em `campaign_003`/`005`, `fit_v3` apresenta $\chi^2/\mathrm{ndof} \gg 1$ em `cz20`/`cz10`/`cz5` (`dptrel`, `dphijj`).
-   - *Hipóteses a testar (nenhuma comprovada ainda):* **(H1)** presença de topologias `cat1` ($1j_{\text{ME/ISR}} + 1j_{\text{MPI}}$) e/ou promoção por UE (`cat0 - off`) em `ON - OFF` fora de `cz2`; **(H2)** efeito instrumental de assimetria de veto/cone/constituintes entre mixer e análise.
-
-7. **Ponte com Dados Reais CMS (Run 2017H Low-PU) via CMSSW FullSim + DAS:**
-   - Campanha de nível de partícula concluída (`campaign_006`); próximo grande marco é adaptar `cmssw_simulation/` (`step0_GEN_seeded_cfg.py` + filtro $Z\to\mu^+\mu^-$ + preservação de pesos NLO + `el7`) e integrar com o fluxo DAS do Summer Student.
-
-8. **Gate `lxplus` (Níveis 6–9 de `tests/TEST_REPORT.md`) e Dados Reais CMS (Run 2017H / DAS):**
-   - Concluir Níveis 6–9 no `lxplus` (`powheg_hooks_validation`, regressão numérica contra `analysis/MC/` e `analysis/mix/`, piloto Condor de `job_package.tar.gz`, e campos `"A CONFIRMAR"` das campanhas históricas pré-CP5 `campaign_001..005`) antes de qualquer arquivamento em `legacy/`.
-   - Confirmar antes de migrar código para `analysis/data_das/`: Primary Dataset efetivo (`/DoubleMuon/Run2017H-17Nov2017-v2/MINIAOD` em `data/README.md` vs `/SingleMuon/Run2017H-09Aug2019_UL2017_LowPU-v1/MINIAOD` + `/HighEGJet` + `/LowEGJet` no Summer Student Report), triggers HLT, Golden JSON, luminosidade (`219.04 /pb`) e remoção de overlap (`docs/datasets_eos.md`, `analysis/data_das/README.md`).
-   - Pendências pontuais: integrar `step0_GEN_seeded_cfg.py` em `run_sim.sh`, padronizar `mllmin=50` vs `Zj_mll60_120_13TeV_prd.input`, limpar `notebooks/Untitled*.ipynb` e corrigir referências menores nos docs originais.
+1. **Auditoria do Projeto Summer Student & DAS (`[DATA-01]`):**
+   - **Confirmado (`DAS/0052/D0_mkNtuples/DPS.json` + `SS_project`):** PDs `/SingleMuon/`, `/HighEGJet/`, `/LowEGJet/`, `/ZeroBias/` (`Run2017H-09Aug2019_UL2017_LowPU-v1/MINIAOD`), Golden JSON `Cert_306896-307082_13TeV_PromptReco_Collisions17_JSON_LowPU.txt`, `L = 219.040602572 /pb`, `AK4PFchs` (`R=4`), `Summer20UL17_RunH_V5_DATA_AK4PFchs.json`, `RoccoR2017UL.txt`.
+   - **Yields reais (`D9_DPSskim_Zcut`, `16` arq):** `==2j`: `incl=7944`, `cz20=1644`, `cz10=601`, `cz5=180`, `cz2=30` (`N_PV==1`: `792/176/63/12/0`) — definindo `cz20` e `cz10` como janelas principais nos dados.
+   - **Próximo imediato:** atualizar `~/DasAnalysisSystem` (`Core` na branch `feature/DPS` `e52854f0`), auditar os 4 `.cc` reais em `Core/JetObservables/bin/` (`applyDPSskim`, `applyEventMixing`, `applyPVshift`, `getDPSobservable`) e implementar Event Mixing quantitativo em Dados.
+2. **CMSSW FullSim (`UL2017 Low-PU`, `[SIM-01]`):**
+   - MCs oficiais MiNNLO `94X` (~10M) encontrados apenas em `TAPE` (`T1_US_FNAL_Tape` e `T0_CH_CERN_Tape`); checar `summary`/`site` do `106X` `RunIILowPUSummer20UL17MiniAODv2` e `/eos/.../DAS/0060..0074` antes de decidir entre MC oficial (`mkNtuples`/recall) vs `cmssw_simulation/` (`step0_GEN_seeded_cfg.py` + `ExternalLHEProducer`).
+   - Quantificar a mudança esperada ao passar de jatos carregados (`R=0.5`) para **`AK4PFchs` (`R=0.4`)** no detector (onde `ak4_full` em `truth_v2` mostrou `sDPS` ~3× maior e `diff-MPI` ~2× maior).
+3. **Limpezas menores remanescentes:**
+   - Padronizar `mllmin=50` vs `Zj_mll60_120_13TeV_prd.input`, limpar outputs embutidos de `notebooks/Untitled*.ipynb`, e rodar `tests/physics/powheg_hooks_validation/` apenas se o shower NLO antigo voltar a ser usado.

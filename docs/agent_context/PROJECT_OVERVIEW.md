@@ -24,7 +24,7 @@
 
 - **Simulação e Física:** Pythia8 (`8.309`), HepMC2 (`2.06.10`), FastJet (`3.5.1.2`), POWHEG-BOX (NLO e MiNNLO), CMSSW (`CMSSW_10_6_48_patch1` para cadeia UL2017 em `cmssw_simulation/` e `CMSSW_13_3_3` para compilação MiNNLO+CP5 em `config/cern.env.example`), ROOT / DasAnalysisSystem (DAS).
 - **Análise Python:** `LCG_106` (`x86_64-el9-gcc13-opt`, Python `3.11.9` no `lxplus`), `numpy`, `scipy`, `matplotlib`, `pyhepmc` (`2.16.1`), `fastjet`.
-- **Produção e Armazenamento:** `lxplus` (CERN), HTCondor (empacotamento via `batch/scripts/build_job_package.sh` $\to$ `job_package.tar.gz`), EOS (`$EOS_BASE` para `.hepmc.gz`, `.lhe.gz`, `.root`, `.parquet`) e AFS (`$AFS_BASE` para código/logs).
+- **Produção e Armazenamento:** `lxplus` (CERN), HTCondor (empacotamento via `batch/scripts/build_job_package.sh` $\to$ `job_package.tar.gz`, `230 KB`), EOS CMS (`$EOS_BASE` para `.hepmc.gz`, `.lhe.gz`, `.root`, `truth_v2`), EOS pessoal (`$EOS_USER_BASE=/eos/user/m/mgeralde/mestrado/MPI` para `.npz` e plots via `save_output_file()` em `worker_bootstrap.sh`) e AFS (`$AFS_BASE` para código e logs Condor).
 
 ---
 
@@ -32,8 +32,8 @@
 
 1. **Campanha Principal Ativa — CMS CP5 (`POWHEG MiNNLO Zj + Pythia8 CMS CP5`, Opção A):**
    - Tune oficial **CMS CP5** (`Tune:pp=14`, `Tune:ee=7`, `LHAPDF6:NNPDF31_nnlo_as_0118`) com `PowhegHooks` ativo (`nFinal=-1`, `MPIveto=0`), chuveirando cada evento LHE em duas saídas (`MPI ON` e `MPI OFF`) sobre o **mesmo LHE** por `GLOBAL_ID`.
-   - Estado reportado em `22/12/2026`: **Lote 1** (`2M` LHE $\to$ `2M ON + 2M OFF`) e **Lote 2** (`19M` LHE $\to$ `19M ON + 19M OFF`) concluídos, totalizando **`21M ON + 21M OFF`** produzidos (`21M` LHE); **Lote 3** (`19M` LHE $\to$ `19M ON + 19M OFF`) pendente para a meta de **`40M ON + 40M OFF`** (`40M` LHE).
-   - **Verificações preliminares vs validação completa:** `check_onoff.py` já foi executado de forma preliminar em **`p0..p4`** da campanha MiNNLO+CP5; isso é distinto da validação completa dos pipelines de *Event Mixing*, *template fit* e extração de $\sigma_{\mathrm{eff}}$ (ainda pendente, assim como a implementação da `DECISION-007` nos workers e a definição/produção das amostras auxiliares CP5).
+   - **Nível de partícula concluído (`campaign_006..009`):** produzidos e validados **`40M ON + 40M OFF`** (`2000/2000` pares `p0..p1999`), **`74` jobs `MIX`** pré-filtrados (`5.39M` ev, veto `charged R=0.5 |eta|<2.0`), `HardQCD` CP5 (`MPI=on` 100 jobs / `8.5M` ev + `MPI=off`), e **`20M truth_v2`** (`1000/1000` jobs `p6000..p6999` com rastreamento `partonSystems`, 3 ramos `default`/`common_prl`/`ak4_full`, 22 colunas).
+   - **Resultados consolidados (Campanha 009):** `rate_B` (`Cov` exata + IRLS anti-Peelle) fecha platô **`16.69 (-1.06/+1.21)` a `18.56 (-0.70/+0.76)` mb** (`cz2..cz20`, `p=0.28–0.77`) em acordo com a Verdade (`16.80–17.74 mb`) e concordância **`0.0%–1.2%`** entre `Event Mixing` e `MC Truth cDPS`. Código e resultados antigos já arquivados em `legacy/`. Próximo marco: **Bloco 3** (`[DATA-01]` DAS Run 2017H Low-PU + CMSSW FullSim).
 2. **Campanhas Históricas Pré-CP5 e Códigos-Fonte Anteriores:**
    - Resultados históricos preservados em `results/campaigns/campaign_001..005/` (todos classificados como **campanhas históricas pré-CP5**; geradores/tunes individuais só são identificados quando sustentados pelos metadados ou códigos).
    - No código-fonte de `mc_generation/pythia8/src/`, permanecem configurados em **ATLAS A14** (`Tune:pp=21`: `gen_j_hardqcd.cc`, `gen_z.cc`, `gen_zj_secondhard.cc`, `gen_Zj_prd_sps_zip.cc`, `shower_zjets_prd_sts1_zip.cc`) e em **Monash 2013** (`Tune:pp=14` sem parâmetros CP5: `gen_zjets_prl.cc`). Não devem ser misturados fisicamente com a campanha ativa MiNNLO+CP5.

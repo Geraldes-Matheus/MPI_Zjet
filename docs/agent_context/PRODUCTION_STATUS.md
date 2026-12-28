@@ -1,6 +1,6 @@
 # Estado de Produção e Validação — `MPI_Zjet`
 
-> Fontes: `PROJECT_STATUS.md`, `UPDATES.txt` (`update001`–`update021`, até 2026-12-24), `tests/TEST_REPORT.md` e `results/campaigns/campaign_001..007/metadata.json`.
+> Fontes: `PROJECT_STATUS.md`, `UPDATES.txt` (`update001`–`update034`, até 2026-12-28), `tests/TEST_REPORT.md` e `results/campaigns/campaign_001..009/metadata.json`.
 
 ---
 
@@ -9,17 +9,17 @@
 | Área / Pipeline | Implementado | Reproduzido | Validado (Fís./Estat.) | Aprovado Dissertação | Observação / Pendência Crítica |
 |---|---|---|---|---|---|
 | `mc_generation/powheg` + `pythia8` (**Campanha Ativa: MiNNLO CP5 Opção A**) | **Sim** (`shower_minnlo_cp5_hepmc.cc` + `submit_minnlo_cp5.sub`) | **Concluído: `40M ON + 40M OFF`** (`2000/2000` pares `p0..p1999`, `935 GiB` no EOS) | **Sim** (`2000/2000` verificados; 5 spikes `ubexcess`: `p50, p251, p521, p894, p1182`) | Não | Guarda `DECISION-007` (`\|w\|<1e7`) **implementada nos 8 workers** (`update015`); resultados registrados em `campaign_006_minnlo_cp5_40M/`. |
-| Ingredientes auxiliares **CMS CP5** (`HardQCD` `MPI OFF` e `MPI ON`) | **Sim** (`gen_j_hardqcd_cp5.cc` + `submit_gen_j_hardqcd_cp5.sub`) | **`MPI OFF` 374 arq + `MPI ON` 100 arq** (`8.5M` ev) no EOS | **Validado** (`0` erros, `GZIP OK`) | Não | Usados na Campanha 007 (`MPI=on` p/ Eq. 5 e `MPI=off` p/ 34 jobs MIX). |
+| Ingredientes auxiliares **CMS CP5** (`HardQCD` `MPI OFF` e `MPI ON`) | **Sim** (`gen_j_hardqcd_cp5.cc` + `submit_gen_j_hardqcd_cp5.sub`) | **`MPI OFF` 774 arq + `MPI ON` 100 arq** (`8.5M` ev) no EOS | **Validado** (`0` erros, `GZIP OK`) | Não | Concluído (`MPI=on` p/ Eq. 5 e `MPI=off` p/ `74` jobs MIX). |
 | `mc_generation/powheg` (NLO & MiNNLO LHE) | Sim | Parcial (LHEs no EOS) | Pendente | Não | Padronizar `mllmin=50` vs `60_120`; remover `powheg.input` obsoleto. |
 | `mc_generation/pythia8` (**Pré-CP5:** LO A14/Monash, HardQCD, Z-only, SecondHard) | Sim (**códigos-fonte preservados no Git**) | **Amostras antigas removidas** de `MC_MPI/Pythia8/{prd,truth,mixing}/` no EOS (resultados/campanhas preservados no inventário) | Parcial (`verify_truth.py` não-ponderado) | Não | Códigos em **ATLAS A14** (`Tune:pp=21`) e **Monash** (`gen_zjets_prl.cc`). `gen_z.cc` sem `.xsec.json`; `gen_zj_secondhard.cc` duplica `"seed"`; `.sh`/`.sub` legados quebrados (`mini_bias`, `sps`, `$(SEED)`). |
 | `mc_generation/pythia8` (POWHEG shower NLO antigo A14) | Sim | Parcial | Em revisão | Não | Falta `PowhegHooks.h`; rodar `tests/physics/powheg_hooks_validation/` antes de qualquer uso. |
-| `cmssw_simulation` (UL2017 Low-PU) | Sim | Parcial (4 testes) | Pendente | Não | Integrar `step0_GEN_seeded_cfg.py` em `run_sim.sh` após teste. |
-| `analysis/sigma_eff_prl/` | Sim (migrado) | Campanha 007 (`40M` MiNNLO CP5 + `100` HardQCD `MPI=on`) | **Validado (nível de partícula)** (`cz2=23.54±0.33 mb, p=0.17`; `cz15=19.44±0.11 mb, p=0.207`) | Não | Falta estudo da estrutura pareada `ON/OFF` por `GLOBAL_ID` e sistemáticas. |
-| `analysis/event_mixing/` | Sim (migrado) | Campanha 007 (`34` jobs MIX pré-filtrados `12/2`, `K=10`) | **Validado** (`72 PASS, 7 WARN, 0 FAIL, 16 INFO`; pré-filtro `eff=100.00%`) | Não | Pronto para ponte com dados reais / FullSim. |
-| `analysis/dps_template_fit/` | Sim (migrado) | Campanha 007 (`2000 ON / 2000 OFF / 34 MIX`) | **Validado (nível de partícula)** (`cz2 eq2: 14.84 (-0.75/+0.82) mb, p=0.333`) | Não | Jackknife completo ativo em `rate+shape[dptrel]`; falta FullSim e dados reais (Run 2017H). |
+| `cmssw_simulation` (UL2017 Low-PU) | Sim | Parcial (4 testes) | Pendente | Não | MCs oficiais Low-PU MiNNLO (`94X` ~10M em `TAPE`; `106X` `RunIILowPUSummer20UL17MiniAODv2` + `/eos/.../DAS/0060..0074` em verificação) avaliados antes de integrar `step0_GEN_seeded_cfg.py` em `run_sim.sh`. |
+| `analysis/sigma_eff_prl/` | Sim (migrado) | Campanha 008 (`40M` MiNNLO CP5 + `100` HardQCD `MPI=on`) | **Validado (nível de partícula)** (`cz2=23.500±0.329`, `cz15=19.435±0.099 mb`, `r15/2=1.209±0.017`, bootstrap pareado `2000/2000`) | Não | Concluído no nível de partícula; falta FullSim/Dados e sistemáticas experimentais. |
+| `analysis/event_mixing/` | Sim (migrado) | Campanha 008 (`74` jobs MIX pré-filtrados `12/2`, `K=10`) | **Validado** ($\kappa_S$ estável `65–74`, $\mu$-jato `1.065±0.038%`, `Event Mixing` vs `cDPS truth` `0.0%–1.2%`) | Não | Pronto para Dados Reais 2017H Low-PU (`[DATA-01]`). |
+| `analysis/dps_template_fit/` | Sim (migrado) | Campanha 009 (`2000 ON / 2000 OFF / 74 MIX / 1000 truth_v2 20M`) | **Validado (nível de partícula)** (`rate_B` `16.69 (-1.06/+1.21)`..`18.56 (-0.70/+0.76)` mb, `p=0.28–0.77`; Bloco 3 `<2%` `cz5..cz20`) | Não | Campanha 009 fechada (`124` plots CMS em `/eos/user/m/mgeralde/mestrado/MPI/results/campaign_009_plots_thesis/`); próximo: Bloco 3 (FullSim + 2017H). |
 | `analysis/prd_observables/` | Sim (migrado) | Campanha 006/007 (`2000/2000` ON/OFF MiNNLO CP5) | **Validado** (guarda `DECISION-007` ativa) | Não | Alinhar `delta_s` no standalone. |
 | `analysis/prl_observables/` | Sim (migrado + corrigido) | Campanha 006/007 (`2000/2000` ON/OFF MiNNLO CP5) | **Validado** (`fig4` e cumulativa corrigidas; `r15/2 -> 1.00`) | Não | Revisar variância com pesos negativos na Fig. 2 e rodar `powheg_hooks_validation`. |
-| `analysis/data_das/` (CMS Run2017H) | **Não** (só doc) | Não | Não | Não | Confirmar PD, triggers, Golden JSON, luminosidade e overlap antes de migrar código DAS. |
+| `analysis/data_das/` (CMS Run2017H) | Parcial (DAS `feature/DPS` `e52854f0`) | Parcial (`D9_DPSskim_Zcut` 164k Z) | Em revisão | Não | Datasets/Golden JSON/`L=219.04 /pb` confirmados; `==2j`: `cz20=1644`, `cz10=601`, `cz5=180`, `cz2=30`; próximo: atualizar `~/DasAnalysisSystem` e auditar os 4 `.cc` em `Core/JetObservables/bin/`. |
 | `analysis/experimental/` (ML + `calc_sigma_second_scatter.py`) | Parcial | Parcial | Não | Não | Limpar `notebooks/Untitled*.ipynb`. |
 
 ---
@@ -38,7 +38,8 @@
 
 ---
 
-## 3. Verificação em 9 Níveis (`tests/TEST_REPORT.md`)
+## 3. Verificação e Gate (`tests/TEST_REPORT.md` — `update034`)
 
-- **Níveis 1–5:** **PASS** local/sintético (`py_compile` 74/74, imports, `tests/unit/` 12/12, `run_synthetic_e2e.py` 6/6 suítes). No `lxplus`, `bash -n` (14/14) e `tests/unit/` (12/12) passaram (`update008`).
-- **Níveis 6–9:** **PENDING (`lxplus`)** — validação física (`powheg_hooks_validation`), regressão numérica vs `analysis/MC/` e `analysis/mix/`, teste piloto HTCondor de `job_package.tar.gz`, e fechamento dos metadados `"A CONFIRMAR"` das campanhas.
+- **Local (`Windows`):** `tests/integration/run_synthetic_e2e.py` **`PASS (6/6)`** (auditoria de `14 .sub`, `19 .sh`, `0` hardcodes); `31/31` testes unitários sem `WinError 32` OK.
+- **`lxplus` (`LCG_106`):** **`39/39 pytest` PASSED** (`tests/unit/`), `bash -n` (14/14), `job_package.tar.gz` (`230 KB`) validado e arquivos antigos migrados para `legacy/` (`update033`).
+- **Pendente (Bloco 3):** `powheg_hooks_validation` em NLO legado (se necessário), integração `step0_GEN_seeded_cfg.py` + FullSim `UL2017 Low-PU` e auditoria `DAS` (`Run 2017H`).
