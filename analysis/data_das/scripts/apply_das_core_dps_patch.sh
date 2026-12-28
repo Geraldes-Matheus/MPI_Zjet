@@ -38,6 +38,9 @@ if [[ "${NO_BUILD}" -eq 0 ]]; then
     bash -lc "
       cd '${DAS_BASE}'
       source /cvmfs/sft.cern.ch/lcg/views/LCG_109/x86_64-el9-gcc15-opt/setup.sh
-      cmake --build build --target install -j\$(nproc)
+      cmake --build build/Core --target install -j\$(nproc)
+      source tools/setup.sh >/dev/null 2>&1
+      applyDPSskim -h | grep -q jetveto
+      echo 'Verified: applyDPSskim installed with jetveto'
     "
 fi

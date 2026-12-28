@@ -13,13 +13,28 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
 
 STEP="all"
+DAS_BASE="${DAS_BASE:-${HOME}/DasAnalysisSystem}"
 IN_EOS="${EOS_BASE:-/eos/cms/store/group/phys_smp/ec/${USER}/MPI}/das_ntuples_2017H"
 WORK_DIR="${HOME}/das_2017H_analysis"
 OUT_NPZ_DIR="${OUTPUT_BASE:-${WORK_DIR}/output}/data_das_2017H"
-DAS_BASE="${DAS_BASE:-${HOME}/DasAnalysisSystem}"
 LUMI_PB="219.040602572"
 K_REUSE="20"
+N_JOBS="16"
 DRY_RUN=0
+
+JEC_JSON="${DAS_BASE}/tables/jsonpog-integration/POG/JME/2017_UL/jet_jerc.json.gz"
+JEC_CAMP_DATA="Summer19UL17_RunH_V5_DATA"
+JEC_CAMP_MC="Summer19UL17_V5_MC"
+ROCCO_TXT="${DAS_BASE}/tables/Rochester/RoccoR2017UL.txt"
+MUON_ID_SF="${DAS_BASE}/tables/jsonpog-integration/POG/MUO/2017_UL/muon_Z.json.gz:NUM_TightID_DEN_TrackerMuons"
+MUON_ISO_SF="${DAS_BASE}/tables/jsonpog-integration/POG/MUO/2017_UL/muon_Z.json.gz:NUM_TightRelIso_DEN_TightIDandIPCut"
+
+LOW_LUMI=""
+LOW_TURNONS=""
+LOW_EFF=""
+HIGH_LUMI=""
+HIGH_TURNONS=""
+HIGH_EFF=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -30,63 +45,156 @@ while [[ $# -gt 0 ]]; do
     --das-base) DAS_BASE="$2"; shift 2 ;;
     --lumi-pb) LUMI_PB="$2"; shift 2 ;;
     --k-reuse) K_REUSE="$2"; shift 2 ;;
+    --n-jobs) N_JOBS="$2"; shift 2 ;;
+    --jec-json) JEC_JSON="$2"; shift 2 ;;
+    --jec-camp-data) JEC_CAMP_DATA="$2"; shift 2 ;;
+    --jec-camp-mc) JEC_CAMP_MC="$2"; shift 2 ;;
+    --rocco) ROCCO_TXT="$2"; shift 2 ;;
+    --muon-id-sf) MUON_ID_SF="$2"; shift 2 ;;
+    --muon-iso-sf) MUON_ISO_SF="$2"; shift 2 ;;
+    --low-lumi) LOW_LUMI="$2"; shift 2 ;;
+    --low-turnons) LOW_TURNONS="$2"; shift 2 ;;
+    --low-eff) LOW_EFF="$2"; shift 2 ;;
+    --high-lumi) HIGH_LUMI="$2"; shift 2 ;;
+    --high-turnons) HIGH_TURNONS="$2"; shift 2 ;;
+    --high-eff) HIGH_EFF="$2"; shift 2 ;;
     --dry-run) DRY_RUN=1; shift ;;
     -h|--help)
-      echo "Usage: $0 [--step all|z_data|dijet_data|mc|npz_mix|fit] [--in-eos DIR] [--work-dir DIR] [--out-npz-dir DIR] [--lumi-pb VAL] [--k-reuse K] [--dry-run]"
+      echo "Usage: $0 [--step all|z_data|dijet_data|mc|npz_mix|fit] [--in-eos DIR] [--work-dir DIR] [--out-npz-dir DIR] [--jec-camp-data NAME] [--jec-camp-mc NAME] [--k-reuse K] [--n-jobs N] [--dry-run]"
       exit 0 ;;
     *) echo "Unknown argument: $1" >&2; exit 2 ;;
   esac
 done
 
-run_cmd() {
+run_das() {
+  local cmd="$1"
   if [[ "${DRY_RUN}" -eq 1 ]]; then
-    echo "[DRY-RUN] $*"
+    echo "[DRY-RUN DAS] ${cmd}"
   else
-    "$@"
+    env -i HOME="$HOME" USER="$USER" PATH="/usr/local/bin:/usr/bin:/bin" \
+      TERM="${TERM:-xterm}" KRB5CCNAME="${KRB5CCNAME:-}" \
+      bash -lc "cd '${DAS_BASE}' && source tools/setup.sh >/dev/null 2>&1 && ${cmd}"
   fi
 }
 
+find_latest_crab_dir() {
+  local pd="$1"
+  local latest=""
+  latest="$(ls -1dt "${IN_EOS}/${pd}"/*/*/0000 2>/dev/null | head -n 1 || true)"
+  echo "${latest}"
+}
+
 mkdir -p "${WORK_DIR}" "${OUT_NPZ_DIR}/partials" "${OUT_NPZ_DIR}/fits" "${OUT_NPZ_DIR}/plots"
-NORM_FACTOR="$(python3 -c "print(1.0 / float('${LUMI_PB}'))")"
 
 if [[ "${STEP}" == "all" || "${STEP}" == "z_data" ]]; then
   echo "=== Step 1: Z -> mumu Data (SingleMuon) ==="
-  run_cmd mkdir -p "${WORK_DIR}/D1_muon" "${WORK_DIR}/D2_roch" "${WORK_DIR}/D3_jec" "${WORK_DIR}/D4_muon_sel" "${WORK_DIR}/D5_trig" "${WORK_DIR}/D6_z_all" "${WORK_DIR}/D7_z_0j"
-  echo "  Inputs: ${IN_EOS}/SingleMuon/"
-  echo "  Norm factor: ${NORM_FACTOR} pb (L=${LUMI_PB}/pb)"
-  echo "  Chain: mergeNtuples -> applyRochesterCorr -> applyJEScorrections -> applyMuonSelection -> applyTFormula(@muonTrigger.Bit[2]==1) -> applyDPSskim(Muoncut Zcut CleanJets) -> applyDPSskim(jetveto)"
+  SM_DIR="$(find_latest_crab_dir SingleMuon)"
+  if [[ -z "${SM_DIR}" && "${DRY_RUN}" -eq 0 ]]; then
+    echo "ERROR: No SingleMuon CRAB directory found under ${IN_EOS}/SingleMuon" >&2
+    exit 1
+  fi
+  SM_DIR="${SM_DIR:-${IN_EOS}/SingleMuon/LATEST/0000}"
+  mkdir -p "${WORK_DIR}/D1_muon" "${WORK_DIR}/D2_roch" "${WORK_DIR}/D3_jec" \
+           "${WORK_DIR}/D4_muid" "${WORK_DIR}/D5_muiso" "${WORK_DIR}/D6_trig" \
+           "${WORK_DIR}/D7_z_all" "${WORK_DIR}/D8_z_0j"
+  run_das "parallel -j${N_JOBS} mergeNtuples '${SM_DIR}' '${WORK_DIR}/D1_muon' /dev/null /dev/null -f"
+  run_das "parallel -j${N_JOBS} applyRochesterCorr '${WORK_DIR}/D1_muon' '${WORK_DIR}/D2_roch' '${ROCCO_TXT}' 0 -f"
+  run_das "parallel -j${N_JOBS} applyJEScorrections '${WORK_DIR}/D2_roch' '${WORK_DIR}/D3_jec' '${JEC_JSON}' '${JEC_CAMP_DATA}' -f"
+  run_das "parallel -j${N_JOBS} applyMuonSelection '${WORK_DIR}/D3_jec' '${WORK_DIR}/D4_muid' '${MUON_ID_SF}' -f"
+  run_das "parallel -j${N_JOBS} applyMuonSelection '${WORK_DIR}/D4_muid' '${WORK_DIR}/D5_muiso' '${MUON_ISO_SF}' -f"
+  run_das "parallel -j${N_JOBS} applyTFormula '${WORK_DIR}/D5_muiso' '${WORK_DIR}/D6_trig' '@muonTrigger.Bit[2] == 1' -f"
+  run_das "parallel -j${N_JOBS} applyDPSskim '${WORK_DIR}/D6_trig' '${WORK_DIR}/D7_z_all' Muoncut Zcut CleanJets -f"
+  run_das "parallel -j${N_JOBS} applyDPSskim '${WORK_DIR}/D7_z_all' '${WORK_DIR}/D8_z_0j' jetveto -f"
 fi
 
 if [[ "${STEP}" == "all" || "${STEP}" == "dijet_data" ]]; then
   echo "=== Step 2: Dijet Data (LowEGJet < 133 GeV + HighEGJet >= 133 GeV) ==="
-  run_cmd mkdir -p "${WORK_DIR}/J_low" "${WORK_DIR}/J_high" "${WORK_DIR}/J_merged"
-  echo "  Anti-double-counting cut: LowEGJet (recJets[0].CorrPt() < 133) + HighEGJet (recJets[0].CorrPt() >= 133)"
+  LOW_DIR="$(find_latest_crab_dir LowEGJet)"
+  HIGH_DIR="$(find_latest_crab_dir HighEGJet)"
+  if [[ ( -z "${LOW_DIR}" || -z "${HIGH_DIR}" ) && "${DRY_RUN}" -eq 0 ]]; then
+    echo "ERROR: LowEGJet or HighEGJet CRAB directory missing under ${IN_EOS}" >&2
+    exit 1
+  fi
+  LOW_DIR="${LOW_DIR:-${IN_EOS}/LowEGJet/LATEST/0000}"
+  HIGH_DIR="${HIGH_DIR:-${IN_EOS}/HighEGJet/LATEST/0000}"
+  mkdir -p "${WORK_DIR}/J_low_merge" "${WORK_DIR}/J_low_jec" "${WORK_DIR}/J_low_norm" "${WORK_DIR}/J_low_cut" \
+           "${WORK_DIR}/J_high_merge" "${WORK_DIR}/J_high_jec" "${WORK_DIR}/J_high_norm" "${WORK_DIR}/J_high_cut" \
+           "${WORK_DIR}/J_merged"
+
+  run_das "parallel -j${N_JOBS} mergeNtuples '${LOW_DIR}' '${WORK_DIR}/J_low_merge' /dev/null /dev/null -f"
+  run_das "parallel -j${N_JOBS} applyJEScorrections '${WORK_DIR}/J_low_merge' '${WORK_DIR}/J_low_jec' '${JEC_JSON}' '${JEC_CAMP_DATA}' -f"
+  LOW_PRE="${WORK_DIR}/J_low_jec"
+  if [[ -n "${LOW_LUMI}" && -n "${LOW_TURNONS}" && -n "${LOW_EFF}" ]]; then
+    run_das "parallel -j${N_JOBS} applyDataNormalisation '${WORK_DIR}/J_low_jec' '${WORK_DIR}/J_low_norm' '${LOW_LUMI}' '${LOW_TURNONS}' '${LOW_EFF}' pt prescales -f"
+    LOW_PRE="${WORK_DIR}/J_low_norm"
+  else
+    echo "  [WARN] LowEGJet trigger normalisation args omitted; using JEC output directly."
+  fi
+  run_das "parallel -j${N_JOBS} applyTFormula '${LOW_PRE}' '${WORK_DIR}/J_low_cut' '@recJets.size() >= 2 && @recJets.at(0).CorrPt() < 133.0' -f"
+
+  run_das "parallel -j${N_JOBS} mergeNtuples '${HIGH_DIR}' '${WORK_DIR}/J_high_merge' /dev/null /dev/null -f"
+  run_das "parallel -j${N_JOBS} applyJEScorrections '${WORK_DIR}/J_high_merge' '${WORK_DIR}/J_high_jec' '${JEC_JSON}' '${JEC_CAMP_DATA}' -f"
+  HIGH_PRE="${WORK_DIR}/J_high_jec"
+  if [[ -n "${HIGH_LUMI}" && -n "${HIGH_TURNONS}" && -n "${HIGH_EFF}" ]]; then
+    run_das "parallel -j${N_JOBS} applyDataNormalisation '${WORK_DIR}/J_high_jec' '${WORK_DIR}/J_high_norm' '${HIGH_LUMI}' '${HIGH_TURNONS}' '${HIGH_EFF}' pt prescales -f"
+    HIGH_PRE="${WORK_DIR}/J_high_norm"
+  else
+    echo "  [WARN] HighEGJet trigger normalisation args omitted; using JEC output directly."
+  fi
+  run_das "parallel -j${N_JOBS} applyTFormula '${HIGH_PRE}' '${WORK_DIR}/J_high_cut' '@recJets.size() >= 2 && @recJets.at(0).CorrPt() >= 133.0' -f"
+
+  run_das "hadd -f '${WORK_DIR}/J_merged/dijet_raw.root' '${WORK_DIR}/J_low_cut/'*.root '${WORK_DIR}/J_high_cut/'*.root"
+  run_das "applyTFormula '${WORK_DIR}/J_merged/dijet_raw.root' '${WORK_DIR}/J_merged/dijet_clean.root' '@recMuons.size() == 0 || @recMuons.at(0).CorrPt() < 20.0' -f"
 fi
 
 if [[ "${STEP}" == "all" || "${STEP}" == "mc" ]]; then
   echo "=== Step 3: MC FullSim (106X UL17 LowPU MiNNLO CP5) ==="
-  run_cmd mkdir -p "${WORK_DIR}/M1_merged" "${WORK_DIR}/M2_roch" "${WORK_DIR}/M3_jec" "${WORK_DIR}/M4_z_all"
-  echo "  Inputs: ${IN_EOS}/DYJetsToMuMu_H2ErratumFix_PDFExt_TuneCP5_13TeV-powhegMiNNLO-pythia8-photos/"
+  MC_DIR="$(find_latest_crab_dir DYJetsToMuMu_H2ErratumFix_PDFExt_TuneCP5_13TeV-powhegMiNNLO-pythia8-photos)"
+  if [[ -z "${MC_DIR}" && "${DRY_RUN}" -eq 0 ]]; then
+    echo "ERROR: No MC CRAB directory found under ${IN_EOS}" >&2
+    exit 1
+  fi
+  MC_DIR="${MC_DIR:-${IN_EOS}/DYJetsToMuMu_H2ErratumFix_PDFExt_TuneCP5_13TeV-powhegMiNNLO-pythia8-photos/LATEST/0000}"
+  mkdir -p "${WORK_DIR}/M1_merged" "${WORK_DIR}/M2_roch" "${WORK_DIR}/M3_jec" \
+           "${WORK_DIR}/M4_muid" "${WORK_DIR}/M5_muiso" "${WORK_DIR}/M6_z_all"
+  run_das "parallel -j${N_JOBS} mergeNtuples '${MC_DIR}' '${WORK_DIR}/M1_merged' /dev/null /dev/null -f"
+  run_das "parallel -j${N_JOBS} applyRochesterCorr '${WORK_DIR}/M1_merged' '${WORK_DIR}/M2_roch' '${ROCCO_TXT}' 0 -f"
+  run_das "parallel -j${N_JOBS} applyJEScorrections '${WORK_DIR}/M2_roch' '${WORK_DIR}/M3_jec' '${JEC_JSON}' '${JEC_CAMP_MC}' -f"
+  run_das "parallel -j${N_JOBS} applyMuonSelection '${WORK_DIR}/M3_jec' '${WORK_DIR}/M4_muid' '${MUON_ID_SF}' -f"
+  run_das "parallel -j${N_JOBS} applyMuonSelection '${WORK_DIR}/M4_muid' '${WORK_DIR}/M5_muiso' '${MUON_ISO_SF}' -f"
+  run_das "parallel -j${N_JOBS} applyDPSskim '${WORK_DIR}/M5_muiso' '${WORK_DIR}/M6_z_all' Muoncut Zcut CleanJets -f"
 fi
 
 if [[ "${STEP}" == "all" || "${STEP}" == "npz_mix" ]]; then
   echo "=== Step 4: Export DAS ROOT -> onoff_common .npz & K-fold Data Mixing (K=${K_REUSE}) ==="
   if [[ "${DRY_RUN}" -eq 1 ]]; then
-    echo "[DRY-RUN] python3 -m analysis.data_das.src.das_to_onoff_npz --mode data ..."
-    echo "[DRY-RUN] python3 -m analysis.data_das.src.das_to_onoff_npz --mode mc ..."
-    echo "[DRY-RUN] python3 -m analysis.data_das.src.das_to_onoff_npz --mode data_mix --k-reuse ${K_REUSE} ..."
+    echo "[DRY-RUN] python3 -m analysis.data_das.src.das_to_onoff_npz --mode data (per file in D7_z_all)"
+    echo "[DRY-RUN] python3 -m analysis.data_das.src.das_to_onoff_npz --mode mc --sps-out ... (per file in M6_z_all)"
+    echo "[DRY-RUN] python3 -m analysis.data_das.src.das_to_onoff_npz --mode data_mix --k-reuse ${K_REUSE}"
     echo "[DRY-RUN] python3 -m analysis.dps_template_fit.src.ana_onoffmix_merge_v2 ${OUT_NPZ_DIR}/partials ${OUT_NPZ_DIR}/merged_data_mc_mix.npz"
   else
+    idx=0
+    for f in "${WORK_DIR}/D7_z_all/"*.root; do
+      [ -e "$f" ] || continue
+      tag="$(printf "%04d" "${idx}")"
+      PYTHONPATH="${REPO_ROOT}:${PYTHONPATH:-}" python3 -m analysis.data_das.src.das_to_onoff_npz \
+        --mode data --inputs "$f" --label on --job-id "${idx}" \
+        --out "${OUT_NPZ_DIR}/partials/partial_onoffmix_on_${tag}.npz"
+      idx=$((idx + 1))
+    done
+    idx=0
+    for f in "${WORK_DIR}/M6_z_all/"*.root; do
+      [ -e "$f" ] || continue
+      tag="$(printf "%04d" "${idx}")"
+      PYTHONPATH="${REPO_ROOT}:${PYTHONPATH:-}" python3 -m analysis.data_das.src.das_to_onoff_npz \
+        --mode mc --inputs "$f" --label off --job-id "${idx}" \
+        --out "${OUT_NPZ_DIR}/partials/partial_onoffmix_off_${tag}.npz" \
+        --sps-out "${OUT_NPZ_DIR}/partials/partial_onoffmix_sps_${tag}.npz"
+      idx=$((idx + 1))
+    done
     PYTHONPATH="${REPO_ROOT}:${PYTHONPATH:-}" python3 -m analysis.data_das.src.das_to_onoff_npz \
-      --mode data --inputs "${WORK_DIR}/D6_z_all/*.root" --label on \
-      --out "${OUT_NPZ_DIR}/partials/partial_onoffmix_on_0000.npz"
-    PYTHONPATH="${REPO_ROOT}:${PYTHONPATH:-}" python3 -m analysis.data_das.src.das_to_onoff_npz \
-      --mode mc --inputs "${WORK_DIR}/M4_z_all/*.root" --label off \
-      --out "${OUT_NPZ_DIR}/partials/partial_onoffmix_off_0000.npz" \
-      --sps-out "${OUT_NPZ_DIR}/partials/partial_onoffmix_sps_0000.npz"
-    PYTHONPATH="${REPO_ROOT}:${PYTHONPATH:-}" python3 -m analysis.data_das.src.das_to_onoff_npz \
-      --mode data_mix --z0-inputs "${WORK_DIR}/D7_z_0j/*.root" \
-      --dijet-inputs "${WORK_DIR}/J_merged/*.root" --k-reuse "${K_REUSE}" \
+      --mode data_mix --z0-inputs "${WORK_DIR}/D8_z_0j/*.root" \
+      --dijet-inputs "${WORK_DIR}/J_merged/dijet_clean.root" --k-reuse "${K_REUSE}" --n-blocks 20 \
       --out "${OUT_NPZ_DIR}/partials"
     PYTHONPATH="${REPO_ROOT}:${PYTHONPATH:-}" python3 -m analysis.dps_template_fit.src.ana_onoffmix_merge_v2 \
       "${OUT_NPZ_DIR}/partials" "${OUT_NPZ_DIR}/merged_data_mc_mix.npz"
@@ -97,6 +205,7 @@ if [[ "${STEP}" == "all" || "${STEP}" == "fit" ]]; then
   echo "=== Step 5: Template Fit (rate_B) & Control Plots ==="
   if [[ "${DRY_RUN}" -eq 1 ]]; then
     echo "[DRY-RUN] python3 -m analysis.dps_template_fit.src.fit_fdps ${OUT_NPZ_DIR}/merged_data_mc_mix.npz --cut cz20 --sel eq2 --obs dptrel ds --outdir ${OUT_NPZ_DIR}/fits/cz20"
+    echo "[DRY-RUN] python3 -m analysis.data_das.src.das_to_onoff_npz --mode control_plots --inputs ${OUT_NPZ_DIR}/merged_data_mc_mix.npz --out ${OUT_NPZ_DIR}/plots"
   else
     for CUT in cz20 cz10 cz5; do
       PYTHONPATH="${REPO_ROOT}:${PYTHONPATH:-}" python3 -m analysis.dps_template_fit.src.fit_fdps \
