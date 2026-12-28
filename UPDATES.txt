@@ -687,3 +687,25 @@ Resumo:
 Arquivos modificados:
   - [editado] data/README.md, PROJECT_STATUS.md, CONTEXT.txt, UPDATES.txt
   - [editado] docs/agent_context/{PRODUCTION_STATUS,OPEN_QUESTIONS}.md (ignorados pelo Git)
+
+[update036] - 2026-12-28
+Resumo:
+  Submissao CRAB3 (Dados Run 2017H + MC 106X UL17 LowPU) e implementacao da Etapa 3A + 3C:
+  - Atualizado `~/DasAnalysisSystem` para `Core!262` (`LCG_109` / `CMSSW_12_4_0` el8 +
+    `CMSSW_16_0_5_patch1` el9); na branch `feature/DPS-v2` (`7a9a3395`), condicionado
+    `LHEEventProduct` a `genWgts` e preservado `status 30-39` (MPI) em `selectedGenParticles`
+    (piloto 100 ev OK: `{21:200, 22:100, 23:197, 31:31, 33:33}`, `psweights=32`).
+  - Submetidas e em execucao 4 tasks CRAB3: `SingleMuon` (44/44), `HighEGJet` (35/35),
+    `LowEGJet` (59/59) e `DYJetsToMuMu_H2ErratumFix_PDFExt` 9.99M ev (10/59 running).
+  - Implementada suite `analysis/data_das/`: templates CRAB, `submit_das_crab.sh`,
+    `check_das_crab.sh`, `patch_das_core_dps.py` + `apply_das_core_dps_patch.sh` (Etapa 3A),
+    `run_das_data_pipeline.sh`, `das_to_onoff_npz.py` (Event Mixing K-fold em mb, leitor
+    Core!262, plots `CMS Work in Progress`), `README.md` e `tests/unit/test_data_das.py`.
+  - Sincronizados `PROJECT_STATUS.md`, `CONTEXT.txt`, `docs/agent_context/*` e Trello (`[DATA-01]`, `[SIM-01]`).
+Arquivos criados/modificados:
+  - [criado]  analysis/data_das/{__init__,src/__init__,patches/__init__,src/das_to_onoff_npz,patches/patch_das_core_dps}.py
+  - [criado]  analysis/data_das/configs/{data_run2017h_lowpu,mc_dyjets_minnlo_ul17_lowpu}.json.tmpl
+  - [criado]  analysis/data_das/scripts/{submit_das_crab,check_das_crab,apply_das_core_dps_patch,run_das_data_pipeline}.sh
+  - [criado]  tests/unit/test_data_das.py
+  - [editado] analysis/data_das/README.md, PROJECT_STATUS.md, CONTEXT.txt, UPDATES.txt
+  - [editado] docs/agent_context/{PRODUCTION_STATUS,OPEN_QUESTIONS,REPOSITORY_MAP}.md (ignorados pelo Git)

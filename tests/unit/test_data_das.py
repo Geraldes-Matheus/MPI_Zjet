@@ -1,0 +1,324 @@
+#!/usr/bin/env python3
+"""Unit tests for `analysis/data_das` (Etapa 3A patcher, CRAB templates, and Etapa 3C converter/mixing)."""
+
+import json
+import math
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+
+import numpy as np
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from analysis.data_das.patches.patch_das_core_dps import apply_all_patches
+from analysis.data_das.src.das_to_onoff_npz import (
+    PB_TO_MB,
+    clean_and_select_jets,
+    compute_dps_observables,
+    fill_onoff_from_events,
+    is_cms_veto_sps,
+    plot_data_vs_mc_control,
+    run_quantitative_data_mixing,
+    select_dimuon,
+)
+
+
+class TestDataDas(unittest.TestCase):
+    def test_crab_templates_valid_json_and_no_hardcoded_user_paths(self):
+        cfg_dir = REPO_ROOT / "analysis" / "data_das" / "configs"
+        bad_pat = re.compile(r"/afs/cern\.ch/user/m/mgeralde|/eos/cms/store/group/phys_smp/ec/mgeralde")
+        for name in ("data_run2017h_lowpu.json.tmpl", "mc_dyjets_minnlo_ul17_lowpu.json.tmpl"):
+            raw = (cfg_dir / name).read_text(encoding="utf-8")
+            self.assertIsNone(bad_pat.search(raw), f"Hardcoded personal path in {name}")
+            rendered = json.loads(raw.replace("${CRAB_OUT_LFN_BASE}", "/store/group/phys_smp/ec/test/das"))
+            self.assertIn("datasets", rendered)
+            self.assertIn("crab", rendered)
+
+    def test_patch_das_core_dps_idempotent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            core = Path(tmp) / "Core"
+            (core / "JetObservables" / "bin").mkdir(parents=True)
+            (core / "Ntupliser" / "plugins").mkdir(parents=True)
+            (core / "Ntupliser" / "python").mkdir(parents=True)
+
+            (core / "JetObservables" / "bin" / "applyDPSskim.cc").write_text(
+                'bool applyJetCut(const vector<RecJet>& recJets) {\n'
+                '    for (const RecJet& recJet : recJets) {\n'
+                '        if (recJet.AbsRap() > 2.0) continue;\n'
+                '        if (recJet.CorrPt() < 20) return false;\n'
+                '    }\n'
+                '    return true;\n'
+                '}\n'
+                'bool applyZCut(const vector<RecMuon>& recMuons) {\n'
+                '    if (recMuons.size() < 2) return false;\n'
+                '    auto dimuon = recMuons[0] + recMuons[1];\n'
+                '    return dimuon.CorrP4().M() >= 60 && dimuon.CorrP4().M() <= 120;\n'
+                '}\n'
+                'bool applyCleanJets(const vector<RecJet>& recJets, const vector<RecMuon>& recMuons) {\n'
+                '    if (recMuons.size() < 2) return true; // No need to clean jets if there are no two muons\n'
+                '    const auto& mu1 = recMuons[0];\n'
+                '    const auto& mu2 = recMuons[1];\n\n'
+                '    vector<RecJet> selectedRecJets;\n'
+                '    for (const auto& jet : recJets) {\n'
+                '        double dR_jet_mu1 = ROOT::Math::VectorUtil::DeltaR(jet.CorrP4(), mu1.CorrP4());\n'
+                '        double dR_jet_mu2 = ROOT::Math::VectorUtil::DeltaR(jet.CorrP4(), mu2.CorrP4());\n\n'
+                '        if (dR_jet_mu1 > 0.5 && dR_jet_mu2 > 0.5) {\n'
+                '            selectedRecJets.push_back(jet);\n'
+                '        }\n'
+                '    }\n'
+                '    return true;\n'
+                '}\n'
+                'void f() {\n'
+                '    pt::ptree selectionNode = config.get_child("skim.DPS.selection");\n'
+                '        if (scenario == "jetcut") {\n'
+                '            selectionFuncs.push_back([&] { return applyJetCut(*recJets); });\n'
+                '        }\n'
+                '    .args("selection", "skims.DPS.selection", "Indicate selection scenario(s) (jetcut, Zcut, Muoncut, CleanJets)");\n'
+                '}\n',
+                encoding="utf-8",
+            )
+            (core / "JetObservables" / "bin" / "applyEventMixing.cc").write_text(
+                'template<class Jet>\nbool overlappingJets (const vector<Jet>& jets)\n{\n'
+                '    for (size_t i = 0; i < jets.size(); ++i) {\n'
+                '        for (size_t j = i + 1; j < jets.size(); ++j) {\n'
+                '            if (DeltaR(jets[i].p4, jets[j].p4) < 0.4)\n'
+                '                return true;\n'
+                '        }\n'
+                '    }\n'
+                '    return false;\n'
+                '}\n'
+                'void run() {\n'
+                '    Long64_t nAttempted = 0;\n'
+                '                if (reject)\n'
+                '                    continue;\n'
+                '            }\n\n'
+                '            if (recMuons1 && recMuons2) {\n'
+                '            }\n'
+                '    cout << "Event-mixing efficiency = " << efficiency << "%." << endl;\n'
+                '}\n',
+                encoding="utf-8",
+            )
+            (core / "JetObservables" / "bin" / "applyPVshift.cc").write_text(
+                'void run() {\n'
+                '        const auto vertexZ = recPVs->front().location.z();\n'
+                '        if (isMC) {\n'
+                '            const auto genVertexZ = genPVs->front().location.z();\n'
+                '        }\n'
+                '}\n',
+                encoding="utf-8",
+            )
+            (core / "JetObservables" / "bin" / "getDPSobservable.cc").write_text(
+                '#include <cassert>\n'
+                'struct PhysRevD_93_054019 {\n'
+                '    string name;\n'
+                '    double minjetpt;\n'
+                '    unique_ptr<TH1F> h_delta_pt_rel;\n'
+                '    unique_ptr<TH1F> h_delta_S;\n'
+                '    unique_ptr<TH1F> h_jet_multiplicity;\n'
+                '    PhysRevD_93_054019(string name_in, double minjetpt_in) :\n'
+                '        name(name_in), minjetpt(minjetpt_in) {\n'
+                '    }\n'
+                '    void Fill() {\n'
+                '            if (jet.CorrPt() > 20.0 && fabs(jet.AbsRap()) < 2.0)\n'
+                '        // Fill DPS observables if there are at least two jets\n'
+                '        if (selectedJets.size() >= 2) {\n'
+                '                double delta_S = acos(dot_product_T / (dimuon.CorrPt() * dijet.CorrPt()));\n'
+                '        }\n'
+                '    }\n'
+                '};\n'
+                'struct ControlPlots {\n'
+                '    ControlPlots() {\n'
+                '        h_leadingjet_pt_vs_y = make_unique<TH2F>(\n'
+                '            "leadingjet_pt_vs_y",\n'
+                '            "Leading Jet p_{T} vs Rapidity;p_{T,jet1} [GeV];y_{jet1}",\n'
+                '            50, 0, 200,   // x-axis: pT bins\n'
+                '            50, -5, 5 // y-axis: rapidity\n'
+                '        );\n\n    }\n'
+                '    void Fill(const auto& dimuon, const vector<RecMuon>& muons, const vector<RecJet>& jets, double w) {\n'
+                '        // Fill Z transverse momentum\n'
+                '        h_ptZ->Fill(dimuon.CorrPt());\n\n'
+                '        // Fill dimuon invariant mass\n'
+                '        h_m_dimuon->Fill(dimuon.CorrP4().M());\n\n'
+                '        // Fill muon pT\n'
+                '        for (auto& mu : muons) {\n'
+                '            h_pt_muons->Fill(mu.CorrPt());\n'
+                '        }\n\n'
+                '        // Fill jet observables\n'
+                '        if (!jets.empty()) {\n'
+                '            // Sort jets by descending pT for leading jet selection\n'
+                '            vector<RecJet> sortedJets = jets;\n'
+                '            std::sort(sortedJets.begin(), sortedJets.end(),\n'
+                '                      [](const RecJet& a, const RecJet& b) { return a.CorrPt() > b.CorrPt(); });\n\n'
+                '            // Inclusive jets\n'
+                '            for (auto& jet : sortedJets) {\n'
+                '                h_pt_jets->Fill(jet.CorrPt());\n\n'
+                '                // ΔR(Z, jet)\n'
+                '                double dR_Zj = ROOT::Math::VectorUtil::DeltaR(dimuon.CorrP4(), jet.CorrP4());\n'
+                '                h_deltaR_Z_jets->Fill(dR_Zj);\n\n'
+                '                // ΔR(muon, jet)\n'
+                '                for (auto& mu : muons) {\n'
+                '                    double dR_muj = ROOT::Math::VectorUtil::DeltaR(mu.CorrP4(), jet.CorrP4());\n'
+                '                    h_deltaR_muon_jets->Fill(dR_muj);\n'
+                '                }\n\n'
+                '                // Fill inclusive jet pT vs rapidity\n'
+                '                h_jet_pt_vs_y->Fill(jet.CorrPt(), jet.AbsRap());\n'
+                '            }\n\n'
+                '            // Leading jet only\n'
+                '            const auto& leadingJet = sortedJets.front();\n'
+                '            h_leadingjet_pt_vs_y->Fill(leadingJet.CorrPt(), leadingJet.AbsRap());\n'
+                '        }\n'
+                '    }\n'
+                '};\n'
+                'void getDPSobservable() {\n'
+                '    PhysRevD_93_054019 prd_plots_inclusive("PhysRevD_inclusive", 20.0);\n'
+                '    PhysRevD_93_054019 prd_plots_zpt_cut("PhysRevD_Zpt_LT_10", 20.0);\n'
+                '            if (m_dimuon > 60.0 && m_dimuon < 120.0) {\n'
+                '                prd_plots_inclusive.Fill(dimuon, *recJets, w_event);\n'
+                '                if (dimuon.CorrPt() < 10.0) {\n'
+                '                    prd_plots_zpt_cut.Fill(dimuon, *recJets, w_event);\n'
+                '                }\n'
+                '            }\n'
+                '    prd_plots_inclusive.Write(fOut);\n'
+                '    prd_plots_zpt_cut.Write(fOut);\n'
+                '}\n',
+                encoding="utf-8",
+            )
+            (core / "Ntupliser" / "plugins" / "Parameters.cc").write_text(
+                "        lheEventToken = iCc<LHEEventProduct,InEvent>(lheLabel);\n",
+                encoding="utf-8",
+            )
+            (core / "Ntupliser" / "plugins" / "Ntupliser.cc").write_text(
+                "        iEvent.getByToken(p.lheEventToken, lheEvent);\n",
+                encoding="utf-8",
+            )
+            (core / "Ntupliser" / "python" / "Ntupliser_cfg.py").write_text(
+                '            "keep status >= 20 && status < 30",\n',
+                encoding="utf-8",
+            )
+
+            first = apply_all_patches(core, dry_run=False)
+            self.assertTrue(all(len(v) > 0 for v in first.values()), first)
+
+            second = apply_all_patches(core, dry_run=False)
+            self.assertTrue(all(len(v) == 0 for v in second.values()), f"Not idempotent: {second}")
+
+    def test_physics_selection_and_cms_veto(self):
+        mus = [
+            {"pt": 46.0, "eta": 0.1, "phi": 0.0, "m": 0.10566, "q": 1},
+            {"pt": 45.0, "eta": -0.1, "phi": math.pi, "m": 0.10566, "q": -1},
+        ]
+        z = select_dimuon(mus)
+        self.assertIsNotNone(z)
+        self.assertAlmostEqual(z["ptz"], 1.0, delta=0.2)
+
+        jets = [
+            {"pt": 40.0, "eta": 0.1, "phi": 0.05},  # overlaps mu1 (dR < 0.4)
+            {"pt": 35.0, "eta": 1.0, "phi": 1.2},
+            {"pt": 25.0, "eta": -0.8, "phi": 4.2},
+        ]
+        _, sel = clean_and_select_jets(jets, z["mu1"], z["mu2"], dr_mu_jet=0.4)
+        self.assertEqual(len(sel), 2)
+        obs = compute_dps_observables(z, sel)
+        self.assertTrue(0.0 <= obs["dptrel"] <= 1.0)
+        self.assertTrue(0.0 <= obs["ds"] <= math.pi)
+        self.assertTrue(0.0 <= obs["dphijj"] <= math.pi)
+
+        self.assertTrue(is_cms_veto_sps([{"pt": 25.0, "eta": 2.5, "status": 33}]))
+        self.assertFalse(is_cms_veto_sps([{"pt": 25.0, "eta": 1.0, "status": 33}]))
+
+    def test_quantitative_mixing_merge_closure_and_control_plots(self):
+        z0_events = []
+        for i in range(60):
+            phi_mu = (i % 6) * 0.5
+            z0_events.append(
+                {
+                    "weight": 1.0,
+                    "run": 306900 + (i % 3),
+                    "npv": 1 if i % 2 == 0 else 2,
+                    "muons": [
+                        {"pt": 46.0, "eta": 0.0, "phi": phi_mu, "m": 0.10566, "q": 1},
+                        {"pt": 44.0, "eta": 0.0, "phi": phi_mu + math.pi, "m": 0.10566, "q": -1},
+                    ],
+                    "jets": [],
+                    "gen_particles": [{"pt": 10.0, "eta": 0.0, "status": 33}],
+                }
+            )
+
+        dijet_events = []
+        w_pb = 5000.0  # 5000 pb -> 5e-6 mb per event
+        for j in range(120):
+            dijet_events.append(
+                {
+                    "weight": w_pb,
+                    "run": 306900 + (j % 3),
+                    "jets": [
+                        {"pt": 30.0, "eta": 0.8, "phi": 0.7},
+                        {"pt": 28.0, "eta": -0.8, "phi": 2.3},
+                    ],
+                }
+            )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tpath = Path(tmp)
+            part_dir = tpath / "partials"
+            part_dir.mkdir()
+            fill_onoff_from_events(
+                z0_events,
+                part_dir / "partial_onoffmix_on_0000.npz",
+                label="on",
+                cms_veto_pt=20.0,
+                sps_out_path=part_dir / "partial_onoffmix_sps_0000.npz",
+            )
+            fill_onoff_from_events(
+                z0_events,
+                part_dir / "partial_onoffmix_off_0000.npz",
+                label="off",
+            )
+            mix_stats = run_quantitative_data_mixing(
+                z0_events,
+                dijet_events,
+                part_dir,
+                k_reuse=10,
+                n_blocks=5,
+                dr_mu_jet=0.4,
+                dr_jet_jet=0.4,
+                seed=7,
+            )
+            self.assertEqual(mix_stats["n_blocks"], 5)
+            self.assertGreater(mix_stats["accepted"], 0)
+
+            merged = tpath / "merged.npz"
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    str(REPO_ROOT / "analysis" / "dps_template_fit" / "src" / "ana_onoffmix_merge_v2.py"),
+                    str(part_dir),
+                    str(merged),
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertIn("Salvo:", proc.stdout)
+
+            with np.load(merged) as z:
+                nz0 = float(np.sum(z["mix__nz0_incl"]))
+                self.assertAlmostEqual(nz0, 60.0, places=6)
+                t_meas = float(np.sum(z["mix__h_dptrel_eq2_incl"][:, 0, 1:-1])) / nz0
+                sigma_sel_tot_mb = 120 * w_pb * PB_TO_MB / 5.0  # per block (matching run_quantitative_data_mixing pool)
+                p_acc = mix_stats["accepted"] / mix_stats["attempted"]
+                self.assertAlmostEqual(t_meas, sigma_sel_tot_mb * p_acc, delta=sigma_sel_tot_mb * 0.15)
+
+            plots = plot_data_vs_mc_control(merged, tpath / "plots", cuts=("incl",))
+            # Z+0j has no jets so on/off have 0 eq2 entries; verify no crash and clean return
+            self.assertIsInstance(plots, list)
+
+
+if __name__ == "__main__":
+    unittest.main()

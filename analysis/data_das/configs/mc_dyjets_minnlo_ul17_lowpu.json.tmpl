@@ -1,0 +1,19 @@
+{
+    "name": "DPS_MC_MiNNLO_UL17_LowPU",
+    "flags": {
+        "R": 4,
+        "labels": ["AK", "CHS"],
+        "options": ["jets", "muons", "genParticles", "psweights"],
+        "isMC": true
+    },
+    "crab": {
+        "storageSite": "T2_CH_CERN",
+        "outLFNDirBase": "${CRAB_OUT_LFN_BASE}"
+    },
+    "datasets": {
+        "/DYJetsToMuMu_H2ErratumFix_PDFExt_TuneCP5_13TeV-powhegMiNNLO-pythia8-photos/RunIILowPUSummer20UL17MiniAODv2-106X_mc2017_realistic_v9For2017H_v1-v2/MINIAODSIM": {
+            "splitting": "FileBased",
+            "unitsPerJob": 2
+        }
+    }
+}

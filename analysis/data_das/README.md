@@ -1,37 +1,68 @@
-# Análise em Dados Reais do CMS — DasAnalysisSystem (`data_das/`)
+# Análise em Dados Reais CMS Run 2017H Low-PU & MC FullSim (`analysis/data_das/`)
 
-Este diretório é reservado para a integração dos scripts C++ e shell da análise em dados reais do CMS usando o framework modular **DasAnalysisSystem (DAS)** (`gitlab.cern.ch/cms-analysis/general/DasAnalysisSystem`), dando continuidade ao trabalho do **CERN Summer Student 2025**.
-
-> **Status científico:** O fluxo abaixo foi **demonstrado qualitativamente** no relatório de Summer Student (12 set 2025). A **medição quantitativa** (template fit de $f_{\rm DPS}$, extração de $\sigma_{\rm eff}$ e avaliação de sistemáticas experimentais) permanece **pendente**.
-
----
-
-## 1. Fluxo Modular no DAS (Apêndice A do Relatório de 2025)
-
-### A. Preparação da Amostra Dimúon ($Z \to \mu^+\mu^-$)
-1. `mergeNtuples`: mescla os arquivos ROOT de entrada.
-2. `applyRochesterCorr`: calibração do momento dos múons (`RoccoR2017UL.txt`).
-3. `applyNormFactor`: normalização pela luminosidade integrada ($L = 219.04\text{ pb}^{-1}$ reportada no Summer Student).
-4. `applyMuonSelection` + `applyDPSskim` (`CleanJets`): reconstrução, ID, isolamento e veto de jatos ($p_T^{\rm jet} > 20$ GeV).
-5. `applyTFormula` (`@muonTrigger.Bit[2] == 1`) + `applyDPSskim` (`Muoncut`, `Zcut`).
-6. `applyPVshift`: correção de vértice primário (estendida para múons).
-
-### B. Preparação da Amostra Dijet (Event Mixing)
-1. `mergeNtuples` + `applyJEScorrections` (`Summer20UL17_RunH_V5_DATA_AK4PFchs.json`).
-2. `getTriggerCurves` + `hadd` + `getTriggerTurnons` + `applyDataNormalisation`.
-3. `applyPVshift` nos jatos.
-4. `hadd` (`LowEGJet` + `HighEGJet`) + `applyTFormula` (veto de múons: `@recMuons.size() == 0 || @recMuons.at(0).CorrPt() < 20`).
-
-### C. Event Mixing e Extração de Observáveis
-1. `applyEventMixing`: mistura dimúon (com veto de jatos) + dijet (com veto de múons) formando o template sintético de DPS.
-2. `getDPSobservable`: executável desenvolvido do zero para produzir os histogramas ROOT de $\Delta p_T^{\rm rel}(j_1, j_2)$, $\Delta S(Z, \text{dijet})$, $\langle p_T^{j1}\rangle$ vs $p_T^Z$, $\langle n(p_{tj,\min})\rangle$ e $\Delta\phi(j_1, j_2)$.
+Este módulo implementa a ponte completa entre as ntuples do **DasAnalysisSystem (DAS)** (`Core!262`) e o ajustador validado `rate_B` (`analysis/dps_template_fit/`), cobrindo:
+1. Submissão e monitoramento reprodutível no **CRAB3** (Dados `Run 2017H Low-PU` + MC oficial `106X UL17 Low-PU`).
+2. Patches idempotentes da **Etapa 3A** no `~/DasAnalysisSystem/Core` (`feature/DPS-v2`).
+3. Pipeline pós-CRAB com correção dos **5 problemas identificados no fluxo do Summer Student 2025**.
+4. Conversor `DAS ROOT -> onoff_common .npz` + Event Mixing quantitativo ($K$-fold, veto $\Delta R(\mu, j)$, normalização exata $T = \sigma_{\mathrm{sel}}(2j)\ [\mathrm{mb}]$) e gráficos de controle `CMS Work in Progress (13 TeV)`.
 
 ---
 
-## 2. A CONFIRMAR ANTES DE PRODUÇÃO EM DADOS
+## 1. Datasets Confirmados & Produção CRAB3
 
-Antes de migrar qualquer código para produção em dados reais ou citar parâmetros na dissertação, confirmar explicitamente:
-- **Primary Dataset efetivo:** O relatório de Summer Student cita `/SingleMuon/Run2017H-09Aug2019_UL2017_LowPU-v1/MINIAOD` + `/HighEGJet` e `/LowEGJet`, enquanto `data/README.md` lista `/DoubleMuon/Run2017H-17Nov2017-v2/MINIAOD`. Confirmar qual dataset foi efetivamente processado nas ntuples.
-- **Triggers exatos:** Confirmar bits/nomes HLT usados para múons (`@muonTrigger.Bit[2]`) e para `LowEGJet`/`HighEGJet`.
-- **Certificação de dados:** Confirmar Golden JSON, lista de runs e lumisections selecionadas (e valor exato da luminosidade integrada).
-- **Sobreposição e duplicação:** Confirmar como foi tratada eventual sobreposição entre `LowEGJet` e `HighEGJet` e entre `SingleMuon` e `EGJet`.
+- **Golden JSON:** `/afs/cern.ch/cms/CAF/CMSCOMM/COMM_DQM/certification/Collisions17/13TeV/Final/Cert_306896-307082_13TeV_PromptReco_Collisions17_JSON_LowPU.txt`
+- **Luminosidade integrada:** $L = 219.040602572\text{ pb}^{-1}$
+- **Jatos & Calibrações:** `AK4PFchs` ($R=0.4$), JEC `Summer20UL17_RunH_V5_DATA_AK4PFchs.json`, Rochester `RoccoR2017UL.txt`
+- **Datasets em processamento no CRAB3 (`outLFNDirBase` no EOS do grupo):**
+  - **Dados (`el8`, `CMSSW_12_4_0`):** `/SingleMuon/Run2017H-09Aug2019_UL2017_LowPU-v1/MINIAOD`, `/HighEGJet/...`, `/LowEGJet/...`
+  - **MC FullSim (`el9`, `CMSSW_16_0_5_patch1`, commit `7a9a3395`):** `/DYJetsToMuMu_H2ErratumFix_PDFExt_TuneCP5_13TeV-powhegMiNNLO-pythia8-photos/RunIILowPUSummer20UL17MiniAODv2-106X_mc2017_realistic_v9For2017H_v1-v2/MINIAODSIM` (`9,989,000` eventos, `psweights` + `genParticles` status `20–39` incluindo pártons MPI `31/33`)
+
+---
+
+## 2. Estrutura de Arquivos
+
+- `configs/data_run2017h_lowpu.json.tmpl` — Template CRAB/mkNtuples para os 3 PDs de Dados `Run2017H`.
+- `configs/mc_dyjets_minnlo_ul17_lowpu.json.tmpl` — Template CRAB/mkNtuples para o MC `106X UL17 LowPU`.
+- `patches/patch_das_core_dps.py` — Patch idempotente (Etapa 3A) para `~/DasAnalysisSystem/Core`.
+- `scripts/submit_das_crab.sh` — Renderiza os templates e executa `mkNtuples` (`--mode pilot|dryrun|submit`).
+- `scripts/check_das_crab.sh` — Consulta `crab status`, `resubmit` ou `report` em todas as tasks ativas.
+- `scripts/apply_das_core_dps_patch.sh` — Aplica `patch_das_core_dps.py` na branch `feature/DPS-v2` e recompila o DAS (`LCG_109`).
+- `scripts/run_das_data_pipeline.sh` — Driver pós-CRAB (Dados + Dijet + MC + Mixing + `rate_B` + Control Plots).
+- `src/das_to_onoff_npz.py` — Seleção física, Event Mixing quantitativo $K$-fold, leitor `Core!262` e plots `CMS Work in Progress (13 TeV)`.
+
+---
+
+## 3. Como Re-submeter ou Monitorar Jobs CRAB
+
+### Pré-requisito (proxy Grid válido)
+```bash
+voms-proxy-init --rfc --voms cms -valid 192:00
+```
+
+### Rodar piloto local de 100 eventos
+```bash
+bash analysis/data_das/scripts/submit_das_crab.sh --target all --mode pilot
+```
+
+### Submeter produção completa no CRAB3
+```bash
+bash analysis/data_das/scripts/submit_das_crab.sh --target data --mode submit
+bash analysis/data_das/scripts/submit_das_crab.sh --target mc   --mode submit
+```
+
+### Monitorar, reenviar falhas ou gerar relatório de luminosidade
+```bash
+bash analysis/data_das/scripts/check_das_crab.sh --action status
+bash analysis/data_das/scripts/check_das_crab.sh --action resubmit
+bash analysis/data_das/scripts/check_das_crab.sh --action report
+```
+
+---
+
+## 4. Correções Aplicadas (Etapa 3A + Pipeline Pós-CRAB)
+
+1. **`applyDPSskim.cc`:** corrigido `skim` → `skims`, adicionado `jetveto` (veto real de `Z+0j`), ordenação por `CorrPt()` em `applyZCut`/`applyCleanJets`, e $\Delta R(\mu, j) > 0.4$ alinhado ao `AK4PFchs`.
+2. **`SingleMuon`:** inclusão de `applyJEScorrections` antes da seleção de jatos e ordenação correta de `applyMuonSelection` + `CleanJets` + `Zcut`.
+3. **`LowEGJet` + `HighEGJet`:** corte estrito `recJets[0].CorrPt() < 133` (`LowEGJet`) vs `>= 133` (`HighEGJet`) eliminando dupla contagem na junção.
+4. **`applyEventMixing.cc` & `das_to_onoff_npz.py`:** veto de sobreposição $\Delta R(\mu_{\text{lado } Z}, j_{\text{lado dijet}}) < 0.4$ sem retry, reamostragem $K$-fold (`nReuse`) e normalização exata $T = \sigma_{\mathrm{sel}}(2j)\ [\mathrm{mb}]$ ($1\ \mathrm{pb} = 10^{-9}\ \mathrm{mb}$) em blocos jackknife.
+5. **`getDPSobservable.cc` & `applyPVshift.cc`:** `minjetpt` respeitado, `eq2` + `ge2` nas 5 janelas $p_T^Z$, clamp `[-1, 1]` no `acos`, `Sumw2()` + pesos `w` nos `ControlPlots`, e guarda para `recPVs`/`genPVs` vazios.
