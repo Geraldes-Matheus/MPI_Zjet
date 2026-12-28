@@ -46,7 +46,7 @@
 - **`analysis/dps_template_fit/src/`:** `ana_onoffmix_worker_v2.py`, `ana_onoffmix_merge_v2.py`, `fit_fdps.py`, `closure_test.py`, `extract_sigma_2j.py`, `extract_sigma_eff.py`, `wave1_{diagnostics_plots,truth_scan_and_clf,models_and_injections}.py`, `plot_campaign009_results.py`.
 - **`analysis/prd_observables/src/`:** `ana_zjets_MPIobs_prd_{worker,merge,merge_compare,merge_mix}.py`, `stats_prd.py`, `ctrl_plots_{worker,merge}.py`.
 - **`analysis/prl_observables/src/`:** `ana_zjets_PRL_{worker,merge,merge_compare,merge_mix}.py`, `prl_stats_utils.py`.
-- **`analysis/data_das/`:** apenas `README.md` (documentação do fluxo DAS do Summer Student 2025).
+- **`analysis/data_das/`:** `configs/*.json.tmpl`, `patches/patch_das_core_dps.py`, `scripts/{submit_das_crab,check_das_crab,apply_das_core_dps_patch,run_das_data_pipeline}.sh`, `src/das_to_onoff_npz.py`, `README.md`.
 - **`analysis/experimental/`:** `exploratory_studies/{calc_sigma_second_scatter.py,fit_mpi_dps.py}` e `machine_learning/features/{ana_zjets_features_worker.py,parquet_gen.py,run_features.sh}`.
 
 ### 2.3 `tests/`

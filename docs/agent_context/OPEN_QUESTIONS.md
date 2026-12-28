@@ -14,12 +14,12 @@
 
 ## 2. Pendências Ativas (Bloco 3 — Ponte p/ Dados Reais CMS Run 2017H)
 
-1. **Auditoria do Projeto Summer Student & DAS (`[DATA-01]`):**
-   - **Confirmado (`DAS/0052/D0_mkNtuples/DPS.json` + `SS_project`):** PDs `/SingleMuon/`, `/HighEGJet/`, `/LowEGJet/`, `/ZeroBias/` (`Run2017H-09Aug2019_UL2017_LowPU-v1/MINIAOD`), Golden JSON `Cert_306896-307082_13TeV_PromptReco_Collisions17_JSON_LowPU.txt`, `L = 219.040602572 /pb`, `AK4PFchs` (`R=4`), `Summer20UL17_RunH_V5_DATA_AK4PFchs.json`, `RoccoR2017UL.txt`.
-   - **Yields reais (`D9_DPSskim_Zcut`, `16` arq):** `==2j`: `incl=7944`, `cz20=1644`, `cz10=601`, `cz5=180`, `cz2=30` (`N_PV==1`: `792/176/63/12/0`) — definindo `cz20` e `cz10` como janelas principais nos dados.
-   - **Próximo imediato:** atualizar `~/DasAnalysisSystem` (`Core` na branch `feature/DPS` `e52854f0`), auditar os 4 `.cc` reais em `Core/JetObservables/bin/` (`applyDPSskim`, `applyEventMixing`, `applyPVshift`, `getDPSobservable`) e implementar Event Mixing quantitativo em Dados.
-2. **CMSSW FullSim (`UL2017 Low-PU`, `[SIM-01]`):**
-   - MCs oficiais MiNNLO `94X` (~10M) encontrados apenas em `TAPE` (`T1_US_FNAL_Tape` e `T0_CH_CERN_Tape`); checar `summary`/`site` do `106X` `RunIILowPUSummer20UL17MiniAODv2` e `/eos/.../DAS/0060..0074` antes de decidir entre MC oficial (`mkNtuples`/recall) vs `cmssw_simulation/` (`step0_GEN_seeded_cfg.py` + `ExternalLHEProducer`).
-   - Quantificar a mudança esperada ao passar de jatos carregados (`R=0.5`) para **`AK4PFchs` (`R=0.4`)** no detector (onde `ak4_full` em `truth_v2` mostrou `sDPS` ~3× maior e `diff-MPI` ~2× maior).
+1. **Produção CRAB3 & Pipeline DAS (`[DATA-01]`):**
+   - CRAB3 Dados (`el8`, `CMSSW_12_4_0`) em execução (`SingleMuon 44/44`, `HighEGJet 35/35`, `LowEGJet 59/59`).
+   - Suíte `analysis/data_das/` implementada (Etapa 3A `patch_das_core_dps.py` + Etapa 3C `das_to_onoff_npz.py` + scripts CRAB/pipeline + `test_data_das.py`).
+   - **Próximo imediato:** aplicar patch 3A no `~/DasAnalysisSystem/Core` na `lxplus` (`apply_das_core_dps_patch.sh`), monitorar conclusão do CRAB (`check_das_crab.sh`) e rodar `run_das_data_pipeline.sh`.
+2. **MC FullSim (`UL2017 Low-PU`, `[SIM-01]`):**
+   - MC oficial `106X UL17 LowPU` (`DYJetsToMuMu_H2ErratumFix_PDFExt`, `9.99M` ev, `psweights`, `status 30–39`) em execução no CRAB (`261228_183045`, `el9`, commit `7a9a3395`).
+   - Avaliar ao concluir se `cms_veto` (`status 31–39`) no `106X` já fornece o template SPS em nível de detector ou se será necessária amostra dedicada `MPI OFF` via `cmssw_simulation/`.
 3. **Limpezas menores remanescentes:**
    - Padronizar `mllmin=50` vs `Zj_mll60_120_13TeV_prd.input`, limpar outputs embutidos de `notebooks/Untitled*.ipynb`, e rodar `tests/physics/powheg_hooks_validation/` apenas se o shower NLO antigo voltar a ser usado.
