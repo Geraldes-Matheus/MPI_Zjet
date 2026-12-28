@@ -1,6 +1,6 @@
 {
   "campaign_id": "campaign_009_model_validation",
-  "date": "2026-12-27",
+  "date": "2026-12-28",
   "status": "completed_and_validated",
   "generator": "POWHEG_MiNNLO_Zj + Pythia8 CMS CP5 (NNPDF31_nnlo_as_0118)",
   "samples": {
@@ -69,6 +69,10 @@
       "truth_alpha": 0.1698,
       "truth_seff_cDPS_implied_mb": 17.03,
       "rate_B_seff_mb": 16.92,
+      "rate_B_err_low_mb": 0.50,
+      "rate_B_err_high_mb": 0.53,
+      "rate_B_f_cDPS": 0.184,
+      "rate_B_f_sDPS": 0.038,
       "rate_B_chi2_ndof": "11.0/9",
       "rate_B_p": 0.28,
       "fit_fdps_sps01_seff_mb": 17.27,
@@ -83,6 +87,10 @@
       "truth_alpha": 0.0710,
       "truth_seff_cDPS_implied_mb": 17.00,
       "rate_B_seff_mb": 17.55,
+      "rate_B_err_low_mb": 0.54,
+      "rate_B_err_high_mb": 0.57,
+      "rate_B_f_cDPS": 0.339,
+      "rate_B_f_sDPS": 0.026,
       "rate_B_chi2_ndof": "8.6/9",
       "rate_B_p": 0.47,
       "fit_fdps_sps01_seff_mb": 17.72,
@@ -97,6 +105,10 @@
       "truth_alpha": 0.0329,
       "truth_seff_cDPS_implied_mb": 17.74,
       "rate_B_seff_mb": 18.56,
+      "rate_B_err_low_mb": 0.70,
+      "rate_B_err_high_mb": 0.76,
+      "rate_B_f_cDPS": 0.470,
+      "rate_B_f_sDPS": 0.016,
       "rate_B_chi2_ndof": "6.2/9",
       "rate_B_p": 0.72,
       "fit_fdps_sps01_seff_mb": 18.71,
@@ -111,6 +123,10 @@
       "truth_alpha": 0.0141,
       "truth_seff_cDPS_implied_mb": 16.80,
       "rate_B_seff_mb": 16.69,
+      "rate_B_err_low_mb": 1.06,
+      "rate_B_err_high_mb": 1.21,
+      "rate_B_f_cDPS": 0.613,
+      "rate_B_f_sDPS": 0.009,
       "rate_B_chi2_ndof": "5.7/9",
       "rate_B_p": 0.77,
       "fit_fdps_sps01_seff_mb": 16.66,
@@ -142,5 +158,19 @@
       "proxy_R1_synth_tps":    {"grid": 30, "draws": 50, "rateB": 3.21, "MB": 3.31, "MA": -0.67},
       "proxy_R1_real_diffMPI": {"grid": 30, "draws": 50, "rateB": 3.27, "MB": 3.50, "MA": 0.84}
     }
-  }
+  },
+  "event_mixing_vs_cdps_truth_shape_eq2": {
+    "cz2":  {"mix_seff_mb": 16.69, "cdps_truth_seff_mb": 16.90, "cdps_err_low_mb": 1.42, "cdps_err_high_mb": 1.71, "cdps_p": 0.71, "rel_diff_pct": -1.2},
+    "cz5":  {"mix_seff_mb": 18.56, "cdps_truth_seff_mb": 18.49, "cdps_err_low_mb": 0.86, "cdps_err_high_mb": 0.94, "cdps_p": 0.97, "rel_diff_pct": 0.4},
+    "cz10": {"mix_seff_mb": 17.55, "cdps_truth_seff_mb": 17.53, "cdps_err_low_mb": 0.62, "cdps_err_high_mb": 0.67, "cdps_p": 0.70, "rel_diff_pct": 0.1},
+    "cz20": {"mix_seff_mb": 16.92, "cdps_truth_seff_mb": 16.92, "cdps_err_low_mb": 0.56, "cdps_err_high_mb": 0.60, "cdps_p": 0.89, "rel_diff_pct": 0.0}
+  },
+  "cms_veto_status33_34_pt2_20GeV_4M_eq2": {
+    "cz2":  {"seff_mb": 22.80, "err_low_mb": 3.49, "err_high_mb": 5.02, "f_dps": 0.445, "chi2_ndof": "9.2/9",  "p": 0.419},
+    "cz5":  {"seff_mb": 23.25, "err_low_mb": 2.01, "err_high_mb": 2.43, "f_dps": 0.374, "chi2_ndof": "9.4/9",  "p": 0.405},
+    "cz10": {"seff_mb": 25.02, "err_low_mb": 2.05, "err_high_mb": 2.45, "f_dps": 0.237, "chi2_ndof": "10.1/9", "p": 0.339},
+    "cz20": {"seff_mb": 20.17, "err_low_mb": 1.41, "err_high_mb": 1.64, "f_dps": 0.154, "chi2_ndof": "4.2/9",  "p": 0.896}
+  },
+  "thesis_plots_eos_dir": "/eos/user/m/mgeralde/mestrado/MPI/results/campaign_009_plots_thesis",
+  "thesis_plots_count": 124
 }

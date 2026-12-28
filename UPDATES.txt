@@ -649,3 +649,22 @@ Arquivos criados/modificados/movidos:
   - [editado] config/{cern.env.example,condor_paths.inc.example}
   - [editado] batch/scripts/worker_bootstrap.sh e 6 wrappers Condor + 7 arquivos `.sub`
   - [editado] analysis/dps_template_fit/src/plot_campaign009_results.py, tests/unit/test_plot_campaign009_results.py
+
+[update034] - 2026-12-28
+Resumo:
+  Padronizacao CMS dos graficos, validacao Event Mixing vs cDPS truth e sincronizacao final:
+  - `plot_campaign009_results.py`: convertido 100% para ingles no padrao
+    `CMS Work in Progress (13 TeV)` (sem titulos superiores, cortes internos),
+    adicionada comparacao direta `Event Mixing` vs `MC Truth cDPS` na Familia 4 (`rate_B`).
+  - Executado no lxplus: `39/39 pytest` PASS; `124` plots salvos no EOS pessoal
+    (`/eos/user/m/mgeralde/mestrado/MPI/results/campaign_009_plots_thesis/`);
+    `Event Mixing` concorda com `MC Truth cDPS` em `0.0%-1.2%` (`cz2..cz20`);
+    cross-check `cms_veto_20` (status `33/34`, `4M` ev) = `20.17-25.02 mb`.
+  - Sincronizados `campaign_009_model_validation/{metadata.json,summary.md}`,
+    `PROJECT_STATUS.md`, `CONTEXT.txt`, `UPDATES.txt` e `docs/agent_context/*`.
+Arquivos modificados:
+  - [editado] analysis/dps_template_fit/src/plot_campaign009_results.py
+  - [editado] tests/unit/test_plot_campaign009_results.py
+  - [editado] results/campaigns/campaign_009_model_validation/{metadata.json,summary.md}
+  - [editado] PROJECT_STATUS.md, CONTEXT.txt, UPDATES.txt
+  - [editado] docs/agent_context/{PROJECT_OVERVIEW,PRODUCTION_STATUS,OPEN_QUESTIONS,REPOSITORY_MAP}.md (ignorados pelo Git)

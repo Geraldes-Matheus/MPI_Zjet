@@ -1,5 +1,5 @@
 # CONTEXT.txt — Memória viva do projeto e da conversa (MPI / DPS em Z+jatos)
-Última atualização: 2026-12-27
+Última atualização: 2026-12-28
 
 ## 1. Identidade e Objetivo do Projeto
 - Autor: Matheus Da Costa Geraldes (Mestrado no Brasil, colaboração CMS / CERN).
@@ -27,15 +27,11 @@
 - DECISION-005: `.gitignore` seletivo preservando `*.xsec.json`, `*.mix.json`, JSONs de resultados e `step2_DIGI_RAW_cfg.py`; `.yoda` avaliados caso a caso.
 - DECISION-006: Resultados por campanha (`results/campaigns/campaign_XXX/`) com `metadata.json` rigoroso (sem suposições) e relatório `tests/TEST_REPORT.md` em 9 níveis.
 
-## 4. Pendências Críticas de Física e Código (Resumo)
-- POWHEG+Pythia8 shower: os 3 arquivos C++ definem `POWHEG:*` sem incluir `PowhegHooks.h` nem `setUserHooksPtr(...)` (auditar antes de alterar produção).
-- `fit_prd/extract_sigma_eff.py`: inconsistência eq2 (R, sigma_B) vs ge2 (JSON padrão), dR sem pesos e falta de propagação de delta(f_DPS) e delta(sigma_B).
-- `fit_prd/fit_fdps.py`: `rate_fit` trata f0 como exato; plot usa EDGES do módulo em vez do `.npz`.
-- `prl`: sobre-subtração de rho full-particle em jatos carregados (`ana_zjets_MPIobs_prl.py` e `features`); divergência entre standalone e `PRL_worker`; erros sem N_eff / sum(wn)^2 / correlação cz2-cz15.
-- `analysis/mix/src/extract_sigma_eff.py`: bug de grid padrão + crash de 5-tupla sem `--partials`; `ana_onoffmix_merge.py` (1/Delta) e `compare_mpi_dps.py` (on-off de densidades unitárias).
-- `calc_sigma_second_scatter.py`: não filtra `mpi=on/off` na pasta HardQCD.
-- CMSSW `step0_GEN_cfg.py`: `initialSeed=12345` fixo para todos os jobs.
-- Datasets CMS (`data/README.md`): confirmar Primary Dataset (`/DoubleMuon/` vs `/SingleMuon/` + `HighEGJet`/`LowEGJet`), triggers, runs, Golden JSON e overlap.
+## 4. Pendências Críticas Ativas (Bloco 3 — Ponte p/ Dados Reais)
+- POWHEG+Pythia8 shower legado (`legacy/mc_generation/`): não usar (substituído por `shower_minnlo_cp5_hepmc.cc` e `shower_minnlo_cp5_truth_v2.cc` com `PowhegHooks` ativo).
+- `cmssw_simulation/` (UL2017 Low-PU FullSim): integrar `step0_GEN_seeded_cfg.py` em `run_sim.sh` e avaliar `ExternalLHEProducer` + `Pythia8HadronizerFilter` para preservar status 31–39 e pesos $\mu_R/\mu_F$ no FullSim.
+- Datasets CMS (`data/README.md`): auditar projeto Summer Student (`/eos/cms/store/group/phys_smp/ec/DAS/0052/ZplusJets/SS_project/`) e confirmar Primary Dataset (`/DoubleMuon/` vs `/SingleMuon/` + `HighEGJet`/`LowEGJet`), triggers, runs, Golden JSON e overlap.
+- `experimental/ml_features`: limpar notebooks `Untitled*.ipynb`.
 
 ## 5. Log Resumido de Sessão / Q&As
 - [2026-12-18] Auditoria completa dos 4 PDFs e do repositório `MPI_Zjet`. Usuário revisou os 8 grupos de problemas, validou a estrutura com ajustes (inventário prévio, `common/` puro, empacotamento Condor, `legacy/` único, metadados rigorosos de campanha, `CHANGELOG/UPDATES/CONTEXT/PROJECT_STATUS/DECISIONS`, testes em 9 níveis) e autorizou iniciar a implementação pelas Etapas 0 e 1 (sem mover arquivos ainda).
@@ -69,3 +65,4 @@
 - [2026-12-25] Campanha 008 fechada (`update029`): nível de partícula 100% validado — bootstrap pareado 2000/2000 (`cz2=23.500±0.329`, `cz15=19.435±0.099 mb`), 74 MIX ($\mu$-jato `1.065±0.038%`, $\kappa_S$ estável em `65–74`), Truth 2M (`sps01` reconcilia Template Fit em `20.4–23.7 mb` em `cz20..cz2`, `p=0.06–0.60`) e closures estatístico/físico validados; `[STAT]` concluído no Trello; próximo marco = Bloco 3 (`[DATA-01]` DAS 2017H + CMSSW FullSim).
 - [2026-12-27] Campanha 009 fechada (`update031`): auditoria completa (Onda 1 + Onda 2A/2B) + `truth_v2` `20M` (`1000/1000` jobs via `partonSystems`, 3 ramos `default/common_prl/ak4_full`, 22 col). Corrigido bug `status 43` (`15.84%` de $p_T$ em `origin==0`), Peelle (IRLS) e `Cov(r_sps, p_sdps)` em `rate_B`: platô único **`16.69–18.56 mb`** (`cz2..cz20`, Verdade `16.80–17.74 mb`) com Bloco 3 `< 2%` em `cz5..cz20`; adicionado scan 2D + sorteios aleatórios `ON = SPS + DPS + rest` e atualizado Trello `[SYST]`.
 - [2026-12-27] Fechamento final Campanha 009 (`update032`): `35/35 pytest` após guarda em `build_pseudo_on_v2`; concluídos os 3 ramos `20M` (`default` `diff-MPI=5.0–6.1%`, `common_prl` `1.0–3.0%`, `ak4_full` `10.1–13.2%`) e `rest_2d_bias_scan` (`rate_B` `+0.28%..+3.27%` / `1% rest`); pronto para Bloco 3 (`[DATA-01]` + FullSim).
+- [2026-12-28] Organização e plots finais (`update033`–`update034`): arquivamento completo em `legacy/` (`batch/lists/`), saída Condor roteada para EOS pessoal (`/eos/user/m/mgeralde/mestrado/MPI/`), `39/39 pytest` no `lxplus`, `cms_veto_20` (`20.17–25.02 mb`), `124` plots `CMS Work in Progress (13 TeV)` em inglês no EOS com validação `Event Mixing` vs `MC Truth cDPS` (`0.0%–1.2%`). Próximo marco: Bloco 3 (`[DATA-01]` DAS 2017H + FullSim).

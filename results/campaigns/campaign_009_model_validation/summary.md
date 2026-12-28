@@ -1,6 +1,6 @@
 # Campanha 009 — Validação de Modelos, `truth_v2` (`partonSystems`) e Fechamento Físico (`20M`)
 
-**Data:** 2026-12-27  
+**Data:** 2026-12-28  
 **Amostras combinadas:** `40M ON + 40M OFF` (`2000/2000` jobs) + `74 MIX` + **`20M truth_v2`** (`1000/1000` jobs `p6000..p6999`, `156 MB` no EOS, `0` falhas)  
 **Modelo nominal consolidado:** **Modelo B (`rate_B`, taxa+forma com `Cov(r_sps, p_sdps)` exata + IRLS anti-Peelle)**
 
@@ -21,10 +21,10 @@
 
 | Janela | Verdade `truth_v2` ($\sigma_{\mathrm{eff}}^{\mathrm{cDPS}}$) | **`rate_B`** (IRLS, `Cov` exata) | **`fit_fdps sps01`** (taxa+forma) | `MB(p35)` (só forma) | `MC(IRLS)` (livre) | $f_{\mathrm{sDPS}}$ ($\alpha_{\mathrm{MC}}$) |
 |---|---:|---:|---:|---:|---|---|
-| **`cz20`** | **`17.03 mb`** | **`16.92 mb`** (`χ²=11.0/9, p=0.28`) | **`17.27 (-0.61/+0.66) mb`** (`p=0.30`) | `16.59 mb` (`p=0.31`) | `16.70 mb` **[GREEN]** | `3.73%` (`0.170`) |
-| **`cz10`** | **`17.00 mb`** | **`17.55 mb`** (`χ²=8.6/9, p=0.47`) | **`17.72 (-0.58/+0.62) mb`** (`p=0.54`) | `15.58 mb` (`p=0.57`) | `15.62 mb` **[RED]** | `2.67%` (`0.071`) |
-| **`cz5`**  | **`17.74 mb`** | **`18.56 mb`** (`χ²=6.2/9, p=0.72`) | **`18.71 (-0.74/+0.80) mb`** (`p=0.79`) | `12.79 mb` (`p=0.51`) | `12.92 mb` **[RED]** | `1.67%` (`0.033`) |
-| **`cz2`**  | **`16.80 mb`** | **`16.69 mb`** (`χ²=5.7/9, p=0.77`) | **`16.66 (-1.10/+1.20) mb`** (`p=0.76`) | `12.83 mb` (`p=0.49`) | `12.83 mb` **[RED]** | `0.86%` (`0.014`) |
+| **`cz20`** | **`17.03 mb`** | **`16.92 (-0.50/+0.53) mb`** (`χ²=11.0/9, p=0.28`) | **`17.27 (-0.61/+0.66) mb`** (`p=0.30`) | `16.59 mb` (`p=0.31`) | `16.70 mb` **[GREEN]** | `3.73%` (`0.170`) |
+| **`cz10`** | **`17.00 mb`** | **`17.55 (-0.54/+0.57) mb`** (`χ²=8.6/9, p=0.47`) | **`17.72 (-0.58/+0.62) mb`** (`p=0.54`) | `15.58 mb` (`p=0.57`) | `15.62 mb` **[RED]** | `2.67%` (`0.071`) |
+| **`cz5`**  | **`17.74 mb`** | **`18.56 (-0.70/+0.76) mb`** (`χ²=6.2/9, p=0.72`) | **`18.71 (-0.74/+0.80) mb`** (`p=0.79`) | `12.79 mb` (`p=0.51`) | `12.92 mb` **[RED]** | `1.67%` (`0.033`) |
+| **`cz2`**  | **`16.80 mb`** | **`16.69 (-1.06/+1.21) mb`** (`χ²=5.7/9, p=0.77`) | **`16.66 (-1.10/+1.20) mb`** (`p=0.76`) | `12.83 mb` (`p=0.49`) | `12.83 mb` **[RED]** | `0.86%` (`0.014`) |
 
 ---
 
@@ -57,3 +57,11 @@
 | **`cz5`** | `synth_tps` / `real_diffMPI` | **`+2.97%` / `+3.03%`** | `-0.12%` / `-1.90%` | `-15.93%` / `-8.25%` |
 | **`cz10`** | `synth_tps` / `real_diffMPI` | **`+3.16%` / `+2.56%`** | `+9.50%` / `+8.36%` | `-7.87%` / `-1.32%` |
 | **`cz20`** | `synth_tps` / `real_diffMPI` | **`+3.21%` / `+3.27%`** | `+3.31%` / `+3.50%` | `-0.67%` / `+0.84%` |
+
+---
+
+## 6. Validação `Event Mixing` vs `MC Truth cDPS` & Cross-check `CMS Veto (status 33/34)`
+
+- **`rate_B` (`Event Mixing` vs `MC Truth cDPS`, `eq2`):** substituir a forma exata de `cat=2` pelo `Event Mixing` altera $\sigma_{\mathrm{eff}}$ em apenas **`0.0%` a `1.2%`** (`cz2`: `16.69` vs `16.90 (-1.42/+1.71) mb`; `cz5`: `18.56` vs `18.49 (-0.86/+0.94) mb`; `cz10`: `17.55` vs `17.53 (-0.62/+0.67) mb`; `cz20`: `16.92` vs `16.92 (-0.56/+0.60) mb`).
+- **Cross-check `cms_veto` (status `33/34`, $p_{T,2}^{\text{párton}} \ge 20\text{ GeV}$ em $|\eta|<2.0$, `4M` ev):** `cz2 = 22.80 (-3.49/+5.02) mb` (`p=0.42`), `cz5 = 23.25 (-2.01/+2.43) mb` (`p=0.41`), `cz10 = 25.02 (-2.05/+2.45) mb` (`p=0.34`), `cz20 = 20.17 (-1.41/+1.64) mb` (`p=0.90`) — o deslocamento acima de `~17 mb` confirma que o veto simples de párton deixa eventos cDPS moles vazarem para o molde SPS.
+- **Plots finais (`124` arquivos, `CMS Work in Progress (13 TeV)` em inglês):** salvos em `/eos/user/m/mgeralde/mestrado/MPI/results/campaign_009_plots_thesis/`.
