@@ -47,6 +47,12 @@ from analysis.data_das.src.plot_zjets_kinematic_control import (
     generate_all_kinematic_control_plots,
     project_hist,
 )
+from analysis.data_das.src.run_3tier_data_mixing import (
+    build_3tier_donor_pool,
+    plot_data_mix_mc_comparison,
+    run_importance_sampled_mixing,
+    stitch_zb_weight_from_donors,
+)
 
 
 class TestDataDas(unittest.TestCase):
@@ -243,8 +249,9 @@ class TestDataDas(unittest.TestCase):
 
         jets = [
             {"pt": 40.0, "eta": 0.1, "phi": 0.05},  # overlaps mu1 (dR < 0.4)
-            {"pt": 35.0, "eta": 1.0, "phi": 1.2},
-            {"pt": 25.0, "eta": -0.8, "phi": 4.2},
+            {"pt": 35.0, "eta": 1.0, "phi": 1.2, "w": 1.0},
+            {"pt": 25.0, "eta": -0.8, "phi": 4.2, "w": 1.0},
+            {"pt": 30.0, "eta": 0.5, "phi": 2.1, "w": 0.0},  # fails CMS Tight JetID
         ]
         _, sel = clean_and_select_jets(jets, z["mu1"], z["mu2"], dr_mu_jet=0.4)
         self.assertEqual(len(sel), 2)
@@ -576,6 +583,77 @@ class TestDataDas(unittest.TestCase):
                 "zjets_kinematic_control_summary.json",
             ):
                 self.assertTrue((tpath / fn).exists(), f"Missing {fn}")
+
+    def test_run_3tier_data_mixing_closure_and_plots(self):
+        rng = np.random.default_rng(77)
+        z0_seeds = []
+        raw_z_evs = []
+        for idx in range(60):
+            phi_m1 = float(rng.uniform(-math.pi, math.pi))
+            dphi = math.pi - (0.05 if idx % 2 == 0 else 0.5)
+            mu1 = {"pt": 46.0, "eta": 0.2, "y": 0.2, "phi": phi_m1, "m": 0.10566, "q": 1, "w": 1.0}
+            mu2 = {"pt": 45.0, "eta": -0.2, "y": -0.2, "phi": phi_m1 + dphi, "m": 0.10566, "q": -1, "w": 0.98}
+            z_info = select_dimuon([mu1, mu2])
+            self.assertIsNotNone(z_info)
+            z0_seeds.append({"z_info": z_info, "w": float(z_info["mu_sf"])})
+            jets = []
+            if idx % 4 == 0:
+                pj = float(rng.uniform(-math.pi, math.pi))
+                jets = [
+                    {"pt": 30.0, "eta": 0.6, "y": 0.6, "phi": pj, "w": 1.0},
+                    {"pt": 24.0, "eta": -0.6, "y": -0.6, "phi": pj + math.pi - 0.15, "w": 1.0},
+                ]
+            raw_z_evs.append({"weight": 1.0, "npv": 1, "muons": [mu1, mu2], "jets": jets})
+
+        def _make_donor(pt1: float) -> dict:
+            phi1 = float(rng.uniform(-math.pi, math.pi))
+            return {
+                "pt1": pt1,
+                "jets": [
+                    {"pt": pt1, "eta": 0.5, "y": 0.5, "phi": phi1},
+                    {"pt": max(21.0, pt1 * 0.75), "eta": -0.5, "y": -0.5, "phi": phi1 + math.pi - 0.2},
+                ],
+            }
+
+        zb_donors = [_make_donor(pt) for pt in np.linspace(21.0, 80.0, 40)]
+        low_donors = [{**_make_donor(pt), "w_pb": 5000.0} for pt in np.linspace(44.0, 130.0, 40)]
+        high_donors = [{**_make_donor(pt), "w_pb": 100.0} for pt in np.linspace(140.0, 250.0, 20)]
+
+        stitch = stitch_zb_weight_from_donors(zb_donors, low_donors, pt_min=43.0, pt_max=84.0)
+        self.assertGreater(stitch["w_zb_pb"], 0.0)
+        pool_mb, tier_info = build_3tier_donor_pool(
+            zb_donors, low_donors, high_donors, w_zb_pb=stitch["w_zb_pb"]
+        )
+        self.assertGreater(tier_info["sigma_tot_mb"], 0.0)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tpath = Path(tmp)
+            partials = tpath / "partials"
+            partials.mkdir()
+            fill_onoff_from_events(raw_z_evs, partials / "partial_onoffmix_on_0000.npz", label="on")
+            fill_onoff_from_events(raw_z_evs, partials / "partial_onoffmix_off_0000.npz", label="off")
+            mstats = run_importance_sampled_mixing(z0_seeds, pool_mb, partials, k_reuse=10, n_blocks=4, seed=7)
+            self.assertGreater(mstats["accepted"], 0)
+
+            merged = tpath / "merged.npz"
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(REPO_ROOT / "analysis" / "dps_template_fit" / "src" / "ana_onoffmix_merge_v2.py"),
+                    str(partials),
+                    str(merged),
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            with np.load(merged) as zm:
+                t_meas = float(np.sum(zm["mix__h_dptrel_eq2_incl"][:, 0, 1:-1])) / float(np.sum(zm["mix__nz0_incl"]))
+                expected_t = tier_info["sigma_tot_mb"] * mstats["p_acc"]
+                self.assertAlmostEqual(t_meas, expected_t, delta=expected_t * 0.05)
+
+            plots = plot_data_mix_mc_comparison(merged, tpath / "plots", cuts=("incl", "cz10"))
+            self.assertTrue(any(p.endswith("data_vs_dpsmix_dptrel_eq2_cz10.png") for p in plots))
 
 
 if __name__ == "__main__":

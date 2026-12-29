@@ -1,0 +1,583 @@
+#!/usr/bin/env python3
+"""
+run_3tier_data_mixing.py -- Parallel 3-tier Real-Data Event Mixing for Run 2017H Low-PU.
+
+Combines Z+0j seeds (SingleMuon D7_z_all) with a 3-tier unbiased dijet donor pool:
+  - ZeroBias  (20 <= pT_j1 < 43 GeV, stitched to LowEGJet in [43, 84) GeV)
+  - LowEGJet  (43 <= pT_j1 < 133 GeV)
+  - HighEGJet (pT_j1 >= 133 GeV)
+
+Applies CMS Tight JetID (j.Weight() > 0) and uses minimum-variance importance sampling
+within K=20 disjoint jackknife blocks, exporting `onoff_common` .npz files for
+`ana_onoffmix_merge_v2.py` and generating Data vs DPS-Mix vs MC comparison plots.
+"""
+from __future__ import annotations
+
+import argparse
+import glob
+import json
+import math
+import multiprocessing as mp
+from pathlib import Path
+import subprocess
+import sys
+from typing import Any
+
+import numpy as np
+
+from analysis.data_das.src.das_to_onoff_npz import (
+    Acc,
+    CUTS,
+    OBS,
+    PB_TO_MB,
+    _n_above_grid,
+    clean_and_select_jets,
+    compute_dps_observables,
+    delta_r,
+    fill_onoff_from_events,
+    select_dimuon,
+)
+
+
+def stitch_zb_weight_from_donors(
+    zb_donors: list[dict[str, Any]],
+    low_donors: list[dict[str, Any]],
+    pt_min: float = 43.0,
+    pt_max: float = 84.0,
+) -> dict[str, float]:
+    """Computes effective pb/event for ZeroBias by matching LowEGJet in [pt_min, pt_max)."""
+    sigma_low_ov = sum(
+        float(d["w_pb"])
+        for d in low_donors
+        if pt_min <= float(d["pt1"]) < pt_max and float(d["w_pb"]) > 0.0
+    )
+    n_zb_ov = sum(1 for d in zb_donors if pt_min <= float(d["pt1"]) < pt_max)
+    w_zb_pb = (sigma_low_ov / float(n_zb_ov)) if n_zb_ov > 0 else 0.0
+    return {
+        "w_zb_pb": float(w_zb_pb),
+        "l_eff_zb_pb": float(1.0 / w_zb_pb) if w_zb_pb > 0.0 else 0.0,
+        "sigma_low_overlap_pb": float(sigma_low_ov),
+        "n_zb_overlap": float(n_zb_ov),
+    }
+
+
+def build_3tier_donor_pool(
+    zb_donors: list[dict[str, Any]],
+    low_donors: list[dict[str, Any]],
+    high_donors: list[dict[str, Any]],
+    *,
+    w_zb_pb: float,
+    pt_zb_max: float = 43.0,
+    pt_low_max: float = 133.0,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Assembles disjoint 3-tier dijet donor pool with weights converted to mb."""
+    pool: list[dict[str, Any]] = []
+    n_zb, n_low, n_high = 0, 0, 0
+    s_zb, s_low, s_high = 0.0, 0.0, 0.0
+
+    if w_zb_pb > 0.0:
+        w_zb_mb = float(w_zb_pb) * PB_TO_MB
+        for d in zb_donors:
+            if float(d["pt1"]) < pt_zb_max:
+                pool.append({"jets": d["jets"], "w_mb": w_zb_mb, "tier": "zb"})
+                n_zb += 1
+                s_zb += w_zb_mb
+
+    for d in low_donors:
+        pt1 = float(d["pt1"])
+        w_pb = float(d["w_pb"])
+        if pt_zb_max <= pt1 < pt_low_max and w_pb > 0.0:
+            w_mb = w_pb * PB_TO_MB
+            pool.append({"jets": d["jets"], "w_mb": w_mb, "tier": "low"})
+            n_low += 1
+            s_low += w_mb
+
+    for d in high_donors:
+        pt1 = float(d["pt1"])
+        w_pb = float(d["w_pb"])
+        if pt1 >= pt_low_max and w_pb > 0.0:
+            w_mb = w_pb * PB_TO_MB
+            pool.append({"jets": d["jets"], "w_mb": w_mb, "tier": "high"})
+            n_high += 1
+            s_high += w_mb
+
+    summary = {
+        "n_zb": n_zb,
+        "n_low": n_low,
+        "n_high": n_high,
+        "sigma_zb_mb": s_zb,
+        "sigma_low_mb": s_low,
+        "sigma_high_mb": s_high,
+        "sigma_tot_mb": s_zb + s_low + s_high,
+    }
+    return pool, summary
+
+
+def run_importance_sampled_mixing(
+    z0_seeds: list[dict[str, Any]],
+    donors_mb: list[dict[str, Any]],
+    out_dir: str | Path,
+    *,
+    k_reuse: int = 20,
+    n_blocks: int = 20,
+    pt_min: float = 20.0,
+    abs_y_max: float = 2.0,
+    dr_mu_jet: float = 0.4,
+    dr_jet_jet: float = 0.4,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """
+    Performs importance-sampled K-fold Event Mixing in disjoint jackknife blocks.
+
+    Within each block, donors are sampled with probability p_i = w_i / sum(w),
+    giving constant minimum-variance pair weight w_pair = w_Z * sigma_sel_mb / k_reuse.
+    """
+    if not z0_seeds or not donors_mb:
+        raise ValueError(f"Insufficient events for mixing: Z+0j={len(z0_seeds)}, donors={len(donors_mb)}")
+
+    out_path = Path(out_dir)
+    out_path.mkdir(parents=True, exist_ok=True)
+
+    n_dj_tot = len(donors_mb)
+    n_b = max(1, min(int(n_blocks), len(z0_seeds), n_dj_tot))
+    rng = np.random.default_rng(seed)
+
+    z_idx = rng.permutation(len(z0_seeds))
+    d_idx = rng.permutation(n_dj_tot)
+    z_blocks = np.array_split(z_idx, n_b)
+    d_blocks = np.array_split(d_idx, n_b)
+
+    tot_attempted = 0
+    tot_accepted = 0
+    tot_veto_mu = 0
+    tot_veto_jj = 0
+    sigma_sel_tot_mb = sum(float(d["w_mb"]) for d in donors_mb)
+
+    for b in range(n_b):
+        zb = [z0_seeds[i] for i in z_blocks[b]]
+        db = [donors_mb[i] for i in d_blocks[b]]
+        w_arr = np.array([float(d["w_mb"]) for d in db], dtype=float)
+        sum_w = float(np.sum(w_arr))
+        sum_w2 = float(np.sum(w_arr * w_arr))
+        probs = w_arr / sum_w
+        sigma_sel_mb = sum_w * (float(n_dj_tot) / float(len(db)))
+        neff_partners = (sum_w * sum_w / sum_w2) if sum_w2 > 0.0 else 0.0
+
+        acc = Acc()
+        b_veto_mu = 0
+        b_veto_jj = 0
+        k_draw = int(k_reuse)
+
+        for zev in zb:
+            z_info = zev["z_info"]
+            w_z = float(zev["w"])
+            w_z_scaled = w_z * sigma_sel_mb
+            for c, cut in CUTS.items():
+                if z_info["ptz"] < cut:
+                    acc.d[f"nz_{c}"] += (w_z_scaled, w_z_scaled * w_z_scaled, 1.0)
+
+            chosen = rng.choice(len(db), size=k_draw, replace=True, p=probs)
+            mu1, mu2 = z_info["mu1"], z_info["mu2"]
+            w_pair = w_z * sigma_sel_mb / float(k_draw)
+
+            for pos in chosen:
+                tot_attempted += 1
+                dj_jets = db[int(pos)]["jets"]
+
+                mu_overlap = any(
+                    delta_r(j["eta"], j["phi"], mu["eta"], mu["phi"]) < dr_mu_jet
+                    for j in dj_jets
+                    for mu in (mu1, mu2)
+                )
+                if mu_overlap:
+                    b_veto_mu += 1
+                    tot_veto_mu += 1
+                    continue
+
+                jj_overlap = False
+                for i1 in range(len(dj_jets)):
+                    for i2 in range(i1 + 1, len(dj_jets)):
+                        if delta_r(dj_jets[i1]["eta"], dj_jets[i1]["phi"], dj_jets[i2]["eta"], dj_jets[i2]["phi"]) < dr_jet_jet:
+                            jj_overlap = True
+                            break
+                    if jj_overlap:
+                        break
+                if jj_overlap:
+                    b_veto_jj += 1
+                    tot_veto_jj += 1
+                    continue
+
+                tot_accepted += 1
+                obs = compute_dps_observables(z_info, dj_jets)
+                n_above = _n_above_grid(dj_jets, abs_y_max=abs_y_max)
+                acc.fill(w_pair, z_info["ptz"], len(dj_jets), obs=obs, n_above=n_above, count_z=False)
+
+        acc.save(
+            out_path / f"partial_onoffmix_mix_{b:04d}.npz",
+            extra={
+                "mix_N": np.array([1]),
+                "mix_sigma_sel_mb": np.array([sigma_sel_mb]),
+                "mix_neff_partners": np.array([neff_partners]),
+                "mix_veto_mu_jet": np.array([b_veto_mu]),
+                "mix_veto_jet_jet": np.array([b_veto_jj]),
+            },
+        )
+
+    p_acc = (float(tot_accepted) / float(tot_attempted)) if tot_attempted > 0 else 0.0
+    return {
+        "n_blocks": n_b,
+        "n_z0": len(z0_seeds),
+        "n_donors": n_dj_tot,
+        "attempted": tot_attempted,
+        "accepted": tot_accepted,
+        "p_acc": p_acc,
+        "veto_mu_jet": tot_veto_mu,
+        "veto_jet_jet": tot_veto_jj,
+        "sigma_sel_tot_mb": sigma_sel_tot_mb,
+    }
+
+
+def _rebin_if_needed(
+    w: np.ndarray,
+    w2: np.ndarray,
+    edges: np.ndarray,
+    rebin2: bool,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    if not rebin2 or len(w) % 2 != 0:
+        return w, w2, edges
+    return w.reshape(-1, 2).sum(axis=1), w2.reshape(-1, 2).sum(axis=1), edges[::2]
+
+
+def plot_data_mix_mc_comparison(
+    merged_npz: str | Path,
+    out_dir: str | Path,
+    *,
+    sel: str = "eq2",
+    cuts: tuple[str, ...] = ("incl", "cz20", "cz10", "cz5"),
+) -> list[str]:
+    """Generates CMS Work in Progress overlay plots: Data vs 3-tier DPS Mix vs MC."""
+    import matplotlib  # noqa: PLC0415
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt  # noqa: PLC0415
+
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    cut_txt = {
+        "incl": r"$p_{T}^{Z}$ inclusive",
+        "cz20": r"$p_{T}^{Z} < 20\ \mathrm{GeV}$",
+        "cz10": r"$p_{T}^{Z} < 10\ \mathrm{GeV}$",
+        "cz5": r"$p_{T}^{Z} < 5\ \mathrm{GeV}$",
+    }
+    obs_xlabel = {
+        "dptrel": r"$\Delta p_{T}^{\mathrm{rel}}(j_1, j_2)$",
+        "ds": r"$\Delta S(Z, \mathrm{dijet})$ [rad]",
+        "dphijj": r"$\Delta\phi(j_1, j_2)$ [rad]",
+    }
+
+    created: list[str] = []
+    with np.load(merged_npz) as z:
+        has_mc = f"off__h_dptrel_{sel}_incl" in z.files
+        for cut in cuts:
+            rebin2 = cut in ("cz10", "cz5")
+            for obs in OBS:
+                kd = f"on__h_{obs}_{sel}_{cut}"
+                kx = f"mix__h_{obs}_{sel}_{cut}"
+                km = f"off__h_{obs}_{sel}_{cut}"
+                if kd not in z.files or kx not in z.files:
+                    continue
+
+                edges_raw = z[f"edge_{obs}"]
+                dw, dw2, edges = _rebin_if_needed(
+                    np.sum(z[kd][:, 0, 1:-1], axis=0),
+                    np.sum(z[kd][:, 1, 1:-1], axis=0),
+                    edges_raw,
+                    rebin2,
+                )
+                xw, xw2, _ = _rebin_if_needed(
+                    np.sum(z[kx][:, 0, 1:-1], axis=0),
+                    np.sum(z[kx][:, 1, 1:-1], axis=0),
+                    edges_raw,
+                    rebin2,
+                )
+                dtot = float(np.sum(dw))
+                xtot = float(np.sum(xw))
+                if dtot <= 0.0 or xtot <= 0.0:
+                    continue
+
+                widths = np.diff(edges)
+                centers = 0.5 * (edges[:-1] + edges[1:])
+                d_pdf = dw / (dtot * widths)
+                d_err = np.sqrt(np.maximum(dw2, 0.0)) / (dtot * widths)
+                x_pdf = xw / (xtot * widths)
+
+                fig, (ax, rax) = plt.subplots(
+                    2, 1, figsize=(7.2, 6.2), sharex=True, gridspec_kw={"height_ratios": [3, 1], "hspace": 0.06}
+                )
+                ax.step(edges, np.r_[x_pdf, x_pdf[-1]], where="post", color="#9467bd", lw=2.1, label="Data DPS Mix (3-tier)")
+
+                m_pdf = None
+                if has_mc and km in z.files:
+                    mw, _, _ = _rebin_if_needed(
+                        np.sum(z[km][:, 0, 1:-1], axis=0),
+                        np.sum(z[km][:, 1, 1:-1], axis=0),
+                        edges_raw,
+                        rebin2,
+                    )
+                    mtot = float(np.sum(mw))
+                    if mtot > 0.0:
+                        m_pdf = mw / (mtot * widths)
+                        ax.step(edges, np.r_[m_pdf, m_pdf[-1]], where="post", color="#1f77b4", ls="--", lw=1.7, label="MC FullSim (UL17 CP5)")
+
+                ax.errorbar(centers, d_pdf, yerr=d_err, fmt="o", color="black", ms=4.2, lw=1.2, label="Data Run 2017H", zorder=5)
+                ax.set_ylim(0.0, float(max(np.max(d_pdf), np.max(x_pdf), np.max(m_pdf) if m_pdf is not None else 0.0)) * 1.28)
+                ax.set_ylabel(r"$(1/N)\,\mathrm{d}N/\mathrm{d}x$", fontsize=11)
+                ax.legend(frameon=False, loc="upper left", fontsize=9.2)
+                ax.text(0.0, 1.02, r"$\mathbf{CMS}\ \mathit{Work\ in\ Progress}$", transform=ax.transAxes, fontsize=11.5)
+                ax.text(1.0, 1.02, r"219 pb$^{-1}$ (13 TeV)", transform=ax.transAxes, ha="right", fontsize=10.5)
+                ax.text(
+                    0.96, 0.90,
+                    f"{cut_txt.get(cut, cut)}\n" + (r"$N_{\mathrm{jet}} = 2$" if sel == "eq2" else r"$N_{\mathrm{jet}} \geq 2$"),
+                    transform=ax.transAxes, ha="right", va="top", fontsize=9.5,
+                )
+
+                rax.axhline(1.0, color="gray", ls="--", lw=1.0)
+                if m_pdf is not None:
+                    rm = np.divide(d_pdf, m_pdf, out=np.full_like(d_pdf, np.nan), where=(m_pdf > 0))
+                    rax.plot(centers, rm, "o", ms=3.4, mfc="none", mec="#1f77b4", alpha=0.85, label="Data/MC")
+                rx = np.divide(d_pdf, x_pdf, out=np.full_like(d_pdf, np.nan), where=(x_pdf > 0))
+                rx_e = np.divide(d_err, x_pdf, out=np.full_like(d_err, np.nan), where=(x_pdf > 0))
+                rax.errorbar(centers, rx, yerr=rx_e, fmt="o", color="#9467bd", ms=3.8, lw=1.0, label="Data/Mix")
+                rax.set_ylim(0.2, 2.0)
+                rax.set_ylabel("Data / Model", fontsize=9.8)
+                rax.set_xlabel(obs_xlabel.get(obs, obs), fontsize=11)
+
+                fp = out / f"data_vs_dpsmix_{obs}_{sel}_{cut}.png"
+                fig.savefig(fp, dpi=150, bbox_inches="tight")
+                plt.close(fig)
+                created.append(str(fp))
+    return created
+
+
+def _extract_z_file_worker(
+    args: tuple[str, int, str, bool, str, bool, bool],
+) -> dict[str, Any]:
+    fp, job_id, label, is_mc, out_npz, collect_z0, only_npv1 = args
+    import ROOT  # noqa: PLC0415
+
+    ROOT.gROOT.SetBatch(True)
+    f = ROOT.TFile.Open(fp)
+    t = f.Get("events") or f.Get("ntupliser/events")
+    n_tot = int(t.GetEntries())
+    z0_seeds: list[dict[str, Any]] = []
+
+    def _iter():
+        for i in range(n_tot):
+            t.GetEntry(i)
+            npv = len(t.recPVs) if hasattr(t, "recPVs") else 1
+            if only_npv1 and npv != 1:
+                continue
+            w = float(t.recEvent.Weight())
+            if is_mc and hasattr(t, "genEvent"):
+                w *= float(t.genEvent.Weight())
+            mus = [
+                {
+                    "pt": float(m.CorrPt()),
+                    "eta": float(m.p4.Eta()),
+                    "y": float(m.p4.Rapidity()),
+                    "phi": float(m.p4.Phi()),
+                    "m": float(m.p4.M()),
+                    "q": int(m.Q),
+                    "w": float(m.Weight()),
+                }
+                for m in t.recMuons
+                if float(m.Weight()) > 0.0
+            ]
+            jets = [
+                {
+                    "pt": float(j.CorrPt()),
+                    "eta": float(j.p4.Eta()),
+                    "y": float(j.p4.Rapidity()),
+                    "phi": float(j.p4.Phi()),
+                    "m": float(j.p4.M()),
+                    "w": float(j.Weight()),
+                }
+                for j in t.recJets
+                if float(j.Weight()) > 0.0
+            ]
+            ev = {"weight": w, "npv": int(npv), "muons": mus, "jets": jets}
+            if collect_z0:
+                z_info = select_dimuon(mus)
+                if z_info is not None:
+                    w_z = w * float(z_info["mu_sf"])
+                    if math.isfinite(w_z) and 0.0 < w_z <= 1e7:
+                        _, sel_j = clean_and_select_jets(jets, z_info["mu1"], z_info["mu2"])
+                        if len(sel_j) == 0:
+                            z0_seeds.append({"z_info": z_info, "w": w_z})
+            yield ev
+
+    stats = fill_onoff_from_events(_iter(), out_npz, job_id=job_id, label=label, only_npv1=only_npv1)
+    f.Close()
+    return {"stats": stats, "z0_seeds": z0_seeds}
+
+
+def _extract_dijet_file_worker(
+    args: tuple[str, bool, float, float, float, float, int, bool],
+) -> list[dict[str, Any]]:
+    fp, use_unit_weight, pt_min, abs_y_max, pt1_lo, pt1_hi, max_events, only_npv1 = args
+    import ROOT  # noqa: PLC0415
+
+    ROOT.gROOT.SetBatch(True)
+    f = ROOT.TFile.Open(fp)
+    t = f.Get("events") or f.Get("ntupliser/events")
+    n_tot = int(t.GetEntries())
+    n_read = n_tot if max_events <= 0 else min(n_tot, int(max_events))
+    scale = (float(n_tot) / float(n_read)) if n_read > 0 else 1.0
+
+    donors: list[dict[str, Any]] = []
+    for i in range(n_read):
+        t.GetEntry(i)
+        w = 1.0 if use_unit_weight else float(t.recEvent.Weight())
+        if not math.isfinite(w) or w <= 0.0:
+            continue
+        if only_npv1 and hasattr(t, "recPVs") and len(t.recPVs) != 1:
+            continue
+        sel = [
+            {
+                "pt": float(j.CorrPt()),
+                "eta": float(j.p4.Eta()),
+                "y": float(j.p4.Rapidity()),
+                "phi": float(j.p4.Phi()),
+            }
+            for j in t.recJets
+            if float(j.Weight()) > 0.0 and float(j.CorrPt()) > pt_min and abs(float(j.p4.Rapidity())) < abs_y_max
+        ]
+        if len(sel) < 2:
+            continue
+        sel.sort(key=lambda j: j["pt"], reverse=True)
+        pt1 = sel[0]["pt"]
+        if pt1 < pt1_lo or pt1 >= pt1_hi:
+            continue
+        donors.append({"w_pb": w * scale, "pt1": pt1, "jets": sel})
+
+    f.Close()
+    return donors
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Run parallel 3-tier Real-Data Event Mixing and export onoff_common .npz.")
+    ap.add_argument("--data-z-dir", required=True, help="Directory with Data Z ROOT files (D7_z_all)")
+    ap.add_argument("--zb-dir", required=True, help="Directory with ZeroBias dijet ROOT files (J_zb_clean)")
+    ap.add_argument("--low-dir", required=True, help="Directory with LowEGJet dijet ROOT files (J_low_clean)")
+    ap.add_argument("--high-dir", required=True, help="Directory with HighEGJet dijet ROOT files (J_high_clean)")
+    ap.add_argument("--mc-z-dir", default=None, help="Optional directory with MC Z ROOT files (M6_jer)")
+    ap.add_argument("--out-dir", required=True, help="Output directory for partials, merged .npz, and plots")
+    ap.add_argument("--k-reuse", type=int, default=20)
+    ap.add_argument("--n-blocks", type=int, default=20)
+    ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--zb-stitch-max", type=float, default=84.0)
+    ap.add_argument("--max-events-per-file-dijet", type=int, default=0)
+    ap.add_argument("--only-npv1", action="store_true")
+    ap.add_argument("--seed", type=int, default=42)
+    args = ap.parse_args(argv)
+
+    out = Path(args.out_dir)
+    partials = out / "partials"
+    plots = out / "plots"
+    partials.mkdir(parents=True, exist_ok=True)
+    plots.mkdir(parents=True, exist_ok=True)
+
+    data_files = sorted(glob.glob(str(Path(args.data_z_dir) / "*.root")))
+    zb_files = sorted(glob.glob(str(Path(args.zb_dir) / "*.root")))
+    low_files = sorted(glob.glob(str(Path(args.low_dir) / "*.root")))
+    high_files = sorted(glob.glob(str(Path(args.high_dir) / "*.root")))
+    if not data_files or not zb_files or not low_files or not high_files:
+        raise FileNotFoundError("Missing .root files in one or more input directories")
+
+    with mp.Pool(processes=args.workers) as pool:
+        print(f"[mix3] Extracting Data Z ({len(data_files)} files) + Z+0j seeds...")
+        d_res = pool.map(
+            _extract_z_file_worker,
+            [(fp, idx, "on", False, str(partials / f"partial_onoffmix_on_{idx:04d}.npz"), True, args.only_npv1) for idx, fp in enumerate(data_files)],
+        )
+        z0_seeds = [ev for r in d_res for ev in r["z0_seeds"]]
+        print(f"[mix3] Collected Z+0j seeds: {len(z0_seeds)}")
+
+        if args.mc_z_dir:
+            mc_files = sorted(glob.glob(str(Path(args.mc_z_dir) / "*.root")))
+            print(f"[mix3] Extracting MC Z ({len(mc_files)} files)...")
+            pool.map(
+                _extract_z_file_worker,
+                [(fp, idx, "off", True, str(partials / f"partial_onoffmix_off_{idx:04d}.npz"), False, args.only_npv1) for idx, fp in enumerate(mc_files)],
+            )
+
+        print(f"[mix3] Extracting ZeroBias donors ({len(zb_files)} files)...")
+        zb_donors = [
+            d for sub in pool.map(
+                _extract_dijet_file_worker,
+                [(fp, True, 20.0, 2.0, 20.0, 1e9, 0, args.only_npv1) for fp in zb_files],
+            ) for d in sub
+        ]
+        print(f"[mix3] Extracting LowEGJet donors ({len(low_files)} files)...")
+        low_donors = [
+            d for sub in pool.map(
+                _extract_dijet_file_worker,
+                [(fp, False, 20.0, 2.0, 43.0, 133.0, args.max_events_per_file_dijet, args.only_npv1) for fp in low_files],
+            ) for d in sub
+        ]
+        print(f"[mix3] Extracting HighEGJet donors ({len(high_files)} files)...")
+        high_donors = [
+            d for sub in pool.map(
+                _extract_dijet_file_worker,
+                [(fp, False, 20.0, 2.0, 133.0, 1e9, args.max_events_per_file_dijet, args.only_npv1) for fp in high_files],
+            ) for d in sub
+        ]
+
+    stitch = stitch_zb_weight_from_donors(zb_donors, low_donors, pt_min=43.0, pt_max=args.zb_stitch_max)
+    pool_mb, tier_info = build_3tier_donor_pool(
+        zb_donors, low_donors, high_donors, w_zb_pb=stitch["w_zb_pb"], pt_zb_max=43.0, pt_low_max=133.0
+    )
+    mix_stats = run_importance_sampled_mixing(
+        z0_seeds, pool_mb, partials, k_reuse=args.k_reuse, n_blocks=args.n_blocks, seed=args.seed
+    )
+
+    merger_py = Path(__file__).resolve().parents[2] / "dps_template_fit" / "src" / "ana_onoffmix_merge_v2.py"
+    merged_npz = out / "merged_data_3tier_mix.npz"
+    subprocess.run([sys.executable, str(merger_py), str(partials), str(merged_npz)], check=True)
+
+    plot_data_mix_mc_comparison(merged_npz, plots)
+
+    with np.load(merged_npz) as z:
+        nz0_incl = float(np.sum(z["mix__nz0_incl"]))
+        nz0_cz10 = float(np.sum(z["mix__nz0_cz10"]))
+        t_eq2_incl = float(np.sum(z["mix__h_dptrel_eq2_incl"][:, 0, 1:-1])) / nz0_incl if nz0_incl > 0 else 0.0
+        t_eq2_cz10 = float(np.sum(z["mix__h_dptrel_eq2_cz10"][:, 0, 1:-1])) / nz0_cz10 if nz0_cz10 > 0 else 0.0
+
+        def _pdf5(key: str) -> list[float]:
+            if key not in z.files:
+                return []
+            h = np.sum(z[key][:, 0, 1:-1], axis=0).reshape(5, 2).sum(axis=1)
+            w = np.diff(z["edge_dptrel"][::2])
+            s = float(np.sum(h))
+            return [round(float(v), 3) for v in (h / (s * w))] if s > 0 else []
+
+        summary = {
+            "stitch": stitch,
+            "tiers": tier_info,
+            "mixing": mix_stats,
+            "T_eq2_incl_mb": t_eq2_incl,
+            "T_eq2_cz10_mb": t_eq2_cz10,
+            "cz10_dptrel_5bins": {
+                "data": _pdf5("on__h_dptrel_eq2_cz10"),
+                "dps_mix": _pdf5("mix__h_dptrel_eq2_cz10"),
+                "mc": _pdf5("off__h_dptrel_eq2_cz10"),
+            },
+        }
+
+    (out / "mixing_3tier_summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(summary, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

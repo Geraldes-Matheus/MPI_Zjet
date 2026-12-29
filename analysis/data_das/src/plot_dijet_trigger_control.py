@@ -253,6 +253,7 @@ def _scan_single_root_file(args: tuple[str, int, float, float, bool]) -> dict[st
                     "phi": float(j.p4.Phi()),
                 }
                 for j in t.recJets
+                if float(j.Weight()) > 0.0
             ]
             yield {"weight": w, "jets": jets}
 

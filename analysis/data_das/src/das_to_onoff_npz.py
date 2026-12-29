@@ -116,6 +116,8 @@ def clean_and_select_jets(
     """Removes jets within dR < dr_mu_jet of mu1/mu2; returns (all_cleaned, selected_pt_y)."""
     cleaned = []
     for j in jets:
+        if float(j.get("w", 1.0)) <= 0.0:
+            continue
         if mu1 is not None and delta_r(j["eta"], j["phi"], mu1["eta"], mu1["phi"]) < dr_mu_jet:
             continue
         if mu2 is not None and delta_r(j["eta"], j["phi"], mu2["eta"], mu2["phi"]) < dr_mu_jet:
@@ -472,8 +474,10 @@ def read_das_root_files(
                 "y": float(j.p4.Rapidity()),
                 "phi": float(j.p4.Phi()),
                 "m": float(j.p4.M()),
+                "w": float(j.Weight()),
             }
             for j in ch.recJets
+            if float(j.Weight()) > 0.0
         ]
         gps = None
         if is_mc and read_gen_particles and hasattr(ch, "genParticles"):

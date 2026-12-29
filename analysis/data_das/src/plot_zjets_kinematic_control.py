@@ -441,6 +441,7 @@ def _iter_root_events(root_path: str, *, is_mc: bool, max_events: int | None) ->
                 "emf": float(getattr(j, "emf", 0.0)),
             }
             for j in ch.recJets
+            if float(j.Weight()) > 0.0
         ]
         npv = len(ch.recPVs) if hasattr(ch, "recPVs") else 1
         intpu = float(ch.pileup.intpu) if (is_mc and hasattr(ch, "pileup")) else None
