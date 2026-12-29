@@ -732,3 +732,29 @@ Arquivos modificados:
   - [editado] tests/unit/test_data_das.py
   - [editado] analysis/data_das/README.md, data/README.md, PROJECT_STATUS.md, CONTEXT.txt, UPDATES.txt
   - [editado] docs/agent_context/{PRODUCTION_STATUS,OPEN_QUESTIONS}.md (ignorados pelo Git)
+
+[update038] - 2026-12-29
+Resumo:
+  Execucao de z_data e dijet_data, primeiros plots Data vs MC FullSim, controle de
+  triggers/dijets e submissao do ZeroBias Run 2017H no CRAB3:
+  - Removidos 6 arquivos orfaos de jobs rescheduled (60324) em SingleMuon (55/55 exatos,
+    zero dupla contagem) e concluido z_data via /tmp SSD (D7_z_all: 1.3 GB, 128,559 Z).
+  - Concluido dijet_data via /tmp SSD e hadd -f -T (J_low_clean 34 GB + J_high_clean
+    24 GB; HLT15 turn-on 37-43 GeV, HLT80 133 GeV).
+  - Gerado merged_data_mc_only.npz + 12 plots Data vs MC FullSim (f0 <1%, M_ll 90.72 vs
+    90.68 GeV, pT^Z inclusive ~5%); diagnosticada tensao em cz10 (<N_PV> MC=5.68 vs
+    Data=3.52, falta de applyMETfilters + applyJERsmearing Summer19UL17_JRV2_MC +
+    applyPUprofCorrection) e confirmado que 106X prunedGenParticles retem apenas 47
+    partons status 31-39 (pT>=20) em 1219 cz10==2j (cms_veto cai 3.5%).
+  - Criado plot_dijet_trigger_control.py + 5 plots CMS mostrando costura em 133 GeV,
+    lei de potencia n=4.91 no plato >=43 GeV, perda de 98.5% da secao de choque e
+    distorcao 3x em dptrel abaixo de 43 GeV (prova da necessidade do ZeroBias).
+  - Criado zerobias_run2017h_lowpu.json.tmpl, atualizado submit_das_crab.sh
+    (--target zerobias), validado piloto 100 ev e submetido ZeroBias Run 2017H no
+    CRAB3 (261229_180635, 2/2 running); 6/6 pytest em test_data_das.py + 6/6 E2E PASS.
+Arquivos criados/modificados:
+  - [criado]  analysis/data_das/configs/zerobias_run2017h_lowpu.json.tmpl
+  - [criado]  analysis/data_das/src/plot_dijet_trigger_control.py
+  - [editado] analysis/data_das/scripts/submit_das_crab.sh, tests/unit/test_data_das.py
+  - [editado] analysis/data_das/README.md, data/README.md, PROJECT_STATUS.md, CONTEXT.txt, UPDATES.txt
+  - [editado] docs/agent_context/{PRODUCTION_STATUS,OPEN_QUESTIONS}.md (ignorados pelo Git)

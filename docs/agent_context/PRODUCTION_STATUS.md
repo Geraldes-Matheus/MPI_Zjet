@@ -13,13 +13,13 @@
 | `mc_generation/powheg` (NLO & MiNNLO LHE) | Sim | Parcial (LHEs no EOS) | Pendente | Não | Padronizar `mllmin=50` vs `60_120`; remover `powheg.input` obsoleto. |
 | `mc_generation/pythia8` (**Pré-CP5:** LO A14/Monash, HardQCD, Z-only, SecondHard) | Sim (**códigos-fonte preservados no Git**) | **Amostras antigas removidas** de `MC_MPI/Pythia8/{prd,truth,mixing}/` no EOS (resultados/campanhas preservados no inventário) | Parcial (`verify_truth.py` não-ponderado) | Não | Códigos em **ATLAS A14** (`Tune:pp=21`) e **Monash** (`gen_zjets_prl.cc`). `gen_z.cc` sem `.xsec.json`; `gen_zj_secondhard.cc` duplica `"seed"`; `.sh`/`.sub` legados quebrados (`mini_bias`, `sps`, `$(SEED)`). |
 | `mc_generation/pythia8` (POWHEG shower NLO antigo A14) | Sim | Parcial | Em revisão | Não | Falta `PowhegHooks.h`; rodar `tests/physics/powheg_hooks_validation/` antes de qualquer uso. |
-| `cmssw_simulation` (UL2017 Low-PU) | Sim | **Sim (MC 106X 9.99M ev)** | Pendente | Não | MC oficial `106X UL17 LowPU` (`9.99M` ev, `psweights`, `status 31/33`) **`100% COMPLETED (59/59, 7.2 GB)`** no CRAB3 (`261228_183045`, `el9`) e `--step mc` concluído (`M6_z_all` 16 arqs, `7.3 GB`); `step0_GEN_seeded_cfg.py` mantido p/ eventual `MPI OFF`. |
+| `cmssw_simulation` (UL2017 Low-PU) | Sim | **Sim (MC 106X 9.99M ev)** | Em revisão | Não | `M6_z_all` (`7.3 GB`) exportado para `merged_data_mc_only.npz` (`M_ll` `90.68` vs `90.72 GeV`, `f0` `<1%`); `106X` `prunedGenParticles` retém só `47` `status 31–39` (`pT>=20`) em `1219` `cz10==2j` (`cms_veto` cai `3.5%` -> precisa template SPS dedicado); próximo: `applyMETfilters` + `applyJERsmearing` (`Summer19UL17_JRV2_MC`) + `applyPUprofCorrection`. |
 | `analysis/sigma_eff_prl/` | Sim (migrado) | Campanha 008 (`40M` MiNNLO CP5 + `100` HardQCD `MPI=on`) | **Validado (nível de partícula)** (`cz2=23.500±0.329`, `cz15=19.435±0.099 mb`, `r15/2=1.209±0.017`, bootstrap pareado `2000/2000`) | Não | Concluído no nível de partícula; falta FullSim/Dados e sistemáticas experimentais. |
 | `analysis/event_mixing/` | Sim (migrado) | Campanha 008 (`74` jobs MIX pré-filtrados `12/2`, `K=10`) | **Validado** ($\kappa_S$ estável `65–74`, $\mu$-jato `1.065±0.038%`, `Event Mixing` vs `cDPS truth` `0.0%–1.2%`) | Não | Pronto para Dados Reais 2017H Low-PU (`[DATA-01]`). |
 | `analysis/dps_template_fit/` | Sim (migrado) | Campanha 009 (`2000 ON / 2000 OFF / 74 MIX / 1000 truth_v2 20M`) | **Validado (nível de partícula)** (`rate_B` `16.69 (-1.06/+1.21)`..`18.56 (-0.70/+0.76)` mb, `p=0.28–0.77`; Bloco 3 `<2%` `cz5..cz20`) | Não | Campanha 009 fechada (`124` plots CMS em `/eos/user/m/mgeralde/mestrado/MPI/results/campaign_009_plots_thesis/`); próximo: Bloco 3 (FullSim + 2017H). |
 | `analysis/prd_observables/` | Sim (migrado) | Campanha 006/007 (`2000/2000` ON/OFF MiNNLO CP5) | **Validado** (guarda `DECISION-007` ativa) | Não | Alinhar `delta_s` no standalone. |
 | `analysis/prl_observables/` | Sim (migrado + corrigido) | Campanha 006/007 (`2000/2000` ON/OFF MiNNLO CP5) | **Validado** (`fig4` e cumulativa corrigidas; `r15/2 -> 1.00`) | Não | Revisar variância com pesos negativos na Fig. 2 e rodar `powheg_hooks_validation`. |
-| `analysis/data_das/` (CMS Run2017H) | **Sim** (Etapa 3A + 3C) | **4/4 CRAB `100%` + `--step mc` OK** | Em revisão | Não | 4/4 CRAB3 `100% COMPLETED` (`136.2 GB`); Etapa 3A compilada (`17d8eafa`); smoke test `LCG_109` OK; `--step mc` concluído (`M6_z_all` `7.3 GB`); próximo: `--step z_data`, `--step dijet_data`, `--step npz_mix`, `--step fit`. |
+| `analysis/data_das/` (CMS Run2017H) | **Sim** (Etapa 3A + 3C) | **`z_data` + `dijet_data` + `mc` OK; `ZeroBias` running** | Em revisão | Não | `D7_z_all` (`128.559` Z), `J_low_clean` (`34G`), `J_high_clean` (`24G`), `M6_z_all` (`7.3G`); 12 plots Data vs MC + 5 plots dijet/ZeroBias (`n=4.91`, perda `98.5%` e distorção `3x` `<43 GeV`); `ZeroBias` CRAB (`261229_180635`, `2/2` running); próximo: `MET`/`JER`/`PU` + `ZeroBias` mixing. |
 | `analysis/experimental/` (ML + `calc_sigma_second_scatter.py`) | Parcial | Parcial | Não | Não | Limpar `notebooks/Untitled*.ipynb`. |
 
 ---
@@ -38,8 +38,8 @@
 
 ---
 
-## 3. Verificação e Gate (`tests/TEST_REPORT.md` — `update037`)
+## 3. Verificação e Gate (`tests/TEST_REPORT.md` — `update038`)
 
 - **Local (`Windows`):** `tests/integration/run_synthetic_e2e.py` **`PASS (6/6)`** (auditoria de `14 .sub`, `23 .sh`, `0` hardcodes); `py_compile` OK.
-- **`lxplus` (`LCG_106`):** `tests/unit/` (**`44/44`** após fix da linha 384 de `test_data_das.py`), `bash -n`, `job_package.tar.gz` (`230 KB`) validado e arquivos antigos migrados para `legacy/` (`update033`).
-- **`lxplus` (`LCG_109` / `Core!262`):** Etapa 3A compilada (`applyDPSskim -h | grep -q jetveto`), smoke test Data+MC OK, e `--step mc` concluído (`M6_z_all` 16 arqs, `7.3 GB`).
+- **`lxplus` (`LCG_106`):** `tests/unit/test_data_das.py` (**`6/6 PASSED`**), `run_synthetic_e2e.py` **`PASS (6/6)`**.
+- **`lxplus` (`LCG_109` / `Core!262`):** Etapa 3A compilada (`applyDPSskim -h | grep -q jetveto`), `--step mc` (`M6_z_all` `7.3G`), `z_data` (`D7_z_all` `1.3G`, `55/55` exatos) e `dijet_data` (`J_low_clean` `34G`, `J_high_clean` `24G`) concluídos; `12` plots Data vs MC + `5` plots `plot_dijet_trigger_control.py` gerados no EOS pessoal.

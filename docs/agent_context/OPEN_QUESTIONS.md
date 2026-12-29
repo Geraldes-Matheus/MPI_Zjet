@@ -14,11 +14,12 @@
 
 ## 2. Pendências Ativas (Bloco 3 — Ponte p/ Dados Reais CMS Run 2017H)
 
-1. **Produção CRAB3 & Pipeline DAS (`[DATA-01]`):**
-   - 4/4 tasks CRAB3 **`100% COMPLETED`** (`136.2 GB`: `SingleMuon 55/55 56G`, `LowEGJet 66/66 37G`, `HighEGJet 40/40 36G`, MC `59/59 7.2G`); Etapa 3A compilada na `lxplus` (`17d8eafa`); smoke test `LCG_109` OK (`muonTrigger.Bit[2]` ativo `1968/5000`).
-   - **Próximo imediato:** rodar `--step z_data`, `--step dijet_data`, `--step npz_mix` e `--step fit` em `run_das_data_pipeline.sh` (já usando `--work-dir` enxuto `< 90 GB` no EOS pessoal).
-2. **MC FullSim (`UL2017 Low-PU`, `[SIM-01]`):**
-   - MC oficial `106X UL17 LowPU` (`DYJetsToMuMu_H2ErratumFix_PDFExt`, `9.99M` ev, `~3.52 /fb`) **`100% COMPLETED (59/59, 7.2 GB)`** no CRAB3 (`261228_183045`) e `--step mc` concluído via DAS (`M6_z_all`: 16 arqs, `7.3 GB`).
-   - Avaliar ao rodar `--step npz_mix` + `--step fit` se `cms_veto` (`status 31–39`) no `106X` já fornece o template SPS em nível de detector ou se será necessária amostra dedicada `MPI OFF` via `cmssw_simulation/`.
+1. **Calibração Final Data vs MC (`cz10`) & `ZeroBias` (`[DATA-01]`):**
+   - `z_data` (`D7_z_all` `128.559` Z), `dijet_data` (`J_low_clean` `34G` + `J_high_clean` `24G`) e `mc` (`M6_z_all` `7.3G`) concluídos; 12 plots Data vs MC + 5 plots dijet/ZeroBias gerados (`n=4.91`, perda `98.5%` e distorção `3x` `dptrel` `<43 GeV`).
+   - `ZeroBias` Run 2017H (`261229_180635`, `2/2` running) submetido no CRAB3 para cobrir `20–43 GeV`.
+   - **Próximo imediato:** rodar `applyMETfilters` (`MET/2017.info`) + `applyJERsmearing` (`Summer19UL17_JRV2_MC`) + `getPUprofile`/`applyPUprofCorrection` em `D7_z_all` + `M6_z_all` para fechar `cz10` Data vs MC; ao concluir `ZeroBias`, executar Event Mixing completo (`20–43` / `43–133` / `>=133 GeV`) e `fit_fdps` (`rate_B`).
+2. **Template SPS em Nível de Detector (`[SIM-01]`):**
+   - Confirmado que `106X MINIAODSIM` `prunedGenParticles` retém apenas `47` pártons `status 31–39` (`pT>=20`) em `1219` eventos `cz10==2j` (`cms_veto` reduz `r(==2j)` em apenas `3.5%`).
+   - **A decidir após fechar `cz10` Data vs MC:** gerar amostra dedicada `MPI OFF` via `cmssw_simulation/` (`step0_GEN_seeded_cfg.py`) ou dobrar `truth_v2` ao detector para obter o template SPS em nível de detector.
 3. **Limpezas menores remanescentes:**
    - Padronizar `mllmin=50` vs `Zj_mll60_120_13TeV_prd.input`, limpar outputs embutidos de `notebooks/Untitled*.ipynb`, e rodar `tests/physics/powheg_hooks_validation/` apenas se o shower NLO antigo voltar a ser usado.

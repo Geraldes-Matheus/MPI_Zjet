@@ -13,9 +13,9 @@ Confirmado em `/eos/cms/store/group/phys_smp/ec/DAS/0052/D0_mkNtuples/DPS.json` 
 - **Primary Datasets:** `/SingleMuon/`, `/HighEGJet/`, `/LowEGJet/`, `/ZeroBias/` (`Run2017H-09Aug2019_UL2017_LowPU-v1/MINIAOD`).
 - **Golden JSON:** `/afs/cern.ch/cms/CAF/CMSCOMM/COMM_DQM/certification/Collisions17/13TeV/Final/Cert_306896-307082_13TeV_PromptReco_Collisions17_JSON_LowPU.txt`.
 - **Luminosidade integrada e calibrações:** `L = 219.040602572 /pb`; jatos `AK4PFchs` (`R=4`), JEC `Summer20UL17_RunH_V5_DATA_AK4PFchs.json`, Rochester `RoccoR2017UL.txt`.
-- **Contagens reais em `D9_DPSskim_Zcut` (16 arquivos, 83 MB):**
-  - **Todos `N_PV`:** `incl`: `N_Z=164059, N(0j)=123996, N(==2j)=7944, N(>=2j)=11383`; `cz20`: `107672 / 98578 / 1644 / 2260`; `cz10`: `65090 / 61726 / 601 / 831`; `cz5`: `29290 / 28175 / 180 / 246`; `cz2`: `6695 / 6486 / 30 / 43`.
-  - **`N_PV == 1`:** `incl`: `17279 / 13279 / 792 / 1151`; `cz20`: `11469 / 10577 / 176 / 241`; `cz10`: `6976 / 6634 / 63 / 85`; `cz5`: `3187 / 3086 / 12 / 19`; `cz2`: `721 / 705 / 0 / 1`.
+- **Contagens reais em `D7_z_all` (`Core!262`, `55/55` exatos, `TightID+TightRelIso`, `128,559` Z):**
+  - `incl`: `N_Z=128559`, `f0=0.7541`, `r(==2j)=4.681e-2`, `r(>=2j)=6.448e-2`; `cz20`: `87952 / 0.9178 / 1.278e-2`; `cz10`: `54607 / 0.9524 / 7.746e-3` (`423` eq2); `cz5`: `24906 / 0.9651 / 5.581e-3` (`139` eq2); `cz2`: `5699 / 0.9693 / 5.264e-3` (`30` eq2).
+- **`ZeroBias` Run 2017H (`MINIAOD`, `11.84M` ev, `27` arquivos em `T2_CH_CERN`):** submetido no CRAB3 (`261229_180635`) para cobrir dijets de `20–43 GeV` abaixo do turn-on do `HLT15` (`37–43 GeV` em `LowEGJet`).
 
 ---
 
