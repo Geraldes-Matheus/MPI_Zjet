@@ -147,6 +147,42 @@ def merge_accumulators(acc_list: list[dict[str, Any]]) -> dict[str, Any]:
     return out
 
 
+def scale_accumulator(acc: dict[str, Any], factor: float) -> dict[str, Any]:
+    """Returns a scaled copy of a dijet accumulator (w *= factor, w2 *= factor^2)."""
+    out = make_empty_histograms()
+    for k in ("n_entries_read", "n_wpos", "n_dijet_sel", "n_lead_outside_y2"):
+        out[k] = int(acc[k])
+    for k in ("sigma_tot_pb", "sigma_below43_pb", "sigma_43_133_pb", "sigma_above133_pb"):
+        out[k] = float(acc[k]) * float(factor)
+    f2 = float(factor) * float(factor)
+    for name in _HIST_SPECS:
+        out[f"{name}_w"] = np.asarray(acc[f"{name}_w"], dtype=float) * float(factor)
+        out[f"{name}_w2"] = np.asarray(acc[f"{name}_w2"], dtype=float) * f2
+    return out
+
+
+def stitch_zerobias_to_lowegjet(
+    zb_acc: dict[str, Any],
+    low_acc: dict[str, Any],
+    pt_min: float = 43.0,
+    pt_max: float = 84.0,
+) -> dict[str, Any]:
+    """Normalizes unweighted ZeroBias counts to LowEGJet cross section in the trigger plateau."""
+    mask = (PT1_EDGES[:-1] >= pt_min) & (PT1_EDGES[1:] <= pt_max)
+    sigma_low_ov = float(np.sum(np.asarray(low_acc["pt1_w"], dtype=float)[mask]))
+    n_zb_ov = float(np.sum(np.asarray(zb_acc["pt1_w"], dtype=float)[mask]))
+    w_zb_pb = (sigma_low_ov / n_zb_ov) if n_zb_ov > 0.0 else 0.0
+    scaled_zb = scale_accumulator(zb_acc, w_zb_pb)
+    return {
+        "w_zb_pb": w_zb_pb,
+        "l_eff_zb_pb": (1.0 / w_zb_pb if w_zb_pb > 0.0 else 0.0),
+        "sigma_low_overlap_pb": sigma_low_ov,
+        "n_zb_overlap": n_zb_ov,
+        "sigma_zb_20_43_pb": float(scaled_zb["sigma_below43_pb"]),
+        "scaled_zb_acc": scaled_zb,
+    }
+
+
 def fit_power_law_plateau(
     edges: np.ndarray,
     dsigma: np.ndarray,
@@ -191,8 +227,8 @@ def parse_turnons_csv(path: str | Path) -> dict[int, dict[str, float]]:
     return out
 
 
-def _scan_single_root_file(args: tuple[str, int, float, float]) -> dict[str, Any]:
-    fp, max_events, pt_min, abs_y_max = args
+def _scan_single_root_file(args: tuple[str, int, float, float, bool]) -> dict[str, Any]:
+    fp, max_events, pt_min, abs_y_max, use_unit_weight = args
     import ROOT  # noqa: PLC0415
 
     ROOT.gROOT.SetBatch(True)
@@ -205,7 +241,7 @@ def _scan_single_root_file(args: tuple[str, int, float, float]) -> dict[str, Any
     def _iter():
         for i in range(n_read):
             t.GetEntry(i)
-            w = float(t.recEvent.Weight())
+            w = 1.0 if use_unit_weight else float(t.recEvent.Weight())
             if w <= 0.0 or not math.isfinite(w):
                 yield {"weight": 0.0, "jets": []}
                 continue
@@ -239,11 +275,12 @@ def scan_dijet_root_dir(
     workers: int = 8,
     pt_min: float = 20.0,
     abs_y_max: float = 2.0,
+    use_unit_weight: bool = False,
 ) -> dict[str, Any]:
     files = sorted(glob.glob(str(Path(root_dir) / "*.root")))
     if not files:
         raise FileNotFoundError(f"No .root files found in {root_dir}")
-    tasks = [(fp, int(max_events_per_file), float(pt_min), float(abs_y_max)) for fp in files]
+    tasks = [(fp, int(max_events_per_file), float(pt_min), float(abs_y_max), bool(use_unit_weight)) for fp in files]
     if workers > 1 and len(tasks) > 1:
         with mp.Pool(processes=min(workers, len(tasks))) as pool:
             accs = pool.map(_scan_single_root_file, tasks)
@@ -545,10 +582,131 @@ def plot_dps_vars_turnon_bias(
     return str(out_png)
 
 
+def plot_pt1_spectrum_3tier(
+    zb_scaled_acc: dict[str, Any],
+    low_acc: dict[str, Any],
+    high_acc: dict[str, Any],
+    out_png: str | Path,
+) -> dict[str, Any]:
+    """Plots the complete 3-tier QCD spectrum (ZeroBias + LowEGJet + HighEGJet) over 20-500 GeV."""
+    import matplotlib  # noqa: PLC0415
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt  # noqa: PLC0415
+
+    widths = np.diff(PT1_EDGES)
+    centers = 0.5 * (PT1_EDGES[:-1] + PT1_EDGES[1:])
+    zb_ds = zb_scaled_acc["pt1_w"] / widths
+    zb_err = np.sqrt(zb_scaled_acc["pt1_w2"]) / widths
+    low_ds = low_acc["pt1_w"] / widths
+    low_err = np.sqrt(low_acc["pt1_w2"]) / widths
+    high_ds = high_acc["pt1_w"] / widths
+    high_err = np.sqrt(high_acc["pt1_w2"]) / widths
+
+    tot_ds = np.where(centers < 43.0, zb_ds, np.where(centers < 133.0, low_ds, high_ds))
+    tot_err = np.where(centers < 43.0, zb_err, np.where(centers < 133.0, low_err, high_err))
+
+    fit = fit_power_law_plateau(PT1_EDGES, tot_ds, tot_err, pt_min=43.0, pt_max=300.0)
+    x_grid = np.geomspace(20.0, 480.0, 200)
+    y_fit = fit["A"] * (x_grid / 100.0) ** (-fit["n"]) if fit["A"] > 0 else np.zeros_like(x_grid)
+    y_fit_bins = fit["A"] * (centers / 100.0) ** (-fit["n"]) if fit["A"] > 0 else np.ones_like(centers)
+
+    fig, (ax, rax) = plt.subplots(
+        2, 1, figsize=(7.8, 6.6), sharex=True, gridspec_kw={"height_ratios": [3, 1], "hspace": 0.06}
+    )
+    ax.step(PT1_EDGES, np.r_[zb_ds, zb_ds[-1]], where="post", color="#9467bd", lw=1.8, label=r"ZeroBias ($20\text{–}43$ GeV + overlap)")
+    ax.step(PT1_EDGES, np.r_[low_ds, low_ds[-1]], where="post", color="#1f77b4", lw=1.8, label=r"LowEGJet ($43\text{–}133$ GeV)")
+    ax.step(PT1_EDGES, np.r_[high_ds, high_ds[-1]], where="post", color="#ff7f0e", lw=1.8, label=r"HighEGJet ($p_{T,j1} \geq 133$ GeV)")
+    ax.errorbar(centers, tot_ds, yerr=tot_err, fmt="o", color="black", ms=3.8, lw=1.1, label="Combined 3-tier")
+    if fit["A"] > 0:
+        ax.plot(x_grid, y_fit, "--", color="#2ca02c", lw=1.8, label=rf"Power-law fit ($p_T \geq 43$ GeV, $n={fit['n']:.2f}$)")
+    ax.axvline(43.0, color="#9467bd", ls=":", lw=1.4)
+    ax.axvline(133.0, color="gray", ls="--", lw=1.3)
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ax.set_xlim(20.0, 500.0)
+    pos_vals = tot_ds[tot_ds > 0]
+    if pos_vals.size > 0:
+        ax.set_ylim(max(1e-5, float(np.min(pos_vals)) * 0.3), max(float(np.max(y_fit)), float(np.max(pos_vals))) * 3.0)
+    ax.set_ylabel(r"$\mathrm{d}\sigma/\mathrm{d}p_{T,j_1}$ [pb / GeV]", fontsize=11)
+    ax.legend(frameon=False, loc="lower left", fontsize=8.8)
+    _cms_header(ax)
+    ax.text(0.97, 0.94, r"AK4PFchs, $N_{\mathrm{jet}} \geq 2$, $p_{T,j} > 20$ GeV, $|y_j| < 2.0$", transform=ax.transAxes, ha="right", va="top", fontsize=9)
+    obs_low = float(zb_scaled_acc["sigma_below43_pb"])
+    exp_low = max(1e-9, fit["extrap_sigma_low_pb"])
+    ax.text(0.97, 0.84, rf"Observed $\sigma(20\text{{–}}43) / \mathrm{{Extrap}} = {obs_low/exp_low:.2f}$", transform=ax.transAxes, ha="right", va="top", fontsize=9, color="#4b0082")
+
+    ratio = np.divide(tot_ds, y_fit_bins, out=np.full_like(tot_ds, np.nan), where=(y_fit_bins > 0))
+    ratio_e = np.divide(tot_err, y_fit_bins, out=np.full_like(tot_err, np.nan), where=(y_fit_bins > 0))
+    rax.axhline(1.0, color="gray", ls="--", lw=1.0)
+    rax.axvline(43.0, color="#9467bd", ls=":", lw=1.4)
+    rax.axvline(133.0, color="gray", ls="--", lw=1.3)
+    rax.errorbar(centers, ratio, yerr=ratio_e, fmt="o", color="black", ms=3.5, lw=1.0)
+    rax.set_ylim(0.0, 1.8)
+    rax.set_ylabel("Data / Fit", fontsize=10)
+    rax.set_xlabel(r"Leading jet $p_{T,j_1}$ [GeV]", fontsize=11)
+
+    Path(out_png).parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_png, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    return {"power_law": fit, "obs_below43_pb": obs_low, "obs_over_extrap_below43": float(obs_low / exp_low)}
+
+
+def plot_dps_vars_zb_vs_plateau(
+    zb_scaled_acc: dict[str, Any],
+    low_acc: dict[str, Any],
+    high_acc: dict[str, Any],
+    out_png: str | Path,
+) -> str:
+    """Compares dptrel and dphijj shapes across Plateau, LowEGJet turn-on, and unbiased ZeroBias."""
+    import matplotlib  # noqa: PLC0415
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt  # noqa: PLC0415
+
+    comb = merge_accumulators([low_acc, high_acc])
+    fig, axes = plt.subplots(1, 2, figsize=(10.5, 4.4))
+    for idx, (obs, edges, xlabel) in enumerate([
+        ("dptrel", DPTREL_EDGES, r"$\Delta p_{T}^{\mathrm{rel}}(j_1, j_2)$"),
+        ("dphijj", DPHIJJ_EDGES, r"$\Delta\phi(j_1, j_2)$ [rad]"),
+    ]):
+        ax = axes[idx]
+        widths = np.diff(edges)
+        centers = 0.5 * (edges[:-1] + edges[1:])
+        for src, tag, col, ls, lab in [
+            (comb, "above43", "#1f77b4", "-", r"Plateau ($p_{T,j_1} \geq 43$ GeV)"),
+            (comb, "below43", "#d62728", "--", r"LowEGJet turn-on ($20\text{–}43$ GeV)"),
+            (zb_scaled_acc, "below43", "#9467bd", "-", r"ZeroBias unbiased ($20\text{–}43$ GeV)"),
+        ]:
+            w = src[f"{obs}_{tag}_w"]
+            w2 = src[f"{obs}_{tag}_w2"]
+            tot = float(np.sum(w))
+            if tot <= 0:
+                continue
+            pdf = w / (tot * widths)
+            err = np.sqrt(w2) / (tot * widths)
+            ax.step(edges, np.r_[pdf, pdf[-1]], where="post", color=col, ls=ls, lw=1.8, label=lab)
+            ax.errorbar(centers, pdf, yerr=err, fmt="none", ecolor=col, lw=1.0)
+        ax.set_xlabel(xlabel, fontsize=10.5)
+        ax.set_ylabel(r"$(1/\sigma)\,\mathrm{d}\sigma/\mathrm{d}x$", fontsize=10.5)
+        if idx == 0:
+            _cms_header(ax)
+            ax.legend(frameon=False, loc="upper left", fontsize=8.3)
+        else:
+            ax.text(1.0, 1.02, "ZeroBias + LowEGJet + HighEGJet (Run 2017H)", transform=ax.transAxes, ha="right", fontsize=9.8)
+
+    Path(out_png).parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_png, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    return str(out_png)
+
+
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description="Generate dijet trigger & ZeroBias-need control plots.")
     ap.add_argument("--low-dir", required=True, help="Directory with J_low_clean/*.root")
     ap.add_argument("--high-dir", required=True, help="Directory with J_high_clean/*.root")
+    ap.add_argument("--zerobias-dir", default=None, help="Optional directory with J_zb_clean/*.root for 3-tier plots")
+    ap.add_argument("--zb-stitch-max", type=float, default=84.0, help="Upper pT_j1 edge [GeV] for ZeroBias-LowEGJet stitching")
     ap.add_argument("--low-eff", default=None, help="Path to J_low_efficiency.root")
     ap.add_argument("--high-eff", default=None, help="Path to J_high_efficiency.root")
     ap.add_argument("--low-turnons", default=None, help="Path to J_low_turnons.txt")
@@ -577,7 +735,7 @@ def main(argv=None) -> None:
         h_turn = parse_turnons_csv(args.high_turnons) if (args.high_turnons and Path(args.high_turnons).exists()) else {}
         plot_trigger_turnon_curves(h_curves, h_turn, outdir / "dijet_trigger_turnon_highegjet.png", dataset_label="HighEGJet")
 
-    summary = {
+    summary: dict[str, Any] = {
         "low_sigma_tot_pb": low_acc["sigma_tot_pb"],
         "low_sigma_below43_pb": low_acc["sigma_below43_pb"],
         "low_sigma_43_133_pb": low_acc["sigma_43_133_pb"],
@@ -585,6 +743,27 @@ def main(argv=None) -> None:
         "high_sigma_above133_pb": high_acc["sigma_above133_pb"],
         "spectrum_analysis": spec_res,
     }
+
+    if args.zerobias_dir:
+        zb_acc = scan_dijet_root_dir(
+            args.zerobias_dir,
+            max_events_per_file=0,
+            workers=args.workers,
+            use_unit_weight=True,
+        )
+        stitch = stitch_zerobias_to_lowegjet(zb_acc, low_acc, pt_min=43.0, pt_max=args.zb_stitch_max)
+        spec_3tier = plot_pt1_spectrum_3tier(stitch["scaled_zb_acc"], low_acc, high_acc, outdir / "dijet_pt1_spectrum_3tier.png")
+        plot_dps_vars_zb_vs_plateau(stitch["scaled_zb_acc"], low_acc, high_acc, outdir / "dijet_dps_vars_zb_vs_plateau.png")
+        summary["zerobias_3tier"] = {
+            "n_zb_dijet_sel": int(zb_acc["n_dijet_sel"]),
+            "w_zb_pb": float(stitch["w_zb_pb"]),
+            "l_eff_zb_pb": float(stitch["l_eff_zb_pb"]),
+            "sigma_low_overlap_pb": float(stitch["sigma_low_overlap_pb"]),
+            "n_zb_overlap": float(stitch["n_zb_overlap"]),
+            "sigma_zb_20_43_pb": float(stitch["sigma_zb_20_43_pb"]),
+            "spectrum_3tier": spec_3tier,
+        }
+
     (outdir / "dijet_trigger_control_summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(summary, indent=2))
 

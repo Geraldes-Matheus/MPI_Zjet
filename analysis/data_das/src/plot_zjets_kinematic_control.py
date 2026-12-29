@@ -74,6 +74,8 @@ def make_empty_acc() -> dict[str, Any]:
         "n_events_read": 0,
         "n_z_kept": 0,
         "n_eq2_cz10": 0,
+        "intpu_sum_w": 0.0,
+        "intpu_w_tot": 0.0,
     }
     for sk in _SCALAR_KEYS:
         acc[sk] = np.zeros(NPV_SLOTS, dtype=float)
@@ -91,6 +93,8 @@ def merge_accs(accs: Iterable[dict[str, Any]]) -> dict[str, Any]:
         out["n_events_read"] += int(a["n_events_read"])
         out["n_z_kept"] += int(a["n_z_kept"])
         out["n_eq2_cz10"] += int(a["n_eq2_cz10"])
+        out["intpu_sum_w"] += float(a.get("intpu_sum_w", 0.0))
+        out["intpu_w_tot"] += float(a.get("intpu_w_tot", 0.0))
         for sk in _SCALAR_KEYS:
             out[sk] += a[sk]
         for key in OBS_SPECS:
@@ -141,6 +145,9 @@ def accumulate_zjets_events(
         nj = len(sel_jets)
 
         acc["n_z_kept"] += 1
+        if "intpu" in ev and ev["intpu"] is not None:
+            acc["intpu_sum_w"] += w * float(ev["intpu"])
+            acc["intpu_w_tot"] += w
         acc["nz_incl_w"][npv_idx] += w
         if ptz < 20.0:
             acc["nz_cz20_w"][npv_idx] += w
@@ -154,10 +161,17 @@ def accumulate_zjets_events(
             if ptz < 10.0:
                 acc["n2_cz10_w"][npv_idx] += w
 
+        # Exact dimuon rapidity y_z
+        m_mu1 = float(mu1.get("m", 0.10566))
+        m_mu2 = float(mu2.get("m", 0.10566))
+        pz_z = mu1["pt"] * math.sinh(mu1["eta"]) + mu2["pt"] * math.sinh(mu2["eta"])
+        e_z = math.hypot(mu1["pt"] * math.cosh(mu1["eta"]), m_mu1) + math.hypot(mu2["pt"] * math.cosh(mu2["eta"]), m_mu2)
+        y_z = 0.5 * math.log(max(1e-12, e_z + pz_z) / max(1e-12, e_z - pz_z))
+
         # Z & PU histograms
         _fill_2d(acc, "m_ll", npv_idx, float(z_info["m_ll"]), w)
         _fill_2d(acc, "pt_z", npv_idx, ptz, w)
-        _fill_2d(acc, "y_z", npv_idx, float(z_info.get("y", 0.0)), w)
+        _fill_2d(acc, "y_z", npv_idx, y_z, w)
         _fill_2d(acc, "npv", npv_idx, float(npv_raw), w)
 
         # Muon histograms
@@ -249,6 +263,7 @@ def _plot_panel_grid(
     out_png: str | Path,
     *,
     ncols: int = 2,
+    pu_reweight_npv: bool = False,
 ) -> str:
     import matplotlib  # noqa: PLC0415
 
@@ -264,7 +279,7 @@ def _plot_panel_grid(
         edges, xlabel, logy, cut_note = OBS_SPECS[key]
         d_w, d_w2 = project_hist(data_acc, key, None)
         mr_w, mr_w2 = project_hist(mc_acc, key, None)
-        mp_w, mp_w2 = project_hist(mc_acc, key, w_pu)
+        mp_w, mp_w2 = project_hist(mc_acc, key, w_pu if pu_reweight_npv else None)
 
         d_pdf, d_err = _to_unit_pdf(d_w, d_w2, edges)
         mr_pdf, _ = _to_unit_pdf(mr_w, mr_w2, edges)
@@ -277,8 +292,11 @@ def _plot_panel_grid(
         rax = fig.add_subplot(inner[1], sharex=ax)
 
         centers = 0.5 * (edges[:-1] + edges[1:])
-        ax.stairs(mr_pdf, edges, color="#ff7f0e", ls="--", lw=1.4, label="MC FullSim (raw)")
-        ax.stairs(mp_pdf, edges, color="#1f77b4", ls="-", lw=1.8, label="MC FullSim (PU-rew)")
+        if pu_reweight_npv:
+            ax.stairs(mr_pdf, edges, color="#ff7f0e", ls="--", lw=1.4, label="MC FullSim (raw)")
+            ax.stairs(mp_pdf, edges, color="#1f77b4", ls="-", lw=1.8, label="MC FullSim (PU-rew)")
+        else:
+            ax.stairs(mr_pdf, edges, color="#1f77b4", ls="-", lw=1.8, label="MC FullSim (UL17 CP5)")
         ax.errorbar(centers, d_pdf, yerr=d_err, fmt="o", ms=3.5, lw=1.1, color="black", label="Data Run 2017H", zorder=5)
 
         if logy:
@@ -298,14 +316,15 @@ def _plot_panel_grid(
             _cms_header(ax)
             ax.legend(frameon=False, loc="upper left", fontsize=8.0)
 
-        # Ratio panel: Data / MC
-        r_raw = np.where(mr_pdf > 0, d_pdf / mr_pdf, np.nan)
-        r_pu = np.where(mp_pdf > 0, d_pdf / mp_pdf, np.nan)
-        r_err = np.where(mp_pdf > 0, d_err / mp_pdf, np.nan)
+        # Ratio panel: Data / MC (safe division without warnings)
+        r_raw = np.divide(d_pdf, mr_pdf, out=np.full_like(d_pdf, np.nan), where=(mr_pdf > 0))
+        r_pu = np.divide(d_pdf, mp_pdf, out=np.full_like(d_pdf, np.nan), where=(mp_pdf > 0))
+        r_err = np.divide(d_err, mp_pdf, out=np.full_like(d_err, np.nan), where=(mp_pdf > 0))
 
         rax.axhline(1.0, color="gray", ls="--", lw=1.0)
-        rax.plot(centers, r_raw, "o", ms=3.0, mfc="none", mec="#ff7f0e", alpha=0.8, label="Raw")
-        rax.errorbar(centers, r_pu, yerr=r_err, fmt="o", ms=3.3, lw=1.0, color="black", label="PU-rew")
+        if pu_reweight_npv:
+            rax.plot(centers, r_raw, "o", ms=3.0, mfc="none", mec="#ff7f0e", alpha=0.8, label="Raw")
+        rax.errorbar(centers, r_pu, yerr=r_err, fmt="o", ms=3.3, lw=1.0, color="black", label="PU-rew" if pu_reweight_npv else "Data/MC")
         rax.set_ylim(0.5, 1.5)
         rax.set_xlim(edges[0], edges[-1])
         rax.set_ylabel("Data / MC", fontsize=9.0)
@@ -322,7 +341,9 @@ def _scalar_summary(acc: dict[str, Any], npv_weights: np.ndarray | None = None) 
     npv_vals = np.arange(NPV_SLOTS, dtype=float)
     nz_incl = float(np.sum(acc["nz_incl_w"] * wp))
     mean_npv = float(np.sum(acc["nz_incl_w"] * wp * npv_vals) / nz_incl) if nz_incl > 0 else 0.0
-    out: dict[str, float] = {"nz_incl": nz_incl, "mean_npv": mean_npv}
+    intpu_tot = float(acc.get("intpu_w_tot", 0.0))
+    mean_intpu = float(acc.get("intpu_sum_w", 0.0) / intpu_tot) if intpu_tot > 0 else 0.0
+    out: dict[str, float] = {"nz_incl": nz_incl, "mean_npv": mean_npv, "mean_intpu": mean_intpu}
     for c in ("incl", "cz20", "cz10"):
         nz = float(np.sum(acc[f"nz_{c}_w"] * wp))
         n2 = float(np.sum(acc[f"n2_{c}_w"] * wp))
@@ -334,18 +355,20 @@ def generate_all_kinematic_control_plots(
     data_acc: dict[str, Any],
     mc_acc: dict[str, Any],
     out_dir: str | Path,
+    *,
+    pu_reweight_npv: bool = False,
 ) -> dict[str, Any]:
-    """Generates all 5 kinematic control plots + summary JSON comparing Data vs MC (raw & PU-reweighted)."""
+    """Generates all 5 kinematic control plots + summary JSON comparing Data vs MC."""
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     w_pu = compute_npv_weights(data_acc, mc_acc)
 
     outputs = [
-        _plot_panel_grid(["m_ll", "pt_z", "y_z", "npv"], data_acc, mc_acc, w_pu, out / "zjets_control_z_and_pu.png", ncols=2),
-        _plot_panel_grid(["pt_mu1", "pt_mu2", "eta_mu1", "phi_mu1"], data_acc, mc_acc, w_pu, out / "zjets_control_muons.png", ncols=2),
-        _plot_panel_grid(["njet", "pt_j1", "y_j1", "phi_j1"], data_acc, mc_acc, w_pu, out / "zjets_control_jets_incl.png", ncols=2),
-        _plot_panel_grid(["pt_j1_cz10", "pt_j2_cz10", "pt_jj_cz10", "emf_cz10"], data_acc, mc_acc, w_pu, out / "zjets_control_jets_cz10.png", ncols=2),
-        _plot_panel_grid(["dptrel_cz10", "dphijj_cz10"], data_acc, mc_acc, w_pu, out / "zjets_control_cz10_dps_purew.png", ncols=2),
+        _plot_panel_grid(["m_ll", "pt_z", "y_z", "npv"], data_acc, mc_acc, w_pu, out / "zjets_control_z_and_pu.png", ncols=2, pu_reweight_npv=pu_reweight_npv),
+        _plot_panel_grid(["pt_mu1", "pt_mu2", "eta_mu1", "phi_mu1"], data_acc, mc_acc, w_pu, out / "zjets_control_muons.png", ncols=2, pu_reweight_npv=pu_reweight_npv),
+        _plot_panel_grid(["njet", "pt_j1", "y_j1", "phi_j1"], data_acc, mc_acc, w_pu, out / "zjets_control_jets_incl.png", ncols=2, pu_reweight_npv=pu_reweight_npv),
+        _plot_panel_grid(["pt_j1_cz10", "pt_j2_cz10", "pt_jj_cz10", "emf_cz10"], data_acc, mc_acc, w_pu, out / "zjets_control_jets_cz10.png", ncols=2, pu_reweight_npv=pu_reweight_npv),
+        _plot_panel_grid(["dptrel_cz10", "dphijj_cz10"], data_acc, mc_acc, w_pu, out / "zjets_control_cz10_dps_purew.png", ncols=2, pu_reweight_npv=pu_reweight_npv),
     ]
 
     dps_pdfs: dict[str, dict[str, list[float]]] = {}
@@ -420,7 +443,8 @@ def _iter_root_events(root_path: str, *, is_mc: bool, max_events: int | None) ->
             for j in ch.recJets
         ]
         npv = len(ch.recPVs) if hasattr(ch, "recPVs") else 1
-        yield {"weight": w, "npv": int(npv), "muons": mus, "jets": jets}
+        intpu = float(ch.pileup.intpu) if (is_mc and hasattr(ch, "pileup")) else None
+        yield {"weight": w, "npv": int(npv), "intpu": intpu, "muons": mus, "jets": jets}
 
 
 def process_root_file_worker(args: tuple[str, bool, int | None]) -> dict[str, Any]:
@@ -447,6 +471,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out-dir", required=True, help="Output directory for PNG plots and summary JSON")
     ap.add_argument("--workers", type=int, default=8, help="Number of parallel worker processes")
     ap.add_argument("--max-events-per-file", type=int, default=None, help="Optional cap per ROOT file")
+    ap.add_argument("--pu-reweight-npv", action="store_true", help="Overlay experimental N_PV-reweighted MC curve")
     args = ap.parse_args(argv)
 
     print(f"[control] Reading Data from {args.data_dir} ...")
@@ -457,7 +482,9 @@ def main(argv: list[str] | None = None) -> int:
     mc_acc = _run_dir(args.mc_dir, is_mc=True, workers=args.workers, max_events=args.max_events_per_file)
     print(f"[control] MC   Z={mc_acc['n_z_kept']} (cz10 eq2={mc_acc['n_eq2_cz10']})")
 
-    summary = generate_all_kinematic_control_plots(data_acc, mc_acc, args.out_dir)
+    summary = generate_all_kinematic_control_plots(
+        data_acc, mc_acc, args.out_dir, pu_reweight_npv=args.pu_reweight_npv
+    )
     print(
         f"[control] <N_PV> Data={summary['data']['mean_npv']:.2f} | "
         f"MC_raw={summary['mc_raw']['mean_npv']:.2f} | MC_PUrew={summary['mc_pu_rew']['mean_npv']:.2f}"

@@ -35,8 +35,11 @@ from analysis.data_das.src.plot_dijet_trigger_control import (
     fit_power_law_plateau,
     plot_dijet_kinematics_control,
     plot_dps_vars_turnon_bias,
+    plot_dps_vars_zb_vs_plateau,
+    plot_pt1_spectrum_3tier,
     plot_pt1_spectrum_and_zerobias_need,
     plot_trigger_turnon_curves,
+    stitch_zerobias_to_lowegjet,
 )
 from analysis.data_das.src.plot_zjets_kinematic_control import (
     accumulate_zjets_events,
@@ -475,13 +478,34 @@ class TestDataDas(unittest.TestCase):
 
         low_acc = accumulate_dijet_events(low_evs)
         high_acc = accumulate_dijet_events(high_evs)
+        # Synthetic unweighted ZeroBias following pT^-5 over [20.5, 83.0] GeV
+        zb_evs = []
+        zb_pts = np.linspace(20.5, 83.0, 200)
+        zb_probs = zb_pts ** -5.0
+        zb_probs /= zb_probs.sum()
+        for pt1 in rng.choice(zb_pts, size=1500, p=zb_probs):
+            phi1 = float(rng.uniform(-math.pi, math.pi))
+            zb_evs.append({
+                "weight": 1.0,
+                "jets": [
+                    {"pt": float(pt1), "eta": 0.4, "phi": phi1},
+                    {"pt": float(max(20.5, pt1 * 0.85)), "eta": -0.4, "phi": phi1 + math.pi - 0.1},
+                ],
+            })
+        zb_acc = accumulate_dijet_events(zb_evs)
+        stitch = stitch_zerobias_to_lowegjet(zb_acc, low_acc, pt_min=43.0, pt_max=84.0)
+        self.assertGreater(stitch["w_zb_pb"], 0.0)
+
         with tempfile.TemporaryDirectory() as tmp:
             tpath = Path(tmp)
             res = plot_pt1_spectrum_and_zerobias_need(low_acc, high_acc, tpath / "pt1.png")
             self.assertGreater(res["power_law"]["n"], 3.5)
             self.assertLess(res["obs_over_extrap_below43"], 0.25)
+            res3 = plot_pt1_spectrum_3tier(stitch["scaled_zb_acc"], low_acc, high_acc, tpath / "pt1_3tier.png")
+            self.assertGreater(res3["obs_over_extrap_below43"], 0.5)
             plot_dijet_kinematics_control(low_acc, high_acc, tpath / "kin.png")
             plot_dps_vars_turnon_bias(low_acc, high_acc, tpath / "bias.png")
+            plot_dps_vars_zb_vs_plateau(stitch["scaled_zb_acc"], low_acc, high_acc, tpath / "zb_vs_plat.png")
             fake_curves = {
                 "emulation/HLT15": {
                     "0.0-0.5": {
@@ -493,23 +517,25 @@ class TestDataDas(unittest.TestCase):
                 }
             }
             plot_trigger_turnon_curves(fake_curves, {15: {"0.0-0.5": 43.0}}, tpath / "turnon.png")
-            for fn in ("pt1.png", "kin.png", "bias.png", "turnon.png"):
+            for fn in ("pt1.png", "pt1_3tier.png", "kin.png", "bias.png", "zb_vs_plat.png", "turnon.png"):
                 self.assertTrue((tpath / fn).exists(), f"Missing {fn}")
 
     def test_plot_zjets_kinematic_control_synthetic(self):
         rng = np.random.default_rng(42)
 
-        def _make_events(n_events: int, lam_npv: float) -> list[dict]:
+        def _make_events(n_events: int, lam_npv: float, *, with_intpu: bool = False) -> list[dict]:
             evs = []
             for idx in range(n_events):
                 npv = int(rng.poisson(lam_npv)) + 1
                 phi_m1 = float(rng.uniform(-math.pi, math.pi))
                 pt1_mu = float(rng.uniform(35.0, 55.0))
                 pt2_mu = float(rng.uniform(30.0, 48.0))
+                eta1 = float(rng.uniform(-1.5, 1.5))
+                eta2 = float(rng.uniform(-1.5, 1.5))
                 # Ensure some cz10 (pT^Z < 10 GeV) events and some higher pT^Z events
                 dphi_mu = math.pi - (0.05 if idx % 2 == 0 else 0.6)
-                mu1 = {"pt": pt1_mu, "eta": 0.3, "y": 0.3, "phi": phi_m1, "m": 0.105, "q": 1, "w": 1.0}
-                mu2 = {"pt": pt2_mu, "eta": -0.3, "y": -0.3, "phi": phi_m1 + dphi_mu, "m": 0.105, "q": -1, "w": 0.98}
+                mu1 = {"pt": pt1_mu, "eta": eta1, "y": eta1, "phi": phi_m1, "m": 0.10566, "q": 1, "w": 1.0}
+                mu2 = {"pt": pt2_mu, "eta": eta2, "y": eta2, "phi": phi_m1 + dphi_mu, "m": 0.10566, "q": -1, "w": 0.98}
                 jets = []
                 if idx % 3 == 0:
                     pj1 = float(rng.uniform(-math.pi, math.pi))
@@ -517,13 +543,15 @@ class TestDataDas(unittest.TestCase):
                         {"pt": float(rng.uniform(22.0, 45.0)), "eta": 0.5, "y": 0.5, "phi": pj1, "m": 4.0, "emf": 0.4},
                         {"pt": float(rng.uniform(21.0, 35.0)), "eta": -0.5, "y": -0.5, "phi": pj1 + math.pi - 0.15, "m": 4.0, "emf": 0.5},
                     ]
-                evs.append({"weight": 1.0, "npv": npv, "muons": [mu1, mu2], "jets": jets})
+                evs.append({"weight": 1.0, "npv": npv, "intpu": 3.0 if with_intpu else None, "muons": [mu1, mu2], "jets": jets})
             return evs
 
-        data_acc = accumulate_zjets_events(_make_events(120, 2.5))
-        mc_acc = accumulate_zjets_events(_make_events(200, 5.0))
+        data_acc = accumulate_zjets_events(_make_events(120, 2.5, with_intpu=False))
+        mc_acc = accumulate_zjets_events(_make_events(200, 5.0, with_intpu=True))
+        yz_w, _ = project_hist(data_acc, "y_z", None)
+        self.assertGreaterEqual(int(np.sum(yz_w > 0)), 2)
+
         w_pu = compute_npv_weights(data_acc, mc_acc)
-        # Verify PU-reweighted MC mean N_PV matches Data mean N_PV
         d_w, _ = project_hist(data_acc, "npv", None)
         m_w, _ = project_hist(mc_acc, "npv", w_pu)
         self.assertGreater(float(np.sum(d_w)), 0.0)
@@ -531,9 +559,12 @@ class TestDataDas(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             tpath = Path(tmp)
-            summary = generate_all_kinematic_control_plots(data_acc, mc_acc, tpath)
+            summary = generate_all_kinematic_control_plots(data_acc, mc_acc, tpath, pu_reweight_npv=False)
+            self.assertAlmostEqual(summary["mc_raw"]["mean_intpu"], 3.0, places=5)
             self.assertAlmostEqual(summary["data"]["mean_npv"], summary["mc_pu_rew"]["mean_npv"], places=5)
             self.assertTrue(math.isfinite(summary["data"]["r_eq2_cz10"]))
+            summary_pu = generate_all_kinematic_control_plots(data_acc, mc_acc, tpath / "pu", pu_reweight_npv=True)
+            self.assertTrue(math.isfinite(summary_pu["mc_pu_rew"]["mean_npv"]))
             for fn in (
                 "zjets_control_z_and_pu.png",
                 "zjets_control_muons.png",
