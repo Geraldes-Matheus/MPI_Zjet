@@ -22,7 +22,7 @@ while [[ $# -gt 0 ]]; do
     --das-base) DAS_BASE="$2"; shift 2 ;;
     --out-lfn) OUT_LFN="$2"; shift 2 ;;
     -h|--help)
-      echo "Usage: $0 [--target data|mc|all] [--mode pilot|dryrun|submit] [--work-dir DIR] [--das-base DIR] [--out-lfn LFN]"
+      echo "Usage: $0 [--target data|zerobias|mc|all] [--mode pilot|dryrun|submit] [--work-dir DIR] [--das-base DIR] [--out-lfn LFN]"
       exit 0 ;;
     *) echo "Unknown argument: $1" >&2; exit 2 ;;
   esac
@@ -86,6 +86,12 @@ if [[ "${TARGET}" == "data" || "${TARGET}" == "all" ]]; then
   DATA_JSON="${WORK_DIR}/${SUB_DATA}/Data_Run2017H_LowPU.json"
   render_json "${CFG_DIR}/data_run2017h_lowpu.json.tmpl" "${DATA_JSON}" "${IS_PILOT}"
   run_mkntuples "el8" "${SUB_DATA}" "${DATA_JSON}" "${MK_FLAG}"
+fi
+
+if [[ "${TARGET}" == "zerobias" || "${TARGET}" == "all" ]]; then
+  ZB_JSON="${WORK_DIR}/${SUB_DATA}/ZeroBias_Run2017H_LowPU.json"
+  render_json "${CFG_DIR}/zerobias_run2017h_lowpu.json.tmpl" "${ZB_JSON}" "${IS_PILOT}"
+  run_mkntuples "el8" "${SUB_DATA}" "${ZB_JSON}" "${MK_FLAG}"
 fi
 
 if [[ "${TARGET}" == "mc" || "${TARGET}" == "all" ]]; then

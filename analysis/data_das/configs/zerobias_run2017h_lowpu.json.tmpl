@@ -1,0 +1,19 @@
+{
+    "name": "DPS_ZeroBias_Run2017H_LowPU",
+    "flags": {
+        "R": 4,
+        "labels": ["AK", "CHS"],
+        "options": ["triggers", "jets", "muons"]
+    },
+    "crab": {
+        "storageSite": "T2_CH_CERN",
+        "outLFNDirBase": "${CRAB_OUT_LFN_BASE}"
+    },
+    "luminosity": {
+        "mask": "/afs/cern.ch/cms/CAF/CMSCOMM/COMM_DQM/certification/Collisions17/13TeV/Final/Cert_306896-307082_13TeV_PromptReco_Collisions17_JSON_LowPU.txt",
+        "pileup": "/afs/cern.ch/cms/CAF/CMSCOMM/COMM_DQM/certification/Collisions17/13TeV/PileUp/pileup_latest.txt"
+    },
+    "datasets": {
+        "/ZeroBias/Run2017H-09Aug2019_UL2017_LowPU-v1/MINIAOD": {"splitting": "Automatic"}
+    }
+}

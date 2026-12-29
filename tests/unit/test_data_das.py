@@ -29,11 +29,26 @@ from analysis.data_das.src.das_to_onoff_npz import (
 )
 
 
+from analysis.data_das.src.plot_dijet_trigger_control import (
+    PT1_EDGES,
+    accumulate_dijet_events,
+    fit_power_law_plateau,
+    plot_dijet_kinematics_control,
+    plot_dps_vars_turnon_bias,
+    plot_pt1_spectrum_and_zerobias_need,
+    plot_trigger_turnon_curves,
+)
+
+
 class TestDataDas(unittest.TestCase):
     def test_crab_templates_valid_json_and_no_hardcoded_user_paths(self):
         cfg_dir = REPO_ROOT / "analysis" / "data_das" / "configs"
         bad_pat = re.compile(r"/afs/cern\.ch/user/m/mgeralde|/eos/cms/store/group/phys_smp/ec/mgeralde")
-        for name in ("data_run2017h_lowpu.json.tmpl", "mc_dyjets_minnlo_ul17_lowpu.json.tmpl"):
+        for name in (
+            "data_run2017h_lowpu.json.tmpl",
+            "zerobias_run2017h_lowpu.json.tmpl",
+            "mc_dyjets_minnlo_ul17_lowpu.json.tmpl",
+        ):
             raw = (cfg_dir / name).read_text(encoding="utf-8")
             self.assertIsNone(bad_pat.search(raw), f"Hardcoded personal path in {name}")
             rendered = json.loads(raw.replace("${CRAB_OUT_LFN_BASE}", "/store/group/phys_smp/ec/test/das"))
@@ -426,6 +441,54 @@ class TestDataDas(unittest.TestCase):
                 sigma_sel_mb = 10 * 1000.0 * PB_TO_MB
                 p_acc = mstats["accepted"] / mstats["attempted"]
                 self.assertAlmostEqual(t_meas, sigma_sel_mb * p_acc, delta=sigma_sel_mb * 0.05)
+
+    def test_plot_dijet_trigger_control_synthetic(self):
+        rng = np.random.default_rng(123)
+        low_evs, high_evs = [], []
+        # Generate synthetic power-law spectrum dsigma/dpT ~ pT^-5 with 10x efficiency drop < 43 GeV
+        for pt1 in np.linspace(21.0, 132.0, 300):
+            w = 1e9 * (pt1 ** -5.0) * (0.1 if pt1 < 43.0 else 1.0)
+            phi1 = float(rng.uniform(-math.pi, math.pi))
+            low_evs.append({
+                "weight": w,
+                "jets": [
+                    {"pt": float(pt1), "eta": 0.4, "phi": phi1},
+                    {"pt": float(max(20.5, pt1 * 0.85)), "eta": -0.4, "phi": phi1 + math.pi - 0.1},
+                ],
+            })
+        for pt1 in np.linspace(134.0, 350.0, 200):
+            w = 1e9 * (pt1 ** -5.0)
+            phi1 = float(rng.uniform(-math.pi, math.pi))
+            high_evs.append({
+                "weight": w,
+                "jets": [
+                    {"pt": float(pt1), "eta": 0.3, "phi": phi1},
+                    {"pt": float(pt1 * 0.85), "eta": -0.3, "phi": phi1 + math.pi - 0.05},
+                ],
+            })
+
+        low_acc = accumulate_dijet_events(low_evs)
+        high_acc = accumulate_dijet_events(high_evs)
+        with tempfile.TemporaryDirectory() as tmp:
+            tpath = Path(tmp)
+            res = plot_pt1_spectrum_and_zerobias_need(low_acc, high_acc, tpath / "pt1.png")
+            self.assertGreater(res["power_law"]["n"], 3.5)
+            self.assertLess(res["obs_over_extrap_below43"], 0.25)
+            plot_dijet_kinematics_control(low_acc, high_acc, tpath / "kin.png")
+            plot_dps_vars_turnon_bias(low_acc, high_acc, tpath / "bias.png")
+            fake_curves = {
+                "emulation/HLT15": {
+                    "0.0-0.5": {
+                        "x": np.array([20.0, 30.0, 43.0, 80.0]),
+                        "y": np.array([0.05, 0.40, 0.99, 1.0]),
+                        "yerr_lo": np.zeros(4),
+                        "yerr_hi": np.zeros(4),
+                    }
+                }
+            }
+            plot_trigger_turnon_curves(fake_curves, {15: {"0.0-0.5": 43.0}}, tpath / "turnon.png")
+            for fn in ("pt1.png", "kin.png", "bias.png", "turnon.png"):
+                self.assertTrue((tpath / fn).exists(), f"Missing {fn}")
 
 
 if __name__ == "__main__":
