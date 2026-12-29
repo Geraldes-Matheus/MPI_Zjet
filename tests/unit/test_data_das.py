@@ -455,8 +455,9 @@ class TestDataDas(unittest.TestCase):
         rng = np.random.default_rng(123)
         low_evs, high_evs = [], []
         # Generate synthetic power-law spectrum dsigma/dpT ~ pT^-5 with 10x efficiency drop < 43 GeV
+        dpt_low = (132.0 - 21.0) / 299.0
         for pt1 in np.linspace(21.0, 132.0, 300):
-            w = 1e9 * (pt1 ** -5.0) * (0.1 if pt1 < 43.0 else 1.0)
+            w = 1e9 * (pt1 ** -5.0) * dpt_low * (0.1 if pt1 < 43.0 else 1.0)
             phi1 = float(rng.uniform(-math.pi, math.pi))
             low_evs.append({
                 "weight": w,
@@ -465,8 +466,9 @@ class TestDataDas(unittest.TestCase):
                     {"pt": float(max(20.5, pt1 * 0.85)), "eta": -0.4, "phi": phi1 + math.pi - 0.1},
                 ],
             })
+        dpt_high = (350.0 - 134.0) / 199.0
         for pt1 in np.linspace(134.0, 350.0, 200):
-            w = 1e9 * (pt1 ** -5.0)
+            w = 1e9 * (pt1 ** -5.0) * dpt_high
             phi1 = float(rng.uniform(-math.pi, math.pi))
             high_evs.append({
                 "weight": w,
@@ -478,15 +480,13 @@ class TestDataDas(unittest.TestCase):
 
         low_acc = accumulate_dijet_events(low_evs)
         high_acc = accumulate_dijet_events(high_evs)
-        # Synthetic unweighted ZeroBias following pT^-5 over [20.5, 83.0] GeV
+        # Synthetic ZeroBias following pT^-5 over [20.5, 83.5] GeV with 1e-3 relative scale
         zb_evs = []
-        zb_pts = np.linspace(20.5, 83.0, 200)
-        zb_probs = zb_pts ** -5.0
-        zb_probs /= zb_probs.sum()
-        for pt1 in rng.choice(zb_pts, size=1500, p=zb_probs):
+        dpt_zb = (83.5 - 20.5) / 119.0
+        for pt1 in np.linspace(20.5, 83.5, 120):
             phi1 = float(rng.uniform(-math.pi, math.pi))
             zb_evs.append({
-                "weight": 1.0,
+                "weight": 1e6 * (pt1 ** -5.0) * dpt_zb,
                 "jets": [
                     {"pt": float(pt1), "eta": 0.4, "phi": phi1},
                     {"pt": float(max(20.5, pt1 * 0.85)), "eta": -0.4, "phi": phi1 + math.pi - 0.1},
@@ -502,7 +502,8 @@ class TestDataDas(unittest.TestCase):
             self.assertGreater(res["power_law"]["n"], 3.5)
             self.assertLess(res["obs_over_extrap_below43"], 0.25)
             res3 = plot_pt1_spectrum_3tier(stitch["scaled_zb_acc"], low_acc, high_acc, tpath / "pt1_3tier.png")
-            self.assertGreater(res3["obs_over_extrap_below43"], 0.5)
+            self.assertGreater(res3["obs_over_extrap_below43"], 0.7)
+            self.assertLess(res3["obs_over_extrap_below43"], 1.3)
             plot_dijet_kinematics_control(low_acc, high_acc, tpath / "kin.png")
             plot_dps_vars_turnon_bias(low_acc, high_acc, tpath / "bias.png")
             plot_dps_vars_zb_vs_plateau(stitch["scaled_zb_acc"], low_acc, high_acc, tpath / "zb_vs_plat.png")
@@ -523,15 +524,16 @@ class TestDataDas(unittest.TestCase):
     def test_plot_zjets_kinematic_control_synthetic(self):
         rng = np.random.default_rng(42)
 
-        def _make_events(n_events: int, lam_npv: float, *, with_intpu: bool = False) -> list[dict]:
+        def _make_events(n_events: int, npv_probs: list[float], *, with_intpu: bool = False) -> list[dict]:
             evs = []
+            npv_choices = np.array([1, 2, 3, 4, 5, 6], dtype=int)
             for idx in range(n_events):
-                npv = int(rng.poisson(lam_npv)) + 1
+                npv = int(rng.choice(npv_choices, p=npv_probs))
                 phi_m1 = float(rng.uniform(-math.pi, math.pi))
                 pt1_mu = float(rng.uniform(35.0, 55.0))
                 pt2_mu = float(rng.uniform(30.0, 48.0))
-                eta1 = float(rng.uniform(-1.5, 1.5))
-                eta2 = float(rng.uniform(-1.5, 1.5))
+                eta1 = float(rng.uniform(-0.8, 0.8))
+                eta2 = float(rng.uniform(-0.8, 0.8))
                 # Ensure some cz10 (pT^Z < 10 GeV) events and some higher pT^Z events
                 dphi_mu = math.pi - (0.05 if idx % 2 == 0 else 0.6)
                 mu1 = {"pt": pt1_mu, "eta": eta1, "y": eta1, "phi": phi_m1, "m": 0.10566, "q": 1, "w": 1.0}
@@ -546,8 +548,8 @@ class TestDataDas(unittest.TestCase):
                 evs.append({"weight": 1.0, "npv": npv, "intpu": 3.0 if with_intpu else None, "muons": [mu1, mu2], "jets": jets})
             return evs
 
-        data_acc = accumulate_zjets_events(_make_events(120, 2.5, with_intpu=False))
-        mc_acc = accumulate_zjets_events(_make_events(200, 5.0, with_intpu=True))
+        data_acc = accumulate_zjets_events(_make_events(180, [0.25, 0.30, 0.20, 0.12, 0.08, 0.05], with_intpu=False))
+        mc_acc = accumulate_zjets_events(_make_events(400, [0.06, 0.10, 0.14, 0.20, 0.25, 0.25], with_intpu=True))
         yz_w, _ = project_hist(data_acc, "y_z", None)
         self.assertGreaterEqual(int(np.sum(yz_w > 0)), 2)
 
