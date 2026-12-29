@@ -67,10 +67,11 @@ def select_dimuon(
     m_min: float = 60.0,
     m_max: float = 120.0,
 ) -> dict[str, Any] | None:
-    """Selects opposite-sign dimuon from leading-pT muons passing pT, |y| and mass cuts."""
-    if len(muons) < 2:
+    """Selects opposite-sign dimuon from leading-pT passing muons (w > 0) passing pT, |y| and mass cuts."""
+    passing = [m for m in muons if float(m.get("w", 1.0)) > 0.0]
+    if len(passing) < 2:
         return None
-    ordered = sorted(muons, key=lambda m: m["pt"], reverse=True)
+    ordered = sorted(passing, key=lambda m: m["pt"], reverse=True)
     mu1, mu2 = ordered[0], ordered[1]
     if mu1["q"] * mu2["q"] >= 0:
         return None
@@ -92,6 +93,7 @@ def select_dimuon(
     if not (m_min <= m_ll <= m_max):
         return None
     ptz = math.hypot(px, py)
+    mu_sf = float(mu1.get("w", 1.0)) * float(mu2.get("w", 1.0))
     return {
         "ptz": ptz,
         "px": px,
@@ -99,6 +101,7 @@ def select_dimuon(
         "m_ll": m_ll,
         "mu1": mu1,
         "mu2": mu2,
+        "mu_sf": mu_sf,
     }
 
 
@@ -197,7 +200,7 @@ def fill_onoff_from_events(
         z_info = select_dimuon(ev.get("muons", []))
         if z_info is None:
             continue
-        w = float(ev.get("weight", 1.0))
+        w = float(ev.get("weight", 1.0)) * float(z_info.get("mu_sf", 1.0))
         if not math.isfinite(w) or abs(w) > 1e7:
             continue
 
@@ -247,6 +250,7 @@ def run_quantitative_data_mixing(
     match_run: bool = True,
     seed: int = 42,
     weight_in_pb: bool = True,
+    only_npv1: bool = False,
 ) -> dict[str, Any]:
     """
     Performs K-fold unbiased Event Mixing between Z+0j and dijet events, partitioned
@@ -265,10 +269,12 @@ def run_quantitative_data_mixing(
     # Filter Z+0j events
     valid_z0 = []
     for ev in z0_events:
+        if only_npv1 and int(ev.get("npv", 1)) != 1:
+            continue
         z_info = select_dimuon(ev.get("muons", []))
         if z_info is None:
             continue
-        w_z = float(ev.get("weight", 1.0))
+        w_z = float(ev.get("weight", 1.0)) * float(z_info.get("mu_sf", 1.0))
         if not math.isfinite(w_z) or w_z <= 0.0:
             continue
         _, sel_j = clean_and_select_jets(
@@ -287,6 +293,8 @@ def run_quantitative_data_mixing(
     unit_scale = PB_TO_MB if weight_in_pb else 1.0
     valid_dj = []
     for ev in dijet_events:
+        if only_npv1 and int(ev.get("npv", 1)) != 1:
+            continue
         w_dj = float(ev.get("weight", 1.0)) * unit_scale
         if not math.isfinite(w_dj) or w_dj <= 0.0:
             continue
@@ -441,17 +449,22 @@ def read_das_root_files(
         w = float(ch.recEvent.Weight())
         if is_mc and hasattr(ch, "genEvent"):
             w *= float(ch.genEvent.Weight())
-        mus = [
-            {
-                "pt": float(m.CorrPt()),
-                "eta": float(m.p4.Eta()),
-                "y": float(m.p4.Rapidity()),
-                "phi": float(m.p4.Phi()),
-                "m": float(m.p4.M()),
-                "q": int(m.Q),
-            }
-            for m in ch.recMuons
-        ]
+        mus = []
+        for m in ch.recMuons:
+            m_w = float(m.Weight())
+            if m_w <= 0.0:
+                continue
+            mus.append(
+                {
+                    "pt": float(m.CorrPt()),
+                    "eta": float(m.p4.Eta()),
+                    "y": float(m.p4.Rapidity()),
+                    "phi": float(m.p4.Phi()),
+                    "m": float(m.p4.M()),
+                    "q": int(m.Q),
+                    "w": m_w,
+                }
+            )
         jets = [
             {
                 "pt": float(j.CorrPt()),
@@ -606,7 +619,7 @@ def main(argv=None):
         z_evs = list(read_das_root_files(z_files, is_mc=False, max_events=args.max_events))
         d_evs = list(read_das_root_files(d_files, is_mc=False, max_events=args.max_events))
         stats = run_quantitative_data_mixing(
-            z_evs, d_evs, args.out, k_reuse=args.k_reuse, n_blocks=args.n_blocks
+            z_evs, d_evs, args.out, k_reuse=args.k_reuse, n_blocks=args.n_blocks, only_npv1=args.only_npv1
         )
         print(json.dumps(stats))
     elif args.mode == "control_plots":

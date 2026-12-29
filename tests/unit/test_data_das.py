@@ -350,6 +350,83 @@ class TestDataDas(unittest.TestCase):
             # Z+0j has no jets so on/off have 0 eq2 entries; verify no crash and clean return
             self.assertIsInstance(plots, list)
 
+    def test_muon_weight_selection_sf_and_npv1_filter(self):
+        # First muon fails TightID/TightRelIso (w=0.0) and must be ignored
+        mus_with_fail = [
+            {"pt": 60.0, "eta": 0.0, "phi": 1.0, "m": 0.10566, "q": 1, "w": 0.0},
+            {"pt": 46.0, "eta": 0.1, "phi": 0.0, "m": 0.10566, "q": 1, "w": 0.98},
+            {"pt": 45.0, "eta": -0.1, "phi": math.pi, "m": 0.10566, "q": -1, "w": 0.95},
+        ]
+        z = select_dimuon(mus_with_fail)
+        self.assertIsNotNone(z)
+        self.assertAlmostEqual(z["mu1"]["pt"], 46.0)
+        self.assertAlmostEqual(z["mu2"]["pt"], 45.0)
+        self.assertAlmostEqual(z["mu_sf"], 0.98 * 0.95, places=6)
+
+        # Fewer than 2 passing muons -> None
+        mus_one_pass = [
+            {"pt": 60.0, "eta": 0.0, "phi": 1.0, "m": 0.10566, "q": 1, "w": 0.0},
+            {"pt": 46.0, "eta": 0.1, "phi": 0.0, "m": 0.10566, "q": 1, "w": 1.0},
+            {"pt": 45.0, "eta": -0.1, "phi": math.pi, "m": 0.10566, "q": -1, "w": 0.0},
+        ]
+        self.assertIsNone(select_dimuon(mus_one_pass))
+
+        evs = [
+            {"weight": 2.0, "npv": 1, "muons": mus_with_fail, "jets": []},
+            {"weight": 2.0, "npv": 3, "muons": mus_with_fail, "jets": []},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            tpath = Path(tmp)
+            p_npv1 = tpath / "partial_npv1.npz"
+            stats = fill_onoff_from_events(evs, p_npv1, label="mc", only_npv1=True)
+            self.assertEqual(stats["n_z_kept"], 1)
+            with np.load(p_npv1) as zf:
+                self.assertAlmostEqual(float(np.sum(zf["mc__nz_incl"][:, 0])), 2.0 * 0.98 * 0.95, places=6)
+
+            z0_mix = [
+                {"weight": 1.0, "run": 1, "npv": 1, "muons": mus_with_fail, "jets": []},
+                {"weight": 1.0, "run": 1, "npv": 2, "muons": mus_with_fail, "jets": []},
+            ] * 10
+            dj_mix = [
+                {
+                    "weight": 1000.0,
+                    "run": 1,
+                    "npv": 1,
+                    "jets": [{"pt": 30.0, "eta": 0.8, "phi": 0.7}, {"pt": 28.0, "eta": -0.8, "phi": 2.3}],
+                },
+                {
+                    "weight": 1000.0,
+                    "run": 1,
+                    "npv": 2,
+                    "jets": [{"pt": 30.0, "eta": 0.8, "phi": 0.7}, {"pt": 28.0, "eta": -0.8, "phi": 2.3}],
+                },
+            ] * 10
+            mix_dir = tpath / "mix"
+            mstats = run_quantitative_data_mixing(
+                z0_mix, dj_mix, mix_dir, k_reuse=5, n_blocks=2, only_npv1=True, seed=3
+            )
+            self.assertEqual(mstats["n_z0"], 10)
+            self.assertEqual(mstats["n_dijet"], 10)
+            merged = tpath / "merged_npv1.npz"
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(REPO_ROOT / "analysis" / "dps_template_fit" / "src" / "ana_onoffmix_merge_v2.py"),
+                    str(mix_dir),
+                    str(merged),
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            with np.load(merged) as zm:
+                expected_nz0 = 10.0 * 0.98 * 0.95
+                self.assertAlmostEqual(float(np.sum(zm["mix__nz0_incl"])), expected_nz0, places=5)
+                t_meas = float(np.sum(zm["mix__h_dptrel_eq2_incl"][:, 0, 1:-1])) / float(np.sum(zm["mix__nz0_incl"]))
+                sigma_sel_mb = 10 * 1000.0 * PB_TO_MB
+                p_acc = mstats["accepted"] / mstats["attempted"]
+                self.assertAlmostEqual(t_meas, sigma_sel_mb * p_acc, delta=sigma_sel_mb * 0.05)
+
 
 if __name__ == "__main__":
     unittest.main()
