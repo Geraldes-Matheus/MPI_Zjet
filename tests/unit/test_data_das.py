@@ -38,6 +38,12 @@ from analysis.data_das.src.plot_dijet_trigger_control import (
     plot_pt1_spectrum_and_zerobias_need,
     plot_trigger_turnon_curves,
 )
+from analysis.data_das.src.plot_zjets_kinematic_control import (
+    accumulate_zjets_events,
+    compute_npv_weights,
+    generate_all_kinematic_control_plots,
+    project_hist,
+)
 
 
 class TestDataDas(unittest.TestCase):
@@ -488,6 +494,54 @@ class TestDataDas(unittest.TestCase):
             }
             plot_trigger_turnon_curves(fake_curves, {15: {"0.0-0.5": 43.0}}, tpath / "turnon.png")
             for fn in ("pt1.png", "kin.png", "bias.png", "turnon.png"):
+                self.assertTrue((tpath / fn).exists(), f"Missing {fn}")
+
+    def test_plot_zjets_kinematic_control_synthetic(self):
+        rng = np.random.default_rng(42)
+
+        def _make_events(n_events: int, lam_npv: float) -> list[dict]:
+            evs = []
+            for idx in range(n_events):
+                npv = int(rng.poisson(lam_npv)) + 1
+                phi_m1 = float(rng.uniform(-math.pi, math.pi))
+                pt1_mu = float(rng.uniform(35.0, 55.0))
+                pt2_mu = float(rng.uniform(30.0, 48.0))
+                # Ensure some cz10 (pT^Z < 10 GeV) events and some higher pT^Z events
+                dphi_mu = math.pi - (0.05 if idx % 2 == 0 else 0.6)
+                mu1 = {"pt": pt1_mu, "eta": 0.3, "y": 0.3, "phi": phi_m1, "m": 0.105, "q": 1, "w": 1.0}
+                mu2 = {"pt": pt2_mu, "eta": -0.3, "y": -0.3, "phi": phi_m1 + dphi_mu, "m": 0.105, "q": -1, "w": 0.98}
+                jets = []
+                if idx % 3 == 0:
+                    pj1 = float(rng.uniform(-math.pi, math.pi))
+                    jets = [
+                        {"pt": float(rng.uniform(22.0, 45.0)), "eta": 0.5, "y": 0.5, "phi": pj1, "m": 4.0, "emf": 0.4},
+                        {"pt": float(rng.uniform(21.0, 35.0)), "eta": -0.5, "y": -0.5, "phi": pj1 + math.pi - 0.15, "m": 4.0, "emf": 0.5},
+                    ]
+                evs.append({"weight": 1.0, "npv": npv, "muons": [mu1, mu2], "jets": jets})
+            return evs
+
+        data_acc = accumulate_zjets_events(_make_events(120, 2.5))
+        mc_acc = accumulate_zjets_events(_make_events(200, 5.0))
+        w_pu = compute_npv_weights(data_acc, mc_acc)
+        # Verify PU-reweighted MC mean N_PV matches Data mean N_PV
+        d_w, _ = project_hist(data_acc, "npv", None)
+        m_w, _ = project_hist(mc_acc, "npv", w_pu)
+        self.assertGreater(float(np.sum(d_w)), 0.0)
+        self.assertGreater(float(np.sum(m_w)), 0.0)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tpath = Path(tmp)
+            summary = generate_all_kinematic_control_plots(data_acc, mc_acc, tpath)
+            self.assertAlmostEqual(summary["data"]["mean_npv"], summary["mc_pu_rew"]["mean_npv"], places=5)
+            self.assertTrue(math.isfinite(summary["data"]["r_eq2_cz10"]))
+            for fn in (
+                "zjets_control_z_and_pu.png",
+                "zjets_control_muons.png",
+                "zjets_control_jets_incl.png",
+                "zjets_control_jets_cz10.png",
+                "zjets_control_cz10_dps_purew.png",
+                "zjets_kinematic_control_summary.json",
+            ):
                 self.assertTrue((tpath / fn).exists(), f"Missing {fn}")
 
 
