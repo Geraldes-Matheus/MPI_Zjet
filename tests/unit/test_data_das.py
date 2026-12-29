@@ -49,6 +49,7 @@ from analysis.data_das.src.plot_zjets_kinematic_control import (
 )
 from analysis.data_das.src.run_3tier_data_mixing import (
     build_3tier_donor_pool,
+    main as run_3tier_main,
     plot_data_mix_mc_comparison,
     run_importance_sampled_mixing,
     stitch_zb_weight_from_donors,
@@ -654,6 +655,11 @@ class TestDataDas(unittest.TestCase):
 
             plots = plot_data_mix_mc_comparison(merged, tpath / "plots", cuts=("incl", "cz10"))
             self.assertTrue(any(p.endswith("data_vs_dpsmix_dptrel_eq2_cz10.png") for p in plots))
+            self.assertTrue(any(p.endswith("data_vs_dpsmix_dptrel_eq2_cz10_log_dnn.png") for p in plots))
+
+            rc = run_3tier_main(["--replot-only", str(merged), "--out-dir", str(tpath / "replot"), "--sel", "both"])
+            self.assertEqual(rc, 0)
+            self.assertTrue((tpath / "replot" / "data_vs_dpsmix_dptrel_ge2_cz10_log_dnn.png").exists())
 
 
 if __name__ == "__main__":

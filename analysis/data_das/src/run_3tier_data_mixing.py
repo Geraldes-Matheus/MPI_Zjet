@@ -254,6 +254,8 @@ def plot_data_mix_mc_comparison(
     *,
     sel: str = "eq2",
     cuts: tuple[str, ...] = ("incl", "cz20", "cz10", "cz5"),
+    rebin_low_stat: bool = False,
+    also_log_dnn: bool = True,
 ) -> list[str]:
     """Generates CMS Work in Progress overlay plots: Data vs 3-tier DPS Mix vs MC."""
     import matplotlib  # noqa: PLC0415
@@ -279,7 +281,7 @@ def plot_data_mix_mc_comparison(
     with np.load(merged_npz) as z:
         has_mc = f"off__h_dptrel_{sel}_incl" in z.files
         for cut in cuts:
-            rebin2 = cut in ("cz10", "cz5")
+            rebin2 = bool(rebin_low_stat and cut in ("cz10", "cz5"))
             for obs in OBS:
                 kd = f"on__h_{obs}_{sel}_{cut}"
                 kx = f"mix__h_{obs}_{sel}_{cut}"
@@ -317,6 +319,8 @@ def plot_data_mix_mc_comparison(
                 ax.step(edges, np.r_[x_pdf, x_pdf[-1]], where="post", color="#9467bd", lw=2.1, label="Data DPS Mix (3-tier)")
 
                 m_pdf = None
+                mw = None
+                mtot = 0.0
                 if has_mc and km in z.files:
                     mw, _, _ = _rebin_if_needed(
                         np.sum(z[km][:, 0, 1:-1], axis=0),
@@ -356,6 +360,51 @@ def plot_data_mix_mc_comparison(
                 fig.savefig(fp, dpi=150, bbox_inches="tight")
                 plt.close(fig)
                 created.append(str(fp))
+
+                if also_log_dnn and cut == "cz10" and obs == "dptrel":
+                    d_f = dw / dtot
+                    d_fe = np.sqrt(np.maximum(dw2, 0.0)) / dtot
+                    x_f = xw / xtot
+                    m_f = (mw / mtot) if (mw is not None and mtot > 0.0) else None
+
+                    fig_l, (ax_l, rax_l) = plt.subplots(
+                        2, 1, figsize=(7.2, 6.2), sharex=True, gridspec_kw={"height_ratios": [3, 1], "hspace": 0.06}
+                    )
+                    ax_l.step(edges, np.r_[x_f, x_f[-1]], where="post", color="#9467bd", lw=2.1, label="Data DPS Mix (3-tier)")
+                    if m_f is not None:
+                        ax_l.step(edges, np.r_[m_f, m_f[-1]], where="post", color="#1f77b4", ls="--", lw=1.7, label="MC FullSim (UL17 CP5)")
+                    ax_l.errorbar(centers, d_f, yerr=d_fe, fmt="o", color="black", ms=4.2, lw=1.2, label="Data Run 2017H", zorder=5)
+
+                    pos_l = np.concatenate([d_f[d_f > 0], x_f[x_f > 0], m_f[m_f > 0] if m_f is not None else np.array([])])
+                    ymin_l = max(1e-3, float(np.min(pos_l)) * 0.5) if pos_l.size > 0 else 1e-3
+                    ymax_l = float(np.max(pos_l)) * 2.5 if pos_l.size > 0 else 1.0
+                    ax_l.set_yscale("log")
+                    ax_l.set_ylim(ymin_l, ymax_l)
+                    ax_l.set_ylabel(r"$\mathrm{d}N / N$", fontsize=11)
+                    ax_l.legend(frameon=False, loc="lower left", fontsize=9.2)
+                    ax_l.text(0.0, 1.02, r"$\mathbf{CMS}\ \mathit{Work\ in\ Progress}$", transform=ax_l.transAxes, fontsize=11.5)
+                    ax_l.text(1.0, 1.02, r"219 pb$^{-1}$ (13 TeV)", transform=ax_l.transAxes, ha="right", fontsize=10.5)
+                    ax_l.text(
+                        0.96, 0.92,
+                        f"{cut_txt.get(cut, cut)}\n" + (r"$N_{\mathrm{jet}} = 2$" if sel == "eq2" else r"$N_{\mathrm{jet}} \geq 2$"),
+                        transform=ax_l.transAxes, ha="right", va="top", fontsize=9.5,
+                    )
+
+                    rax_l.axhline(1.0, color="gray", ls="--", lw=1.0)
+                    if m_f is not None:
+                        rm_l = np.divide(d_f, m_f, out=np.full_like(d_f, np.nan), where=(m_f > 0))
+                        rax_l.plot(centers, rm_l, "o", ms=3.4, mfc="none", mec="#1f77b4", alpha=0.85, label="Data/MC")
+                    rx_l = np.divide(d_f, x_f, out=np.full_like(d_f, np.nan), where=(x_f > 0))
+                    rx_le = np.divide(d_fe, x_f, out=np.full_like(d_fe, np.nan), where=(x_f > 0))
+                    rax_l.errorbar(centers, rx_l, yerr=rx_le, fmt="o", color="#9467bd", ms=3.8, lw=1.0, label="Data/Mix")
+                    rax_l.set_ylim(0.2, 2.0)
+                    rax_l.set_ylabel("Data / Model", fontsize=9.8)
+                    rax_l.set_xlabel(obs_xlabel.get(obs, obs), fontsize=11)
+
+                    fp_l = out / f"data_vs_dpsmix_{obs}_{sel}_{cut}_log_dnn.png"
+                    fig_l.savefig(fp_l, dpi=150, bbox_inches="tight")
+                    plt.close(fig_l)
+                    created.append(str(fp_l))
     return created
 
 
@@ -466,12 +515,15 @@ def _extract_dijet_file_worker(
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Run parallel 3-tier Real-Data Event Mixing and export onoff_common .npz.")
-    ap.add_argument("--data-z-dir", required=True, help="Directory with Data Z ROOT files (D7_z_all)")
-    ap.add_argument("--zb-dir", required=True, help="Directory with ZeroBias dijet ROOT files (J_zb_clean)")
-    ap.add_argument("--low-dir", required=True, help="Directory with LowEGJet dijet ROOT files (J_low_clean)")
-    ap.add_argument("--high-dir", required=True, help="Directory with HighEGJet dijet ROOT files (J_high_clean)")
+    ap.add_argument("--data-z-dir", default=None, help="Directory with Data Z ROOT files (D7_z_all)")
+    ap.add_argument("--zb-dir", default=None, help="Directory with ZeroBias dijet ROOT files (J_zb_clean)")
+    ap.add_argument("--low-dir", default=None, help="Directory with LowEGJet dijet ROOT files (J_low_clean)")
+    ap.add_argument("--high-dir", default=None, help="Directory with HighEGJet dijet ROOT files (J_high_clean)")
     ap.add_argument("--mc-z-dir", default=None, help="Optional directory with MC Z ROOT files (M6_jer)")
     ap.add_argument("--out-dir", required=True, help="Output directory for partials, merged .npz, and plots")
+    ap.add_argument("--replot-only", default=None, help="Skip mixing and regenerate plots directly from merged .npz")
+    ap.add_argument("--sel", choices=["eq2", "ge2", "both"], default="eq2", help="Jet multiplicity selection for plots")
+    ap.add_argument("--rebin-low-stat", action="store_true", help="Rebin cz10/cz5 from 10 to 5 bins in plots")
     ap.add_argument("--k-reuse", type=int, default=20)
     ap.add_argument("--n-blocks", type=int, default=20)
     ap.add_argument("--workers", type=int, default=8)
@@ -480,6 +532,21 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--only-npv1", action="store_true")
     ap.add_argument("--seed", type=int, default=42)
     args = ap.parse_args(argv)
+
+    sels = ("eq2", "ge2") if args.sel == "both" else (args.sel,)
+    if args.replot_only:
+        created: list[str] = []
+        for s in sels:
+            created.extend(
+                plot_data_mix_mc_comparison(
+                    args.replot_only, args.out_dir, sel=s, rebin_low_stat=args.rebin_low_stat
+                )
+            )
+        print(f"[mix3] Replotted {len(created)} figures into {args.out_dir}")
+        return 0
+
+    if not all([args.data_z_dir, args.zb_dir, args.low_dir, args.high_dir]):
+        ap.error("--data-z-dir, --zb-dir, --low-dir, and --high-dir are required unless --replot-only is set")
 
     out = Path(args.out_dir)
     partials = out / "partials"
@@ -545,7 +612,8 @@ def main(argv: list[str] | None = None) -> int:
     merged_npz = out / "merged_data_3tier_mix.npz"
     subprocess.run([sys.executable, str(merger_py), str(partials), str(merged_npz)], check=True)
 
-    plot_data_mix_mc_comparison(merged_npz, plots)
+    for s in sels:
+        plot_data_mix_mc_comparison(merged_npz, plots, sel=s, rebin_low_stat=args.rebin_low_stat)
 
     with np.load(merged_npz) as z:
         nz0_incl = float(np.sum(z["mix__nz0_incl"]))
