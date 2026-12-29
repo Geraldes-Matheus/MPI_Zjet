@@ -381,7 +381,7 @@ class TestDataDas(unittest.TestCase):
             stats = fill_onoff_from_events(evs, p_npv1, label="mc", only_npv1=True)
             self.assertEqual(stats["n_z_kept"], 1)
             with np.load(p_npv1) as zf:
-                self.assertAlmostEqual(float(np.sum(zf["mc__nz_incl"][:, 0])), 2.0 * 0.98 * 0.95, places=6)
+                self.assertAlmostEqual(float(zf["nz_incl"][0]), 2.0 * 0.98 * 0.95, places=6)
 
             z0_mix = [
                 {"weight": 1.0, "run": 1, "npv": 1, "muons": mus_with_fail, "jets": []},

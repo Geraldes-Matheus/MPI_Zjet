@@ -26,4 +26,4 @@ Confirmado em `/eos/cms/store/group/phys_smp/ec/DAS/0052/D0_mkNtuples/DPS.json` 
 - **Datasets oficiais CMS Low-PU MiNNLO CP5 (`MINIAODSIM`, via `dasgoclient`):**
   - `/DYJetsToMuMu_M-50_massWgtFix_TuneCP5_13TeV-powhegMiNNLO-pythia8-photos/RunIIFall17MiniAODv2-fixECALGT_LowPU_94X_mc2017_realistic_v10For2017H_v2-v1/MINIAODSIM` (`9,992,899` ev, `84` arquivos, `161.3 GB`, `T1_US_FNAL_Tape`).
   - `/DYJetsToMuMu_M-50_H2ErratumFix_TuneCP5_13TeV-powhegMiNNLO-pythia8-photos/RunIIFall17MiniAODv2-fixECALGT_LowPU_94X_mc2017_realistic_v10For2017H_v2-v1/MINIAODSIM` (`9,976,400` ev, `65` arquivos, `163.1 GB`, `T0_CH_CERN_Tape`).
-  - `/DYJetsToMuMu_H2ErratumFix_PDFExt_TuneCP5_13TeV-powhegMiNNLO-pythia8-photos/RunIILowPUSummer20UL17MiniAODv2-106X_mc2017_realistic_v9For2017H_v1-v2/MINIAODSIM` (`106X` UL17 Low-PU — `summary`/`site` a confirmar).
+  - `/DYJetsToMuMu_H2ErratumFix_PDFExt_TuneCP5_13TeV-powhegMiNNLO-pythia8-photos/RunIILowPUSummer20UL17MiniAODv2-106X_mc2017_realistic_v9For2017H_v1-v2/MINIAODSIM` (`9,989,000` ev, `~3.52 /fb`, CRAB3 `100% COMPLETED` `59/59` `7.2 GB`, `M6_z_all` pronto `7.3 GB` em 16 arqs).

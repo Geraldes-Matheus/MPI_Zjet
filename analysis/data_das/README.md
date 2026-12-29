@@ -13,9 +13,9 @@ Este módulo implementa a ponte completa entre as ntuples do **DasAnalysisSystem
 - **Golden JSON:** `/afs/cern.ch/cms/CAF/CMSCOMM/COMM_DQM/certification/Collisions17/13TeV/Final/Cert_306896-307082_13TeV_PromptReco_Collisions17_JSON_LowPU.txt`
 - **Luminosidade integrada:** $L = 219.040602572\text{ pb}^{-1}$
 - **Jatos & Calibrações:** `AK4PFchs` ($R=0.4$), JEC `Summer20UL17_RunH_V5_DATA_AK4PFchs.json`, Rochester `RoccoR2017UL.txt`
-- **Datasets em processamento no CRAB3 (`outLFNDirBase` no EOS do grupo):**
-  - **Dados (`el8`, `CMSSW_12_4_0`):** `/SingleMuon/Run2017H-09Aug2019_UL2017_LowPU-v1/MINIAOD`, `/HighEGJet/...`, `/LowEGJet/...`
-  - **MC FullSim (`el9`, `CMSSW_16_0_5_patch1`, commit `7a9a3395`):** `/DYJetsToMuMu_H2ErratumFix_PDFExt_TuneCP5_13TeV-powhegMiNNLO-pythia8-photos/RunIILowPUSummer20UL17MiniAODv2-106X_mc2017_realistic_v9For2017H_v1-v2/MINIAODSIM` (`9,989,000` eventos, `psweights` + `genParticles` status `20–39` incluindo pártons MPI `31/33`)
+- **Produção CRAB3 (`100% COMPLETED`, `136.2 GB` em `$EOS_BASE/das_ntuples_2017H/`):**
+  - **Dados (`el8`, `CMSSW_12_4_0`):** `/SingleMuon/...` (`55/55`, `56 GB`), `/LowEGJet/...` (`66/66`, `37 GB`), `/HighEGJet/...` (`40/40`, `36 GB`).
+  - **MC FullSim (`el9`, `CMSSW_16_0_5_patch1`, commit `7a9a3395`):** `/DYJetsToMuMu_H2ErratumFix_PDFExt_TuneCP5_13TeV-powhegMiNNLO-pythia8-photos/RunIILowPUSummer20UL17MiniAODv2-106X_mc2017_realistic_v9For2017H_v1-v2/MINIAODSIM` (`59/59`, `7.2 GB`, `9,989,000` eventos, `~3.52 /fb`, `psweights` + `genParticles` status `20–39` incluindo pártons MPI `31/33`). `--step mc` concluído em `M6_z_all` (`16` arquivos, `7.3 GB` no EOS pessoal).
 
 ---
 
@@ -62,7 +62,7 @@ bash analysis/data_das/scripts/check_das_crab.sh --action report
 ## 4. Correções Aplicadas (Etapa 3A + Pipeline Pós-CRAB)
 
 1. **`applyDPSskim.cc`:** corrigido `skim` → `skims`, adicionado `jetveto` (veto real de `Z+0j`), ordenação por `CorrPt()` em `applyZCut`/`applyCleanJets`, e $\Delta R(\mu, j) > 0.4$ alinhado ao `AK4PFchs`.
-2. **`SingleMuon`:** inclusão de `applyJEScorrections` antes da seleção de jatos e ordenação correta de `applyMuonSelection` + `CleanJets` + `Zcut`.
-3. **`LowEGJet` + `HighEGJet`:** corte estrito `recJets[0].CorrPt() < 133` (`LowEGJet`) vs `>= 133` (`HighEGJet`) eliminando dupla contagem na junção.
+2. **`SingleMuon` & Economia de Disco:** pré-skim imediato `D2_preskim` (`@muonTrigger.Bit[2] == 1 && @recMuons.size() >= 2`), `applyRochesterCorr`, `applyJEScorrections`, `applyMuonSelection` (`/dev/null:NUM_...` em Dados; `muon_Z.json.gz:NUM_...` no MC), `applyDPSskim` (`Muoncut Zcut CleanJets`), e filtro `m.Weight() > 0` + propagação de `mu_sf` em `das_to_onoff_npz.py` (com `--work-dir` no EOS pessoal e limpeza automática de intermediários `< 90 GB`, além de `--only-npv1` para cross-check).
+3. **`LowEGJet` + `HighEGJet`:** `getTriggerCurves` → `getTriggerTurnons` → `applyDataNormalisation ... pt lumi -f` automáticos e corte estrito `recJets[0].CorrPt() < 133` (`LowEGJet`) vs `>= 133` (`HighEGJet`) eliminando dupla contagem na junção.
 4. **`applyEventMixing.cc` & `das_to_onoff_npz.py`:** veto de sobreposição $\Delta R(\mu_{\text{lado } Z}, j_{\text{lado dijet}}) < 0.4$ sem retry, reamostragem $K$-fold (`nReuse`) e normalização exata $T = \sigma_{\mathrm{sel}}(2j)\ [\mathrm{mb}]$ ($1\ \mathrm{pb} = 10^{-9}\ \mathrm{mb}$) em blocos jackknife.
 5. **`getDPSobservable.cc` & `applyPVshift.cc`:** `minjetpt` respeitado, `eq2` + `ge2` nas 5 janelas $p_T^Z$, clamp `[-1, 1]` no `acos`, `Sumw2()` + pesos `w` nos `ControlPlots`, e guarda para `recPVs`/`genPVs` vazios.
