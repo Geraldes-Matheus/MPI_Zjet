@@ -96,10 +96,11 @@ mkdir -p "${WORK_DIR}/S0_raw" "${WORK_DIR}/S1_merged" "${WORK_DIR}/S2_roch" \
          "${WORK_DIR}/S6_z_all" "${WORK_DIR}/S7_jer"
 
 if [ "${DRY_RUN}" -eq 0 ]; then
-    echo "=== 1) Agregando denominadores fiduciais .meta.json ==="
+    echo "=== 1) Agregando denominadores fiduciais .meta.json (casados com MINIAODSIM) ==="
     python3 "${SCRIPT_DIR}/../scripts/prepare_sps_production.py" \
         --aggregate-meta-dir "${META_DIR}" \
-        --out-json "${WORK_DIR}/sps_prefilter_totals.json"
+        --match-miniaod-dir "${MINIAOD_DIR}" \
+        --out-json "${WORK_DIR}/sps_prefilter_totals_matched.json"
 
     CORE_COMMIT="$(git -C "${DAS_BASE}/Core" rev-parse --short=15 HEAD 2>/dev/null || echo "000000000000000")"
     CFG_JSON="${WORK_DIR}/sps_ntuplise.json"
@@ -135,11 +136,18 @@ EOF
     echo "=== 2) Rodando DAS Ntupliser em ${N_FILES} arquivos (${N_JOBS} fatias) ==="
     split -d -n "l/${N_JOBS}" "${SLICE_DIR}/all_files.txt" "${SLICE_DIR}/slice_"
 
+    NODUP_CFG="${WORK_DIR}/run_ntupliser_nodup.py"
+    cat > "${NODUP_CFG}" << EOF
+import FWCore.ParameterSet.Config as cms
+exec(compile(open("${DAS_BASE}/Core/Ntupliser/python/Ntupliser_cfg.py").read(), "${DAS_BASE}/Core/Ntupliser/python/Ntupliser_cfg.py", "exec"))
+process.source.duplicateCheckMode = cms.untracked.string("noDuplicateCheck")
+EOF
+
     pids=()
     for sf in "${SLICE_DIR}"/slice_*; do
         sname="$(basename "${sf}")"
         in_csv="$(awk '{printf "%sfile:%s", (NR>1?",":""), $0}' "${sf}")"
-        run_das "das-cmssw el8 cmsRun \"${DAS_BASE}/Core/Ntupliser/python/Ntupliser_cfg.py\" inputFiles=\"${in_csv}\" outputFile=\"${WORK_DIR}/S0_raw/${sname}.root\" configFile=\"${CFG_JSON}\"" &
+        run_das "das-cmssw el8 cmsRun \"${NODUP_CFG}\" inputFiles=\"${in_csv}\" outputFile=\"${WORK_DIR}/S0_raw/${sname}.root\" configFile=\"${CFG_JSON}\"" &
         pids+=("$!")
     done
     for pid in "${pids[@]}"; do
@@ -172,4 +180,5 @@ cleanup_dir "${WORK_DIR}/S5_muiso"
 run_das "parallel -j${N_JOBS} applyJERsmearing '${WORK_DIR}/S6_z_all' '${WORK_DIR}/S7_jer' '${JEC_JSON_MC}' '${JER_CAMP_MC}' 3 /dev/null -f"
 cleanup_dir "${WORK_DIR}/S6_z_all"
 
+run_das "echo \"Entradas finais ${WORK_DIR}/S7_jer: \$(printEntries '${WORK_DIR}/S7_jer')\""
 echo "=== Concluido: ${WORK_DIR}/S7_jer ==="

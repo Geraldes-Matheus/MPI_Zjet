@@ -15,6 +15,28 @@ from pathlib import Path
 from typing import Any, Optional, Sequence
 
 _P_IDX_RE = re.compile(r"_p(\d+)\.hepmc(?:\.gz)?$")
+_JOB_ID_RE = re.compile(r"job(\d+)\.(?:root|meta\.json)$")
+
+
+def filter_metas_matching_miniaod(
+    meta_paths: Sequence[str | Path],
+    miniaod_paths: Sequence[str | Path],
+) -> tuple[list[Path], list[int]]:
+    """Filtra `.meta.json` mantendo apenas os job_ids presentes em `miniaod_paths`."""
+    present_ids: set[int] = set()
+    for mp in miniaod_paths:
+        m = _JOB_ID_RE.search(Path(mp).name)
+        if m:
+            present_ids.add(int(m.group(1)))
+
+    matched: list[Path] = []
+    matched_ids: list[int] = []
+    for meta in sorted(meta_paths, key=lambda p: str(p)):
+        m = _JOB_ID_RE.search(Path(meta).name)
+        if m and int(m.group(1)) in present_ids:
+            matched.append(Path(meta))
+            matched_ids.append(int(m.group(1)))
+    return matched, sorted(matched_ids)
 
 
 def sort_hepmc_files(files: Sequence[str | Path]) -> list[str]:
@@ -231,6 +253,7 @@ def _parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     )
     parser.add_argument("--pu-file-list", default=None, help="Lista existente de arquivos PU (copia para out-lists-dir)")
     parser.add_argument("--aggregate-meta-dir", default=None, help="Modo agregacao: diretorio com *.meta.json")
+    parser.add_argument("--match-miniaod-dir", default=None, help="Opcional: casa .meta.json 1-para-1 com MINIAODSIM_UL17_sps_job*.root")
     parser.add_argument("--out-json", default=None, help="Modo agregacao: caminho do JSON consolidado de saida")
     return parser.parse_args(argv)
 
@@ -241,7 +264,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if not args.out_json:
             raise SystemExit("ERRO: --out-json e obrigatorio com --aggregate-meta-dir.")
         metas = sorted(Path(args.aggregate_meta_dir).glob("*.meta.json"))
+        matched_ids: Optional[list[int]] = None
+        if args.match_miniaod_dir:
+            miniaods = sorted(Path(args.match_miniaod_dir).glob("MINIAODSIM_UL17_sps_job*.root"))
+            metas, matched_ids = filter_metas_matching_miniaod(metas, miniaods)
         totals = aggregate_prefilter_metas(metas)
+        if matched_ids is not None:
+            totals["matched_job_ids_count"] = len(matched_ids)
         Path(args.out_json).parent.mkdir(parents=True, exist_ok=True)
         Path(args.out_json).write_text(json.dumps(totals, indent=2) + "\n", encoding="utf-8")
         print(

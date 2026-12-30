@@ -14,6 +14,18 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+import numpy as np
+
+from analysis.common.io.onoff_common import Acc, config_arrays
+from analysis.data_das.src.run_data_sps_fit_and_r152 import (
+    PRL_PT_GRID,
+    accumulate_prl_cumulative,
+    build_sps_off_partials_from_events,
+    compute_prl_fig3_and_r152,
+    generate_data_sps_plots,
+    merge_data_mix_with_sps_off,
+    run_fit_fdps_suite,
+)
 from cmssw_simulation.Run2_2017_UL.MPI_Zjets_MC_UL2017.scripts.hepmc_prefilter_sps import (
     PrefilterStats,
     evaluate_event_for_sps_filter,
@@ -21,6 +33,7 @@ from cmssw_simulation.Run2_2017_UL.MPI_Zjets_MC_UL2017.scripts.hepmc_prefilter_s
 from cmssw_simulation.Run2_2017_UL.MPI_Zjets_MC_UL2017.scripts.prepare_sps_production import (
     aggregate_prefilter_metas,
     build_sps_production_plan,
+    filter_metas_matching_miniaod,
     sort_hepmc_files,
 )
 
@@ -164,6 +177,14 @@ class TestSimSpsPilot(unittest.TestCase):
         for needle in ("GenRunInfoProduct", "beginRunProduce"):
             self.assertIn(needle, cc_txt)
 
+        cal_txt = (_SIM_ROOT / "jobs" / "run_sps_das_calibration.sh").read_text(encoding="utf-8")
+        for needle in ("noDuplicateCheck", "--match-miniaod-dir", "sps_prefilter_totals_matched.json"):
+            self.assertIn(needle, cal_txt)
+
+        fit_py = _REPO_ROOT / "analysis" / "data_das" / "src" / "run_data_sps_fit_and_r152.py"
+        self.assertTrue(fit_py.exists())
+        self.assertIsNone(bad_pat.search(fit_py.read_text(encoding="utf-8")))
+
     def test_prepare_sps_production_plan_and_aggregate(self):
         files = [f"/eos/sim/gen_mpioff_seed{200001 + i}_p{i}.hepmc.gz" for i in range(1100)]
         plan = build_sps_production_plan(
@@ -222,6 +243,140 @@ class TestSimSpsPilot(unittest.TestCase):
             self.assertAlmostEqual(tot["sum_w_all"], 300.0)
             self.assertAlmostEqual(tot["fid_by_cut"]["cz10"]["sum_w_gen_z_fid"], 90.0)
             self.assertAlmostEqual(tot["fid_by_cut"]["cz10"]["sum_w_gen_z_fid_eq2j20"], 2.5)
+
+            # Match 1-para-1 com MINIAODSIM (job202 faltando)
+            metas = [Path(td) / f"filtered_sps_2j_job{j:04d}.meta.json" for j in (201, 202, 203)]
+            miniaods = [Path(td) / f"MINIAODSIM_UL17_sps_job{j}.root" for j in (201, 203)]
+            matched, ids = filter_metas_matching_miniaod(metas, miniaods)
+            self.assertEqual(ids, [201, 203])
+            self.assertEqual(len(matched), 2)
+
+    def test_data_sps_fit_and_r152_synthetic_closure(self):
+        rng = np.random.default_rng(2026)
+        n_blocks = 8
+        sigma_sel = 0.04  # mb
+        sigma_eff_true = 20.0  # mb -> DPS rate per Z0j = 0.04 / 20.0 = 0.002
+        eps_z = 0.75
+        fid_gen_cz10 = 100000.0 / eps_z  # effective RECO Z in cz10 = 100000
+
+        def _sample_obs(kind: str) -> dict[str, float]:
+            if kind == "off":
+                return {
+                    "dptrel": float(np.clip(rng.normal(0.65, 0.16), 0.05, 0.95)),
+                    "ds": float(np.clip(rng.normal(0.85, 0.45), 0.05, math.pi - 0.05)),
+                    "dphijj": float(np.clip(rng.normal(1.10, 0.55), 0.05, math.pi - 0.05)),
+                }
+            return {
+                "dptrel": float(np.clip(rng.normal(0.22, 0.11), 0.02, 0.95)),
+                "ds": float(np.clip(rng.normal(2.25, 0.45), 0.05, math.pi - 0.05)),
+                "dphijj": float(np.clip(rng.normal(2.70, 0.35), 0.05, math.pi - 0.05)),
+            }
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            on_blocks, mix_blocks = [], []
+            n_above_0 = np.zeros(12)
+            for _ in range(n_blocks):
+                a_on, a_mix = Acc(), Acc()
+                # 10,000 Z0j + 1,000 Z1j per block (nz_cz10 = 11,160 -> f0 ~ 0.896)
+                for _ in range(10000):
+                    a_on.fill(1.0, 5.0, 0, None, n_above_0)
+                    a_mix.fill(1.0, 5.0, 0, None, n_above_0)
+                for _ in range(1000):
+                    a_on.fill(1.0, 5.0, 1, None, n_above_0)
+                    a_mix.fill(1.0, 5.0, 1, None, n_above_0)
+                # SPS (25 eq2) + DPS (10000 * 0.04 / 20.0 = 20 eq2) -> total ~45 eq2
+                for _ in range(int(rng.poisson(25))):
+                    a_on.fill(1.0, 5.0, 2, _sample_obs("off"), n_above_0)
+                for _ in range(int(rng.poisson(20))):
+                    a_on.fill(1.0, 5.0, 2, _sample_obs("mix"), n_above_0)
+                n_mix_ev = 200
+                w_mix = sigma_sel * 10000.0 / n_mix_ev
+                for _ in range(n_mix_ev):
+                    a_mix.fill(w_mix, 5.0, 2, _sample_obs("mix"), n_above_0)
+                on_blocks.append(a_on.d)
+                mix_blocks.append(a_mix.d)
+
+            data_mix_npz = tmp / "merged_data_3tier_mix.npz"
+            payload = dict(config_arrays())
+            for k in on_blocks[0]:
+                payload[f"on__{k}"] = np.stack([b[k] for b in on_blocks], axis=0)
+                payload[f"mix__{k}"] = np.stack([b[k] for b in mix_blocks], axis=0)
+            np.savez_compressed(str(data_mix_npz), **payload)
+
+            # Synthetic SPS pre-filtered events (200 eq2 events over effective Z = 100,000 -> rate = 0.0020)
+            sps_events = []
+            for _ in range(200):
+                pt1 = 35.0
+                dphi = float(np.clip(rng.normal(1.10, 0.55), 0.1, math.pi - 0.1))
+                pt2 = float(np.clip(pt1 * rng.uniform(0.25, 0.55), 20.5, 34.0))
+                sps_events.append({
+                    "w": 1.0,
+                    "muons": [
+                        {"pt": 47.0, "eta": 0.0, "y": 0.0, "phi": 0.0, "m": 0.10566, "q": 1, "w": 1.0},
+                        {"pt": 42.0, "eta": 0.0, "y": 0.0, "phi": math.pi, "m": 0.10566, "q": -1, "w": 1.0},
+                    ],
+                    "jets": [
+                        {"pt": pt1, "eta": 0.2, "y": 0.2, "phi": 0.8, "m": 2.0, "w": 1.0},
+                        {"pt": pt2, "eta": -0.3, "y": -0.3, "phi": 0.8 + dphi, "m": 2.0, "w": 1.0},
+                    ],
+                })
+            pref_totals = {
+                "fid_by_cut": {
+                    c: {
+                        "n_gen_z_fid": fid_gen_cz10,
+                        "sum_w_gen_z_fid": fid_gen_cz10,
+                        "sum_w2_gen_z_fid": fid_gen_cz10,
+                    }
+                    for c in ("incl", "cz20", "cz15", "cz10", "cz5", "cz2")
+                }
+            }
+            eps_dict = {c: {"eps_z": eps_z, "eps_z_err": 0.001} for c in ("incl", "cz20", "cz15", "cz10", "cz5", "cz2")}
+            sps_blocks, sps_sum = build_sps_off_partials_from_events(sps_events, pref_totals, eps_dict, n_blocks=n_blocks)
+            self.assertEqual(sps_sum["n_ge2_rec"], 200)
+
+            merged_sps = merge_data_mix_with_sps_off(data_mix_npz, sps_blocks, tmp / "merged_sps.npz")
+            fit_summary = run_fit_fdps_suite(merged_sps, tmp / "out", cuts=("cz10",), sels=("eq2",))
+            seff_est = fit_summary["cz10_eq2_ds"]["rate_fit"]["sigma_eff"]
+            self.assertTrue(12.0 <= seff_est <= 32.0, f"sigma_eff={seff_est} fora da faixa esperada (~20 mb)")
+
+            # Synthetic PRL Fig. 3 & r_15/2 closure: Data = SPS + flat DPS
+            data_ev_prl = [
+                {
+                    "w": 1.0,
+                    "muons": [
+                        {"pt": 45.5, "eta": 0.0, "y": 0.0, "phi": 0.0, "m": 0.10566, "q": 1, "w": 1.0},
+                        {"pt": 44.5, "eta": 0.0, "y": 0.0, "phi": math.pi, "m": 0.10566, "q": -1, "w": 1.0},
+                    ],
+                    "jets": [{"pt": 28.0, "eta": 0.1, "y": 0.1, "phi": 1.2, "m": 1.0, "w": 1.0}],
+                }
+                for _ in range(100)
+            ]
+            sps_ev_prl = [
+                {
+                    "w": 1.0,
+                    "muons": [
+                        {"pt": 45.5, "eta": 0.0, "y": 0.0, "phi": 0.0, "m": 0.10566, "q": 1, "w": 1.0},
+                        {"pt": 44.5, "eta": 0.0, "y": 0.0, "phi": math.pi, "m": 0.10566, "q": -1, "w": 1.0},
+                    ],
+                    "jets": [{"pt": 28.0, "eta": 0.1, "y": 0.1, "phi": 1.2, "m": 1.0, "w": 1.0}],
+                }
+                for _ in range(40)
+            ]
+            pref_1j = {
+                "fid_by_cut": {
+                    c: {"n_gen_z_fid": 100.0 / eps_z, "sum_w_gen_z_fid": 100.0 / eps_z, "sum_w2_gen_z_fid": 100.0 / eps_z}
+                    for c in ("incl", "cz20", "cz15", "cz10", "cz5", "cz2")
+                }
+            }
+            d_cum = accumulate_prl_cumulative(data_ev_prl)
+            s_cum = accumulate_prl_cumulative(sps_ev_prl)
+            prl_res = compute_prl_fig3_and_r152(d_cum, s_cum, eps_dict, pref_1j)
+            self.assertAlmostEqual(prl_res["r152_avg_20_45"], 1.0, places=5)
+            plots = generate_data_sps_plots(merged_sps, fit_summary, prl_res, tmp / "out")
+            self.assertGreaterEqual(len(plots), 6)
+            for p in plots:
+                self.assertTrue(p.exists() and p.stat().st_size > 1000)
 
 
 if __name__ == "__main__":
