@@ -19,7 +19,7 @@
 | `analysis/dps_template_fit/` | Sim (migrado) | Campanha 009 (`2000 ON / 2000 OFF / 74 MIX / 1000 truth_v2 20M`) | **Validado (nível de partícula)** (`rate_B` `16.69 (-1.06/+1.21)`..`18.56 (-0.70/+0.76)` mb, `p=0.28–0.77`; Bloco 3 `<2%` `cz5..cz20`) | Não | Campanha 009 fechada (`124` plots CMS em `/eos/user/m/mgeralde/mestrado/MPI/results/campaign_009_plots_thesis/`); próximo: Bloco 3 (FullSim + 2017H). |
 | `analysis/prd_observables/` | Sim (migrado) | Campanha 006/007 (`2000/2000` ON/OFF MiNNLO CP5) | **Validado** (guarda `DECISION-007` ativa) | Não | Alinhar `delta_s` no standalone. |
 | `analysis/prl_observables/` | Sim (migrado + corrigido) | Campanha 006/007 (`2000/2000` ON/OFF MiNNLO CP5) | **Validado** (`fig4` e cumulativa corrigidas; `r15/2 -> 1.00`) | Não | Revisar variância com pesos negativos na Fig. 2 e rodar `powheg_hooks_validation`. |
-| `analysis/data_das/` (CMS Run2017H) | **Sim** (Etapa 3A + 3C) | **5/5 CRAB3 + 3-tier Mixing OK** | **Validado (Mixing/Controle); Fit pendente** | Não | `ZeroBias` 100% (`2/2`, `J_zb_clean` `489M`) + `SingleMuon` (`HLT_HIMu17_v`) + `LowEGJet` + `HighEGJet`. `Tight JetID (j.Weight()>0)` ativo. Mixing 3-degraus (`15.14M` doadores, `σ_tot=0.10733 mb`, `1.78M` pares, `T_eq2=0.07557 mb`): `Data/Mix ≈ 1.00` em 10 bins de `cz10` (`dptrel`, `dphijj`) + plots 1D + PRL 132. |
+| `analysis/data_das/` (CMS Run2017H) | **Sim** (Etapa 3A + 3C) | **5/5 CRAB3 + 3-tier Mixing OK** | **Validado (Mixing/Controle); Fit pendente** | Não | `ZeroBias` 100% (`2/2`, `J_zb_clean` `489M`) + `SingleMuon` (`HLT_HIMu17_v`) + `LowEGJet` + `HighEGJet`. `Tight JetID (j.Weight()>0)` ativo. Mixing 3-degraus (`15.14M` doadores, `σ_tot=0.10733 mb`, `1.78M` pares, `T_eq2=0.07557 mb`): `Data/Mix ≈ 1.00` em 10 bins de `cz10` (`dptrel`, `dphijj`) + plots 1D ($\phi_Z$) + PRL Fig. 2 (`ZeroBias` unbiased) & Fig. 3. |
 | `analysis/experimental/` (ML + `calc_sigma_second_scatter.py`) | Parcial | Parcial | Não | Não | Limpar `notebooks/Untitled*.ipynb`. |
 
 ---
@@ -41,5 +41,5 @@
 ## 3. Verificação e Gate (`tests/TEST_REPORT.md` — `update039`)
 
 - **Local (`Windows`):** `tests/integration/run_synthetic_e2e.py` **`PASS (6/6)`** (auditoria de `14 .sub`, `23 .sh`, `0` hardcodes); `py_compile` OK.
-- **`lxplus` (`LCG_106`):** `tests/unit/test_data_das.py` (**`8/8 PASSED`**), `run_synthetic_e2e.py` **`PASS (6/6)`**.
+- **`lxplus` (`LCG_106`):** `tests/unit/test_data_das.py` (**`9/9 PASSED`**), `run_synthetic_e2e.py` **`PASS (6/6)`**.
 - **`lxplus` (`LCG_109` / `Core!262`):** `5/5` CRAB3 concluídos (`ZeroBias` `2/2` -> `J_zb_clean` `489M`), `M6_jer` (`Summer19UL17_JRV2_MC`), `plot_zjets_kinematic_control.py` (5 plots 1D), `plot_dijet_trigger_control.py` (3-tier `20–500 GeV`), e `run_3tier_data_mixing.py` (`1.78M` pares, `T_eq2=0.07557 mb`, plots 10 bins + `log_dnn` + PRL 132).

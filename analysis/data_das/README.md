@@ -33,8 +33,9 @@ Este módulo implementa a ponte completa entre as ntuples do **DasAnalysisSystem
 - `scripts/run_das_data_pipeline.sh` — Driver pós-CRAB (Dados + Dijet + MC + Mixing + `rate_B` + Control Plots).
 - `src/das_to_onoff_npz.py` — Seleção física (`m.Weight()>0`, `j.Weight()>0` Tight JetID), Event Mixing quantitativo $K$-fold, leitor `Core!262` e plots `CMS Work in Progress (13 TeV)`.
 - `src/plot_dijet_trigger_control.py` — Curvas de turn-on, espectro $\mathrm{d}\sigma/\mathrm{d}p_{T,j1}$ (`LowEGJet + HighEGJet` + `--zerobias-dir` 3-tier `20–500 GeV`, ajuste $p_T^{-n}$) e comparação `ZeroBias` vs `LowEGJet` turn-on.
-- `src/plot_zjets_kinematic_control.py` — Plots de controle 1D Data vs MC ($M_{\mu\mu}$, $p_T^Z$, $y_Z$, $N_{\text{PV}}$, múons e jatos em inclusivo + `cz10`).
-- `src/run_3tier_data_mixing.py` — Event Mixing 3-degraus por importância (`K=20`, 20 blocos), exportação `onoff_common`, plots `Data` vs `Mix` vs `MC` (10 bins + `log_dnn`) + `--replot-only` + plots PRL 132 (`--prl-plots`).
+- `src/plot_zjets_kinematic_control.py` — Plots de controle 1D Data vs MC ($M_{\mu\mu}$, $p_T^Z$, $y_Z$, $\phi_Z$, múons e jatos em inclusivo + `cz10`).
+- `src/run_3tier_data_mixing.py` — Event Mixing 3-degraus por importância (`K=20`, 20 blocos), exportação `onoff_common`, plots `Data` vs `Mix` vs `MC` (10 bins + `log_dnn`) + `--replot-only` + 6 plots PRL 132 (`--prl-plots`).
+- `src/plot_prl_fig2_profile.py` — Plot PRL 132 Fig. 2 ($\langle p_{T,j}^{\ell}\rangle$ vs $p_T^Z$, `0–35 GeV`) comparando Data, MC FullSim e `Z ⊕ ZeroBias` (sem viés de trigger).
 
 ---
 

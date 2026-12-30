@@ -250,7 +250,7 @@ def plot_prl_fig2_profile(
         r"$\mathrm{anti}\text{-}k_T\ R=0.4\ (\mathrm{all\ recJets,\ Tight\ ID}),\ \Delta R(\mu,j)>0.4$" + "\n"
         r"$60 < M_{\mu\mu} < 120\ \mathrm{GeV},\ p_T^\mu>25\ \mathrm{GeV},\ |y_\mu|<2.4$"
     )
-    ax.text(0.97, 0.06, cuts_txt, transform=ax.transAxes, ha="right", va="bottom", fontsize=7.8)
+    ax.text(0.97, 0.22, cuts_txt, transform=ax.transAxes, ha="right", va="bottom", fontsize=7.8)
 
     rax.axhline(1.0, color="gray", ls="--", lw=1.0)
     if mm is not None:

@@ -786,3 +786,24 @@ Arquivos criados/modificados:
   - [editado] tests/unit/test_data_das.py
   - [editado] analysis/data_das/README.md, PROJECT_STATUS.md, CONTEXT.txt, UPDATES.txt
   - [editado] docs/agent_context/{PRODUCTION_STATUS,OPEN_QUESTIONS}.md (ignorados pelo Git)
+
+--------------------------------------------------------------------------------
+[update040] 2026-12-30 — Plots PRL 132 Fig. 2/3, painel phi_Z e 9/9 pytest
+--------------------------------------------------------------------------------
+Resumo:
+  - `plot_zjets_kinematic_control.py`: 4o painel de `zjets_control_z_and_pu.png`
+    atualizado de N_PV para phi_Z (`[-pi, pi]`, 16 bins), mantendo `npv` no JSON.
+  - `run_3tier_data_mixing.py`: removido `prl_mix_transfer_vs_data_rate.png`; eixos
+    lineares `18–62 GeV` nos plots PRL Fig. 3 (+ 1 copia `2–60 GeV` log); razoes
+    Data/MC dinamicas em `prl_njet_multiplicity_cuts.png`; erro jackknife por
+    arquivo em `prl_ratio_to_cz2_vs_ptmin.png`; bloco completo de cortes em todos os plots.
+  - `plot_prl_fig2_profile.py`: novo script paralelo gerando `prl_fig2_leadpt_vs_ptz.png`
+    (todos os `recJets` limpos com `Tight JetID` e dR>0.4, `Data 7.0->29.8 GeV`,
+    `MC 6.3->30.8 GeV` e `Z (+) ZeroBias` unbiased em `3.6 GeV`, bloco de cortes em y=0.22).
+  - `test_data_das.py`: `9/9 PASSED` na lxplus.
+Arquivos criados/modificados:
+  - [criado]  analysis/data_das/src/plot_prl_fig2_profile.py
+  - [editado] analysis/data_das/src/{plot_zjets_kinematic_control,run_3tier_data_mixing}.py
+  - [editado] tests/unit/test_data_das.py
+  - [editado] analysis/data_das/README.md, PROJECT_STATUS.md, CONTEXT.txt, UPDATES.txt
+  - [editado] docs/agent_context/PRODUCTION_STATUS.md (ignorado pelo Git)
