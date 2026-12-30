@@ -13,6 +13,7 @@ import gzip
 import json
 import math
 import shutil
+import subprocess
 from pathlib import Path
 from typing import Any, Iterable, Optional, Sequence
 
@@ -389,11 +390,108 @@ def filter_hepmc_files(
     return payload
 
 
+def _stage_in_file(src_path: str, dst_dir: Path) -> Path:
+    """Copia arquivo local ou de EOS para `dst_dir` usando xrdcp quando necessario."""
+    if src_path.startswith("root://"):
+        dst = dst_dir / Path(src_path).name
+        subprocess.run(["xrdcp", "-f", src_path, str(dst)], check=True)
+        return dst
+    if src_path.startswith("/eos/cms/"):
+        dst = dst_dir / Path(src_path).name
+        subprocess.run(["xrdcp", "-f", f"root://eoscms.cern.ch/{src_path}", str(dst)], check=True)
+        return dst
+    if src_path.startswith("/eos/user/"):
+        dst = dst_dir / Path(src_path).name
+        subprocess.run(["xrdcp", "-f", f"root://eosuser.cern.ch/{src_path}", str(dst)], check=True)
+        return dst
+    return Path(src_path)
+
+
+def _stage_out_file(local_path: Path, remote_path: str) -> None:
+    """Envia `local_path` para caminho exato local ou EOS."""
+    remote_dir = str(Path(remote_path).parent).replace("\\", "/")
+    if remote_path.startswith("/eos/cms/"):
+        subprocess.run(["eos", "root://eoscms.cern.ch", "mkdir", "-p", remote_dir], check=False)
+        subprocess.run(["xrdcp", "-f", str(local_path), f"root://eoscms.cern.ch/{remote_path}"], check=True)
+    elif remote_path.startswith("/eos/user/"):
+        subprocess.run(["eos", "root://eosuser.cern.ch", "mkdir", "-p", remote_dir], check=False)
+        subprocess.run(["xrdcp", "-f", str(local_path), f"root://eosuser.cern.ch/{remote_path}"], check=True)
+    elif remote_path.startswith("root://"):
+        subprocess.run(["xrdcp", "-f", str(local_path), remote_path], check=True)
+    else:
+        dst = Path(remote_path)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(local_path, dst)
+
+
+def run_batch_json(
+    batch_json_path: str | Path,
+    scratch_dir: str | Path,
+    ptz_max: float = 25.0,
+    jet_pt_min: float = 13.0,
+    jet_y_max: float = 2.4,
+    mu_pt_min: float = 20.0,
+    mu_eta_max: float = 2.6,
+    mll_lo: float = 55.0,
+    mll_hi: float = 125.0,
+    max_weight: float = 1e7,
+) -> list[dict[str, Any]]:
+    """Processa uma lista JSON de chunks (prefiltro em lote para HTCondor)."""
+    chunks = json.loads(Path(batch_json_path).read_text(encoding="utf-8"))
+    scratch = Path(scratch_dir)
+    scratch.mkdir(parents=True, exist_ok=True)
+    results: list[dict[str, Any]] = []
+
+    for idx, ch in enumerate(chunks):
+        chunk_dir = scratch / f"chunk_{idx:03d}_job{int(ch['job_id']):04d}"
+        chunk_dir.mkdir(parents=True, exist_ok=True)
+        local_inputs: list[Path] = []
+        downloaded: list[Path] = []
+        try:
+            for inp in ch["inputs"]:
+                lp = _stage_in_file(inp, chunk_dir)
+                local_inputs.append(lp)
+                if lp.parent == chunk_dir:
+                    downloaded.append(lp)
+
+            local_hepmc = chunk_dir / Path(ch["out_hepmc_eos"]).name
+            local_meta = chunk_dir / Path(ch["out_meta_eos"]).name
+            payload = filter_hepmc_files(
+                input_paths=local_inputs,
+                out_hepmc=local_hepmc,
+                out_meta=local_meta,
+                ptz_max=ptz_max,
+                jet_pt_min=jet_pt_min,
+                jet_y_max=jet_y_max,
+                njet_min=int(ch["njet_min"]),
+                mu_pt_min=mu_pt_min,
+                mu_eta_max=mu_eta_max,
+                mll_lo=mll_lo,
+                mll_hi=mll_hi,
+                max_weight=max_weight,
+            )
+            _stage_out_file(local_hepmc, ch["out_hepmc_eos"])
+            _stage_out_file(local_meta, ch["out_meta_eos"])
+            results.append(payload["stats"])
+            st = payload["stats"]
+            print(
+                f"[batch chunk {idx + 1}/{len(chunks)} job={ch['job_id']} stream={ch['stream']}] "
+                f"lidos={st['n_read']} aprovados={st['n_passed']} ({100.0 * st['filter_eff_unweighted']:.3f}%)"
+            )
+        finally:
+            for p in downloaded:
+                p.unlink(missing_ok=True)
+            shutil.rmtree(chunk_dir, ignore_errors=True)
+    return results
+
+
 def _parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Pre-filtro GEN SPS (MPI-OFF) para CMSSW FullSim.")
-    parser.add_argument("--inputs", nargs="+", required=True, help="Arquivos ou globs HepMC (.hepmc / .hepmc.gz)")
-    parser.add_argument("--out-hepmc", required=True, help="Saida HepMC2 (.hepmc ou .hepmc.gz)")
-    parser.add_argument("--out-meta", required=True, help="Saida JSON com contadores e denominadores fiduciais")
+    parser.add_argument("--inputs", nargs="+", default=None, help="Arquivos ou globs HepMC (.hepmc / .hepmc.gz)")
+    parser.add_argument("--out-hepmc", default=None, help="Saida HepMC2 (.hepmc ou .hepmc.gz)")
+    parser.add_argument("--out-meta", default=None, help="Saida JSON com contadores e denominadores fiduciais")
+    parser.add_argument("--batch-json", default=None, help="JSON de lote com multiplos chunks para HTCondor")
+    parser.add_argument("--scratch-dir", default="/tmp/sps_prefilter_scratch", help="Diretorio temporario para --batch-json")
     parser.add_argument("--ptz-max", type=float, default=25.0, help="Corte superior em pT_Z [GeV] (<=0 desativa)")
     parser.add_argument("--jet-pt-min", type=float, default=13.0, help="pT minimo do jato no pre-filtro [GeV]")
     parser.add_argument("--jet-y-max", type=float, default=2.4, help="|y| maximo do jato no pre-filtro")
@@ -410,6 +508,22 @@ def _parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = _parse_args(argv)
+    if args.batch_json:
+        run_batch_json(
+            batch_json_path=args.batch_json,
+            scratch_dir=args.scratch_dir,
+            ptz_max=args.ptz_max,
+            jet_pt_min=args.jet_pt_min,
+            jet_y_max=args.jet_y_max,
+            mu_pt_min=args.mu_pt_min,
+            mu_eta_max=args.mu_eta_max,
+            mll_lo=args.mll_lo,
+            mll_hi=args.mll_hi,
+            max_weight=args.max_weight,
+        )
+        return 0
+    if not args.inputs or not args.out_hepmc or not args.out_meta:
+        raise SystemExit("ERRO: informe --batch-json OU (--inputs, --out-hepmc, --out-meta).")
     input_paths = _resolve_inputs(args.inputs)
     payload = filter_hepmc_files(
         input_paths=input_paths,

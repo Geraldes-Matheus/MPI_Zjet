@@ -1,14 +1,17 @@
 # submit_sps_fullsim.sub
 include : ../../../../config/condor_paths.inc
 
-executable            = run_sim_sps.sh
-arguments             = --job-id $(job_id) --input $(input_file) --out-dir $(RESULTS_EOS_BASE)/sps_fullsim_ul17/miniaod
+PU_LIST               = prod_pkg2/pu_cern_eos.txt
+TASK_LIST             = prod_pkg2/fullsim_tasks_all.txt
 
-output                = $(LOGS_DIR)/sps_fullsim_$(ClusterId)_$(ProcId).out
-error                 = $(LOGS_DIR)/sps_fullsim_$(ClusterId)_$(ProcId).err
+executable            = run_sim_sps.sh
+arguments             = --job-id $(job_id) --input $(input_file) --pu-file-list pu_cern_eos.txt --out-dir $(EOS_BASE)/sps_fullsim_ul17/miniaod/$(stream)
+
+output                = $(LOGS_DIR)/sps_fullsim_$(stream)_$(job_id)_$(ClusterId)_$(ProcId).out
+error                 = $(LOGS_DIR)/sps_fullsim_$(stream)_$(job_id)_$(ClusterId)_$(ProcId).err
 log                   = $(LOGS_DIR)/sps_fullsim_$(ClusterId).log
 
-transfer_input_files  = run_sim_sps.sh, ../configs/step0_GEN_sps_cfg.py, ../configs/step1_SIM_cfg.py, ../configs/step2_DIGI_RAW_cfg.py, ../configs/step3_RECO_cfg.py, ../configs/step4_MINIAODSIM_cfg.py, ../plugins/HepMC2GenInfo/plugins/HepMC2GenInfo.cc, ../plugins/HepMC2GenInfo/plugins/BuildFile.xml
+transfer_input_files  = run_sim_sps.sh, ../configs/step0_GEN_sps_cfg.py, ../configs/step1_SIM_cfg.py, ../configs/step2_DIGI_RAW_cfg.py, ../configs/step3_RECO_cfg.py, ../configs/step4_MINIAODSIM_cfg.py, ../plugins/HepMC2GenInfo/plugins/HepMC2GenInfo.cc, ../plugins/HepMC2GenInfo/plugins/BuildFile.xml, $(PU_LIST)
 transfer_output_files = ""
 
 should_transfer_files = YES
@@ -26,4 +29,4 @@ request_disk          = 40 GB
 x509userproxy         = $ENV(X509_USER_PROXY)
 use_x509userproxy     = true
 
-queue job_id, input_file from sps_filtered_file_list.txt
+queue job_id, stream, input_file from $(TASK_LIST)

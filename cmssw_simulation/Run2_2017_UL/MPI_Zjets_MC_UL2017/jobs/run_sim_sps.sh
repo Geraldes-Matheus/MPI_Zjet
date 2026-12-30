@@ -165,6 +165,8 @@ if [[ "${INPUT_FILE}" == root://* ]]; then
     xrdcp -f "${INPUT_FILE}" local_in.hepmc.tmp
 elif [[ "${INPUT_FILE}" == /eos/cms/* ]]; then
     xrdcp -f "root://eoscms.cern.ch/${INPUT_FILE}" local_in.hepmc.tmp
+elif [[ "${INPUT_FILE}" == /eos/user/* ]]; then
+    xrdcp -f "root://eosuser.cern.ch/${INPUT_FILE}" local_in.hepmc.tmp
 else
     cp -f "${INPUT_FILE}" local_in.hepmc.tmp
 fi
@@ -237,8 +239,13 @@ if [[ "${OUT_DIR}" == root://* ]]; then
     xrdcp -f step4_MINIAODSIM.root "${OUT_DIR}/${OUT_ROOT}"
     xrdcp -f "${META_JSON}" "${OUT_DIR}/${META_JSON}"
 elif [[ "${OUT_DIR}" == /eos/cms/* ]]; then
+    eos root://eoscms.cern.ch mkdir -p "${OUT_DIR}" >/dev/null 2>&1 || true
     xrdcp -f step4_MINIAODSIM.root "root://eoscms.cern.ch/${OUT_DIR}/${OUT_ROOT}"
     xrdcp -f "${META_JSON}" "root://eoscms.cern.ch/${OUT_DIR}/${META_JSON}"
+elif [[ "${OUT_DIR}" == /eos/user/* ]]; then
+    eos root://eosuser.cern.ch mkdir -p "${OUT_DIR}" >/dev/null 2>&1 || true
+    xrdcp -f step4_MINIAODSIM.root "root://eosuser.cern.ch/${OUT_DIR}/${OUT_ROOT}"
+    xrdcp -f "${META_JSON}" "root://eosuser.cern.ch/${OUT_DIR}/${META_JSON}"
 else
     mkdir -p "${OUT_DIR}"
     cp -f step4_MINIAODSIM.root "${OUT_DIR}/${OUT_ROOT}"

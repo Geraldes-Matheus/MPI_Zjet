@@ -1,0 +1,31 @@
+# submit_sps_prefilter.sub
+include : ../../../../config/condor_paths.inc
+
+BATCH_LIST            = prod_pkg2/prefilter_batch_list.txt
+
+executable            = run_prefilter_sps.sh
+arguments             = $(batch_json_base)
+
+universe              = vanilla
+getenv                = False
+
+output                = $(LOGS_DIR)/sps_prefilter_$(batch_id)_$(ClusterId)_$(ProcId).out
+error                 = $(LOGS_DIR)/sps_prefilter_$(batch_id)_$(ClusterId)_$(ProcId).err
+log                   = $(LOGS_DIR)/sps_prefilter_$(ClusterId).log
+
+transfer_input_files  = run_prefilter_sps.sh, ../scripts/hepmc_prefilter_sps.py, $(JOB_PACKAGE), ../../../../batch/scripts/worker_bootstrap.sh, $(batch_json)
+transfer_output_files = ""
+should_transfer_files = YES
+
+on_exit_remove        = (ExitBySignal == False) && (ExitCode == 0)
+max_retries           = 1
+
+request_cpus          = 1
+request_memory        = 4000 MB
+request_disk          = 5 GB
++JobFlavour           = "espresso"
+
+x509userproxy         = $ENV(X509_USER_PROXY)
+use_x509userproxy     = true
+
+queue batch_id, batch_json, batch_json_base from $(BATCH_LIST)
