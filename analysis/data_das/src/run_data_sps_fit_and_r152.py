@@ -426,6 +426,44 @@ def run_fit_fdps_suite(
     return results
 
 
+def _fval(x: Any, default: float = float("nan")) -> float:
+    if x is None:
+        return default
+    v = float(x)
+    return v if math.isfinite(v) else default
+
+
+def _sigma_eff_and_errs(slot: dict[str, Any], method: str) -> tuple[float, float, float]:
+    """Extracts (sigma_eff_mb, err_lo_mb, err_hi_mb) from fit_fdps.py JSON slot."""
+    if not slot:
+        return float("nan"), 0.0, 0.0
+    if method == "integral":
+        s = _fval(slot.get("sigma_eff"))
+        e = _fval(slot.get("err"), 0.0)
+        return s, e, e
+    if method == "rate_fit":
+        g = _fval(slot.get("g"))
+        el = _fval(slot.get("el"), 0.0)
+        eh = _fval(slot.get("eh"), 0.0)
+        if not math.isfinite(g) or g <= 0.0:
+            return float("nan"), 0.0, 0.0
+        s = 1.0 / g
+        sdn = (s - 1.0 / (g + eh)) if (math.isfinite(eh) and eh > 0.0) else 0.0
+        sup = (1.0 / (g - el) - s) if (math.isfinite(el) and 0.0 < el < g) else 0.0
+        return s, max(0.0, sdn), max(0.0, sup)
+    if method == "shape_fit":
+        s = _fval(slot.get("sigma_eff_approx"))
+        f = _fval(slot.get("f"))
+        el = _fval(slot.get("el"), 0.0)
+        eh = _fval(slot.get("eh"), 0.0)
+        if not math.isfinite(s) or not math.isfinite(f) or f <= 0.0:
+            return float("nan"), 0.0, 0.0
+        sdn = s * eh / f if math.isfinite(eh) and eh > 0.0 else 0.0
+        sup = s * el / f if math.isfinite(el) and el > 0.0 else 0.0
+        return s, max(0.0, sdn), max(0.0, sup)
+    return float("nan"), 0.0, 0.0
+
+
 def _cms_header(ax: Any, lumi_label: str = r"219 $\mathrm{pb}^{-1}$ (13 TeV)") -> None:
     ax.text(0.0, 1.02, r"$\mathbf{CMS}\ \mathit{Work\ in\ Progress}$", transform=ax.transAxes, fontsize=11, va="bottom", ha="left")
     ax.text(1.0, 1.02, lumi_label, transform=ax.transAxes, fontsize=10, va="bottom", ha="right")
@@ -466,8 +504,10 @@ def generate_data_sps_plots(
                 continue
             rf = fit_summary[key]["rate_fit"]
             g = float(rf["g"])
-            seff = float(rf["sigma_eff"])
+            seff, sdn, sup = _sigma_eff_and_errs(rf, "rate_fit")
             fdps = float(rf["f_dps"])
+            chi2_val = _fval(rf.get("chi2"), 0.0)
+            ndof_val = int(rf.get("ndof", 0) or 0)
             edges = np.asarray(d[f"edge_{obs}"], dtype=float)
             ctr = 0.5 * (edges[:-1] + edges[1:])
 
@@ -490,7 +530,7 @@ def generate_data_sps_plots(
             ax.legend(frameon=False, fontsize=8.5, loc="upper left")
             ax.text(
                 0.97, 0.95,
-                f"$p_T^Z < 10$ GeV, {sel}\n" + _CMS_CUTS_TEXT + f"\n$\\sigma_{{\\mathrm{{eff}}}} = {seff:.1f}\\ \\mathrm{{mb}},\\ f_{{\\mathrm{{DPS}}}} = {100.0*fdps:.1f}\\%$",
+                f"$p_T^Z < 10$ GeV, {sel}\n" + _CMS_CUTS_TEXT + f"\n$\\sigma_{{\\mathrm{{eff}}}} = {seff:.1f}^{{+{sup:.1f}}}_{{-{sdn:.1f}}}\\ \\mathrm{{mb}},\\ f_{{\\mathrm{{DPS}}}} = {100.0*fdps:.1f}\\%$\n$\\chi^2/\\mathrm{{ndof}} = {chi2_val:.1f}/{ndof_val}$",
                 transform=ax.transAxes, ha="right", va="top", fontsize=8.0,
             )
 
@@ -509,12 +549,6 @@ def generate_data_sps_plots(
             saved.append(out_png)
 
     # 2) Summary of extracted sigma_eff across cuts & methods
-    def _fval(x: Any, default: float = float("nan")) -> float:
-        if x is None:
-            return default
-        v = float(x)
-        return v if math.isfinite(v) else default
-
     fig, ax = plt.subplots(figsize=(7.0, 4.8), constrained_layout=True)
     _cms_header(ax)
     cuts_plot = ["cz20", "cz10", "cz5"]
@@ -525,9 +559,10 @@ def generate_data_sps_plots(
         for c in cuts_plot:
             k = f"{c}_eq2_all3" if mkey == "shape_fit" else f"{c}_eq2_ds"
             slot = fit_summary.get(k, {}).get(mkey, {})
-            ys_list.append(_fval(slot.get("sigma_eff")))
-            el_list.append(_fval(slot.get("el"), 0.0))
-            eh_list.append(_fval(slot.get("eh"), 0.0))
+            val, sdn, sup = _sigma_eff_and_errs(slot, mkey)
+            ys_list.append(val)
+            el_list.append(sdn)
+            eh_list.append(sup)
         ys_arr = np.asarray(ys_list, dtype=float)
         el_arr = np.asarray(el_list, dtype=float)
         eh_arr = np.asarray(eh_list, dtype=float)
@@ -632,10 +667,13 @@ def print_measurement_summary(outdir: str | Path) -> None:
     for k in sorted(fs.keys()):
         r = fs[k]
         rf, it, sf = r.get("rate_fit", {}), r.get("integral", {}), r.get("shape_fit", {})
+        rs, rdn, rup = _sigma_eff_and_errs(rf, "rate_fit")
+        is_, idn, _ = _sigma_eff_and_errs(it, "integral")
+        ss, sdn, sup = _sigma_eff_and_errs(sf, "shape_fit")
         print(
-            f"  {k:16s} | rate_B: f={_fmt(rf.get('f_dps'), 100)}% seff={_fmt(rf.get('sigma_eff'))} "
-            f"(-{_fmt(rf.get('el'))}/+{_fmt(rf.get('eh'))}) chi2={_fmt(rf.get('chi2'))}/{rf.get('ndf', 0)} | "
-            f"int: seff={_fmt(it.get('sigma_eff'))} | shape: f={_fmt(sf.get('f_dps'), 100)}% seff={_fmt(sf.get('sigma_eff'))}"
+            f"  {k:16s} | rate_B: f={_fmt(rf.get('f_dps'), 100)}% seff={_fmt(rs)} (-{_fmt(rdn)}/+{_fmt(rup)}) chi2={_fmt(rf.get('chi2'))}/{rf.get('ndof', 0)} | "
+            f"int: seff={_fmt(is_)}+/-{_fmt(idn)} | "
+            f"shape: f={_fmt(sf.get('f'), 100)}% seff={_fmt(ss)} (-{_fmt(sdn)}/+{_fmt(sup)}) chi2={_fmt(sf.get('chi2'))}/{sf.get('ndof', 0)}"
         )
 
     prl = json.loads((out / "prl_r152_sps_subtracted.json").read_text(encoding="utf-8"))
