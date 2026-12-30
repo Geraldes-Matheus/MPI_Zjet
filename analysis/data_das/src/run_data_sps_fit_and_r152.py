@@ -206,10 +206,10 @@ def build_sps_off_partials_from_events(
         if not math.isfinite(w) or w == 0.0:
             continue
 
-        _, sel_jets = clean_and_select_jets(ev["jets"], z["mu1"], z["mu2"])
+        cleaned_jets, sel_jets = clean_and_select_jets(ev["jets"], z["mu1"], z["mu2"])
         nj = len(sel_jets)
-        obs = compute_dps_observables(sel_jets) if nj >= 2 else None
-        n_above = _n_above_grid(sel_jets)
+        obs = compute_dps_observables(z, sel_jets) if nj >= 2 else None
+        n_above = _n_above_grid(cleaned_jets)
 
         accs[idx % n_blocks].fill(w, z["ptz"], nj, obs=obs, n_above=n_above, count_z=False)
         n_z_rec += 1
