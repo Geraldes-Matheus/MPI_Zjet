@@ -373,6 +373,8 @@ class TestSimSpsPilot(unittest.TestCase):
             s_cum = accumulate_prl_cumulative(sps_ev_prl)
             prl_res = compute_prl_fig3_and_r152(d_cum, s_cum, eps_dict, pref_1j)
             self.assertAlmostEqual(prl_res["r152_avg_20_45"], 1.0, places=5)
+            # Simula entrada com None (ex.: shape_fit sem erro) antes de plotar
+            fit_summary["cz5_eq2_all3"] = {"shape_fit": {"sigma_eff": None, "el": None, "eh": None}}
             plots = generate_data_sps_plots(merged_sps, fit_summary, prl_res, tmp / "out")
             self.assertGreaterEqual(len(plots), 6)
             for p in plots:

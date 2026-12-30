@@ -509,21 +509,31 @@ def generate_data_sps_plots(
             saved.append(out_png)
 
     # 2) Summary of extracted sigma_eff across cuts & methods
+    def _fval(x: Any, default: float = float("nan")) -> float:
+        if x is None:
+            return default
+        v = float(x)
+        return v if math.isfinite(v) else default
+
     fig, ax = plt.subplots(figsize=(7.0, 4.8), constrained_layout=True)
     _cms_header(ax)
     cuts_plot = ["cz20", "cz10", "cz5"]
     x_base = np.arange(len(cuts_plot), dtype=float)
     methods = [("integral", "Integral (total rate)", -0.18, "C0", "s"), ("rate_fit", r"rate_B ($\Delta S$)", 0.0, "C3", "o"), ("shape_fit", "Shape (3 obs.)", 0.18, "C2", "^")]
     for mkey, mlab, dx, col, mk in methods:
-        ys, el, eh = [], [], []
+        ys_list, el_list, eh_list = [], [], []
         for c in cuts_plot:
             k = f"{c}_eq2_all3" if mkey == "shape_fit" else f"{c}_eq2_ds"
             slot = fit_summary.get(k, {}).get(mkey, {})
-            val = slot.get("sigma_eff", np.nan)
-            ys.append(val)
-            el.append(slot.get("el", 0.0))
-            eh.append(slot.get("eh", 0.0))
-        ax.errorbar(x_base + dx, ys, yerr=[el, eh], fmt=mk, color=col, ms=6.5, capsize=3, label=mlab)
+            ys_list.append(_fval(slot.get("sigma_eff")))
+            el_list.append(_fval(slot.get("el"), 0.0))
+            eh_list.append(_fval(slot.get("eh"), 0.0))
+        ys_arr = np.asarray(ys_list, dtype=float)
+        el_arr = np.asarray(el_list, dtype=float)
+        eh_arr = np.asarray(eh_list, dtype=float)
+        ok = np.isfinite(ys_arr)
+        if np.any(ok):
+            ax.errorbar(x_base[ok] + dx, ys_arr[ok], yerr=[el_arr[ok], eh_arr[ok]], fmt=mk, color=col, ms=6.5, capsize=3, label=mlab)
     ax.axhspan(10.0, 20.0, color="gray", alpha=0.15, label="CMS/ATLAS typical (10–20 mb)")
     ax.set_xticks(x_base)
     ax.set_xticklabels([r"$p_T^Z < 20$", r"$p_T^Z < 10$", r"$p_T^Z < 5$"])
@@ -543,9 +553,16 @@ def generate_data_sps_plots(
         ax = axes[idx]
         _cms_header(ax)
         pc = prl_res["per_cut"][cname]
-        ax.errorbar(grid, pc["y_data"], yerr=pc["e_data"], fmt="ko", ms=4.5, label="Data Run 2017H")
-        ax.step(grid, pc["y_sps"], where="mid", color="C0", lw=2.0, ls="--", label="SPS FullSim (MPI-OFF)")
-        ax.errorbar(grid, pc["y_pure"], yerr=pc["e_pure"], fmt="rs", ms=4.2, label="Data - SPS (Pure MPI)")
+        yd = np.asarray(pc["y_data"], dtype=float)
+        ed = np.asarray(pc["e_data"], dtype=float)
+        ys_sps = np.asarray(pc["y_sps"], dtype=float)
+        yp = np.asarray(pc["y_pure"], dtype=float)
+        ep = np.asarray(pc["e_pure"], dtype=float)
+        ax.errorbar(grid[yd > 0], yd[yd > 0], yerr=ed[yd > 0], fmt="ko", ms=4.5, label="Data Run 2017H")
+        ax.step(grid, np.where(ys_sps > 0, ys_sps, np.nan), where="mid", color="C0", lw=2.0, ls="--", label="SPS FullSim (MPI-OFF)")
+        pos_p = yp > 0
+        if np.any(pos_p):
+            ax.errorbar(grid[pos_p], yp[pos_p], yerr=ep[pos_p], fmt="rs", ms=4.2, label="Data - SPS (Pure MPI)")
         ax.set_yscale("log")
         ax.set_xlabel(r"$p_{T,j}^{\min}$ [GeV]")
         if idx == 0:
@@ -582,19 +599,71 @@ def generate_data_sps_plots(
     return saved
 
 
+def print_measurement_summary(outdir: str | Path) -> None:
+    """Prints full measurement summary from saved JSON/NPZ outputs."""
+    out = Path(outdir)
+    eps = json.loads((out / "eps_z_reco_gen.json").read_text(encoding="utf-8"))
+    print("=== 1) eps_Z (RECO/GEN) in M6_jer ===")
+    for c, v in eps.items():
+        print(f"  {c:4s}: eps_Z = {v['eps_z']:.4f} +/- {v['eps_z_err']:.4f}")
+
+    z = np.load(str(out / "merged_data_sps_fit.npz"))
+    print("\n=== 2) Per-Z rates: Data vs SPS FullSim (MPI-OFF) vs Mix ===")
+    for c in ("cz20", "cz10", "cz5", "cz2"):
+        dnz = float(np.sum(z[f"on__nz_{c}"][:, 0]))
+        snz = float(np.sum(z[f"off__nz_{c}"][:, 0]))
+        mnz0 = float(np.sum(z[f"mix__nz0_{c}"][:, 0]))
+        f0 = float(np.sum(z[f"on__nj_{c}"][:, 0, 0])) / dnz if dnz > 0 else 0.0
+        for sel, sl in (("eq2", slice(2, 3)), ("ge2", slice(2, None))):
+            r_on = float(np.sum(z[f"on__nj_{c}"][:, 0, sl])) / dnz if dnz > 0 else 0.0
+            r_sp = float(np.sum(z[f"off__nj_{c}"][:, 0, sl])) / snz if snz > 0 else 0.0
+            t_mb = float(np.sum(z[f"mix__nj_{c}"][:, 0, sl])) / mnz0 if mnz0 > 0 else 0.0
+            frac = 100.0 * (r_on - r_sp) / r_on if r_on > 0 else 0.0
+            print(f"  {c:4s} {sel}: r_Data={r_on:.5f} | r_SPS={r_sp:.5f} | (Data-SPS)/Data={frac:5.1f}% | f0={f0:.3f} | T={t_mb:.4f} mb")
+
+    def _fmt(v: Any, scale: float = 1.0) -> str:
+        if v is None:
+            return "nan"
+        fv = float(v) * scale
+        return f"{fv:.2f}" if math.isfinite(fv) else "nan"
+
+    fs = json.loads((out / "data_sps_fit_summary.json").read_text(encoding="utf-8"))
+    print("\n=== 3) fit_fdps.py results (Real Run 2017H Data) ===")
+    for k in sorted(fs.keys()):
+        r = fs[k]
+        rf, it, sf = r.get("rate_fit", {}), r.get("integral", {}), r.get("shape_fit", {})
+        print(
+            f"  {k:16s} | rate_B: f={_fmt(rf.get('f_dps'), 100)}% seff={_fmt(rf.get('sigma_eff'))} "
+            f"(-{_fmt(rf.get('el'))}/+{_fmt(rf.get('eh'))}) chi2={_fmt(rf.get('chi2'))}/{rf.get('ndf', 0)} | "
+            f"int: seff={_fmt(it.get('sigma_eff'))} | shape: f={_fmt(sf.get('f_dps'), 100)}% seff={_fmt(sf.get('sigma_eff'))}"
+        )
+
+    prl = json.loads((out / "prl_r152_sps_subtracted.json").read_text(encoding="utf-8"))
+    print("\n=== 4) PRL Fig. 3 & SPS-subtracted r_{15/2} ===")
+    print(f"  GLS [20..45 GeV]: r_15/2 = {prl['r152_avg_20_45']} +/- {prl['er152_avg_20_45']}")
+    for pt, r, er, y2d, y2s, y15d, y15s in zip(
+        prl["pt_grid"], prl["r152"], prl["er152"],
+        prl["per_cut"]["cz2"]["y_data"], prl["per_cut"]["cz2"]["y_sps"],
+        prl["per_cut"]["cz15"]["y_data"], prl["per_cut"]["cz15"]["y_sps"],
+    ):
+        rs = f"{r:.3f} +/- {er:.3f}" if (r is not None and er is not None) else "N/A"
+        print(f"  pT>{pt:4.0f} | cz2: Data={y2d:.4f} SPS={y2s:.4f} pure={y2d-y2s:.4f} | cz15: Data={y15d:.4f} SPS={y15s:.4f} pure={y15d-y15s:.4f} | r15/2={rs}")
+
+
 def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description="Real-data detector-level SPS fit & r_{15/2} extraction.")
-    ap.add_argument("--data-mix-npz", required=True, help="merged_data_3tier_mix.npz")
-    ap.add_argument("--data-z-dir", required=True, help="D7_z_all ROOT directory (for PRL Fig. 3 / r_{15/2})")
-    ap.add_argument("--mc-on-dir", required=True, help="M6_jer ROOT directory (for eps_Z)")
-    ap.add_argument("--sps-2j-dir", required=True, help="SPS_sps_2j/S7_jer ROOT directory")
-    ap.add_argument("--sps-2j-meta", required=True, help="SPS_sps_2j/sps_prefilter_totals_matched.json")
-    ap.add_argument("--sps-1j-dir", required=True, help="SPS_sps_1j/S7_jer ROOT directory")
-    ap.add_argument("--sps-1j-meta", required=True, help="SPS_sps_1j/sps_prefilter_totals_matched.json")
+    ap.add_argument("--data-mix-npz", default=None, help="merged_data_3tier_mix.npz")
+    ap.add_argument("--data-z-dir", default=None, help="D7_z_all ROOT directory (for PRL Fig. 3 / r_{15/2})")
+    ap.add_argument("--mc-on-dir", default=None, help="M6_jer ROOT directory (for eps_Z)")
+    ap.add_argument("--sps-2j-dir", default=None, help="SPS_sps_2j/S7_jer ROOT directory")
+    ap.add_argument("--sps-2j-meta", default=None, help="SPS_sps_2j/sps_prefilter_totals_matched.json")
+    ap.add_argument("--sps-1j-dir", default=None, help="SPS_sps_1j/S7_jer ROOT directory")
+    ap.add_argument("--sps-1j-meta", default=None, help="SPS_sps_1j/sps_prefilter_totals_matched.json")
     ap.add_argument("--outdir", required=True, help="Output directory for merged .npz, JSON fits, and plots")
     ap.add_argument("--n-blocks", type=int, default=32, help="Number of jackknife blocks for SPS off__")
     ap.add_argument("--max-weight", type=float, default=1e7, help="DECISION-007 weight guard")
     ap.add_argument("--eps-z-json", default="", help="Optional cached eps_Z JSON path")
+    ap.add_argument("--replot-only", action="store_true", help="Regenerate plots and print summary from --outdir")
     return ap.parse_args(argv)
 
 
@@ -602,6 +671,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = _parse_args(argv)
     outdir = Path(args.outdir)
     outdir.mkdir(parents=True, exist_ok=True)
+
+    if args.replot_only:
+        merged_npz = outdir / "merged_data_sps_fit.npz"
+        fit_summary = json.loads((outdir / "data_sps_fit_summary.json").read_text(encoding="utf-8"))
+        prl_res = json.loads((outdir / "prl_r152_sps_subtracted.json").read_text(encoding="utf-8"))
+        saved_plots = generate_data_sps_plots(merged_npz, fit_summary, prl_res, outdir)
+        print(f"Replotted {len(saved_plots)} plots to {outdir / 'plots'}")
+        print_measurement_summary(outdir)
+        return 0
+
+    for req_arg in ("data_mix_npz", "data_z_dir", "mc_on_dir", "sps_2j_dir", "sps_2j_meta", "sps_1j_dir", "sps_1j_meta"):
+        if not getattr(args, req_arg):
+            raise SystemExit(f"ERRO: --{req_arg.replace('_', '-')} e obrigatorio sem --replot-only.")
 
     eps_cache = Path(args.eps_z_json) if args.eps_z_json else (outdir / "eps_z_reco_gen.json")
     if eps_cache.exists():
@@ -640,11 +722,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     saved_plots = generate_data_sps_plots(merged_npz, fit_summary, prl_res, outdir)
     print(f"Saved {len(saved_plots)} plots to {outdir / 'plots'}")
-    for k in ("cz10_eq2_ds", "cz10_ge2_ds", "cz20_eq2_ds"):
-        if k in fit_summary:
-            rf = fit_summary[k]["rate_fit"]
-            print(f"  [{k}] f_DPS={100.0*rf['f_dps']:.2f}% | sigma_eff={rf['sigma_eff']:.2f} (-{rf['el']:.2f}/+{rf['eh']:.2f}) mb")
-    print(f"  [r_15/2 GLS 20..45 GeV] = {prl_res['r152_avg_20_45']} +/- {prl_res['er152_avg_20_45']}")
+    print_measurement_summary(outdir)
     return 0
 
 
