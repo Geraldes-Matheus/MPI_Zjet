@@ -71,3 +71,13 @@ Este documento registra decisões arquiteturais, estatísticas e físicas do pro
 - **Contexto:** Na inspeção dos primeiros 2M eventos (Lote 1, `p0..p99`), 99 jobs tiveram $\sigma_{\mathrm{gen}} \approx 2016\text{ pb}$ (`median(|w|) = 2374.2`, `p99.9 ~ 4000`, máximo normal observado `4.24e5`), enquanto 1 único evento em `p50` apresentou *spike* numérico de `ubexcess_correct` com $w = 1.41 \times 10^{17}$ (sem afetar nenhum outro evento).
 - **Decisão:** Manter a geração uniforme (sem alterar o gerador entre lotes) e aplicar na etapa de análise de eventos `Zj-MiNNLO` uma guarda explícita contra *spikes* extremos (ex.: $|w| > 10^7$, contabilizando e reportando quantos eventos foram filtrados como sistemática/diagnóstico).
 - **Arquivos afetados:** pipelines de análise ao processar `MC_POWHEG/Zjets/minnlo/hepmc/`.
+
+
+---
+
+### DECISION-008 — Fechamento MC-Truth Residual 2D (`c_JES(|y|, pT)`) para Template SPS `MPI-OFF` FullSim + Validação `Model A`
+- **Data:** 2026-12-30
+- **Status:** Aprovada
+- **Contexto:** Na comparação direta entre o MC oficial `M6_jer` (`MiNNLO+Pythia8 CP5 MPI-ON`, `<rho> = 2.75`) e a produção dedicada `SPS_sps_2j` (`MiNNLO+Pythia8 CP5 MPI-OFF` FullSim `106X`, `<rho> = 1.68`), ambos calibrados com a mesma JEC `Summer19UL17_V5_MC` (derivada em `MPI-ON`), `M6_jer` fecha em `med(pT_reco/pT_gen) = 1.005`, enquanto `SPS_sps_2j` apresenta sobre-calibração uniforme de `+5.5%` (`1.049–1.077`), inflando `r_SPS` em `+25%` (1 jato) e `+40%` (2 jatos).
+- **Decisão:** Aplicar na análise `run_data_sps_fit_and_r152.py` o fator residual de fechamento MC-truth 2D $c_{\mathrm{JES}}(|y|, p_T) = R_{\mathrm{M6\_jer}}(|y|, p_T) / R_{\mathrm{SPS}}(|y|, p_T)$ (`0.945–0.956` no barrel $|y|<1.3$; `0.917–0.947` no endcap $1.3 \leq |y| < 2.0$, salvo em `sps_jes_closure.json` com opção `--no-jes-closure` para sistemática) sobre os jatos reconstruídos de `SPS_sps_2j` e `SPS_sps_1j`, e reportar o ajuste `rate_B` (`A=1` após `c_JES`) em conjunto com o ajuste 2-parâmetros `Model A` (`r_Data = A * r_SPS + g * f0 * T`) e `shape_fit`.
+- **Arquivos afetados:** `analysis/data_das/src/run_data_sps_fit_and_r152.py`, `tests/unit/test_sim_sps_pilot.py`.

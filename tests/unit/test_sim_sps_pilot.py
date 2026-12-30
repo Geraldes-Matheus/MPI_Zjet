@@ -20,9 +20,12 @@ from analysis.common.io.onoff_common import Acc, config_arrays
 from analysis.data_das.src.run_data_sps_fit_and_r152 import (
     PRL_PT_GRID,
     accumulate_prl_cumulative,
+    apply_jes_closure_to_jets,
     build_sps_off_partials_from_events,
     compute_prl_fig3_and_r152,
+    fit_model_a_2param,
     generate_data_sps_plots,
+    lookup_jes_closure,
     merge_data_mix_with_sps_off,
     run_fit_fdps_suite,
 )
@@ -379,6 +382,123 @@ class TestSimSpsPilot(unittest.TestCase):
             self.assertGreaterEqual(len(plots), 6)
             for p in plots:
                 self.assertTrue(p.exists() and p.stat().st_size > 1000)
+
+    def test_jes_closure_lookup_and_scaling(self):
+        closure = {
+            "y_bins": [[0.0, 1.3], [1.3, 2.0]],
+            "pt_bins": [[20.0, 30.0], [30.0, 200.0]],
+            "bins": [
+                {"y_lo": 0.0, "y_hi": 1.3, "pt_lo": 20.0, "pt_hi": 30.0, "med_mc": 1.01, "med_sps": 1.07, "c_jes": 0.94},
+                {"y_lo": 0.0, "y_hi": 1.3, "pt_lo": 30.0, "pt_hi": 200.0, "med_mc": 1.00, "med_sps": 1.05, "c_jes": 0.95},
+                {"y_lo": 1.3, "y_hi": 2.0, "pt_lo": 20.0, "pt_hi": 30.0, "med_mc": 0.98, "med_sps": 1.04, "c_jes": 0.93},
+                {"y_lo": 1.3, "y_hi": 2.0, "pt_lo": 30.0, "pt_hi": 200.0, "med_mc": 0.99, "med_sps": 1.05, "c_jes": 0.92},
+            ],
+        }
+        self.assertAlmostEqual(lookup_jes_closure(25.0, 0.5, None), 1.0)
+        self.assertAlmostEqual(lookup_jes_closure(25.0, 0.5, closure), 0.94)
+        self.assertAlmostEqual(lookup_jes_closure(10.0, 0.5, closure), 0.94)
+        self.assertAlmostEqual(lookup_jes_closure(500.0, 1.8, closure), 0.92)
+
+        jets = [{"pt": 25.0, "eta": 0.4, "y": 0.4, "phi": 1.0, "m": 3.0, "w": 1.0}]
+        scaled = apply_jes_closure_to_jets(jets, closure)
+        self.assertAlmostEqual(scaled[0]["pt"], 25.0 * 0.94)
+        self.assertAlmostEqual(scaled[0]["m"], 3.0 * 0.94)
+        self.assertAlmostEqual(scaled[0]["eta"], 0.4)
+        self.assertAlmostEqual(scaled[0]["y"], 0.4)
+        self.assertAlmostEqual(scaled[0]["phi"], 1.0)
+        self.assertAlmostEqual(scaled[0]["w"], 1.0)
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            n_blocks = 4
+            on_b, off_b, mix_b = [], [], []
+            n_above_0 = np.zeros(12)
+            for _ in range(n_blocks):
+                a_on, a_off, a_mix = Acc(), Acc(), Acc()
+                a_on.fill(100.0, 5.0, 0, None, n_above_0)
+                a_off.fill(100.0, 5.0, 0, None, n_above_0)
+                a_on.fill(1.0, 5.0, 2, {"dptrel": 0.3, "ds": 2.0, "dphijj": 2.5}, n_above_0)
+                a_off.fill(1.0, 5.0, 2, {"dptrel": 0.6, "ds": 1.0, "dphijj": 1.2}, n_above_0)
+                a_mix.fill(1.0, 5.0, 2, {"dptrel": 0.2, "ds": 2.5, "dphijj": 2.8}, n_above_0)
+                on_b.append(a_on.d)
+                off_b.append(a_off.d)
+                mix_b.append(a_mix.d)
+            payload = dict(config_arrays())
+            for k in on_b[0]:
+                payload[f"on__{k}"] = np.stack([b[k] for b in on_b], axis=0)
+                payload[f"off__{k}"] = np.stack([b[k] for b in off_b], axis=0)
+                payload[f"mix__{k}"] = np.stack([b[k] for b in mix_b], axis=0)
+            for c in ("incl", "cz20", "cz10", "cz5", "cz2"):
+                payload[f"mix__nz0_{c}"] = np.full((n_blocks, 1), 100.0)
+            npz_p = tmp / "m.npz"
+            np.savez_compressed(str(npz_p), **payload)
+            prl_dummy = {
+                "pt_grid": [20.0, 25.0],
+                "per_cut": {
+                    "cz2": {"y_data": [0.04, 0.02], "e_data": [0.005, 0.003], "y_sps": [0.01, 0.005], "y_pure": [0.03, 0.015], "e_pure": [0.005, 0.003]},
+                    "cz15": {"y_data": [0.08, 0.04], "e_data": [0.005, 0.003], "y_sps": [0.04, 0.025], "y_pure": [0.04, 0.015], "e_pure": [0.005, 0.003]},
+                },
+                "r152": [0.75, 1.0],
+                "er152": [0.15, 0.2],
+                "r152_avg_20_45": 0.9,
+                "er152_avg_20_45": 0.12,
+            }
+            plots = generate_data_sps_plots(npz_p, {}, prl_dummy, tmp / "out", jes_closure=closure)
+            jes_png = tmp / "out" / "plots" / "data_sps_jes_closure.png"
+            self.assertIn(jes_png, plots)
+            self.assertTrue(jes_png.exists() and jes_png.stat().st_size > 1000)
+
+    def test_model_a_2param_synthetic_closure(self):
+        rng = np.random.default_rng(777)
+        n_blocks = 8
+        sigma_sel = 0.075
+        sigma_eff_true = 15.0
+        a_true = 0.80
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            on_b, off_b, mix_b = [], [], []
+            n_above_0 = np.zeros(12)
+            for _ in range(n_blocks):
+                a_on, a_off, a_mix = Acc(), Acc(), Acc()
+                for _ in range(10000):
+                    a_on.fill(1.0, 5.0, 0, None, n_above_0)
+                    a_off.fill(1.0, 5.0, 0, None, n_above_0)
+                for _ in range(int(rng.poisson(50))):
+                    a_off.fill(1.0, 5.0, 2, {"dptrel": float(np.clip(rng.normal(0.7, 0.15), 0.05, 0.95)),
+                                                "ds": float(np.clip(rng.normal(0.8, 0.4), 0.05, 3.0)),
+                                                "dphijj": float(np.clip(rng.normal(1.0, 0.5), 0.05, 3.0))}, n_above_0)
+                for _ in range(int(rng.poisson(int(50 * a_true)))):
+                    a_on.fill(1.0, 5.0, 2, {"dptrel": float(np.clip(rng.normal(0.7, 0.15), 0.05, 0.95)),
+                                               "ds": float(np.clip(rng.normal(0.8, 0.4), 0.05, 3.0)),
+                                               "dphijj": float(np.clip(rng.normal(1.0, 0.5), 0.05, 3.0))}, n_above_0)
+                n_dps_on = int(rng.poisson(10000 * sigma_sel / sigma_eff_true))
+                for _ in range(n_dps_on):
+                    a_on.fill(1.0, 5.0, 2, {"dptrel": float(np.clip(rng.normal(0.22, 0.1), 0.02, 0.95)),
+                                               "ds": float(np.clip(rng.normal(2.3, 0.4), 0.05, 3.0)),
+                                               "dphijj": float(np.clip(rng.normal(2.7, 0.35), 0.05, 3.0))}, n_above_0)
+                n_mix_ev = 400
+                w_mix = sigma_sel * 10000.0 / n_mix_ev
+                for _ in range(n_mix_ev):
+                    a_mix.fill(w_mix, 5.0, 2, {"dptrel": float(np.clip(rng.normal(0.22, 0.1), 0.02, 0.95)),
+                                                "ds": float(np.clip(rng.normal(2.3, 0.4), 0.05, 3.0)),
+                                                "dphijj": float(np.clip(rng.normal(2.7, 0.35), 0.05, 3.0))}, n_above_0)
+                on_b.append(a_on.d)
+                off_b.append(a_off.d)
+                mix_b.append(a_mix.d)
+            payload = dict(config_arrays())
+            for k in on_b[0]:
+                payload[f"on__{k}"] = np.stack([b[k] for b in on_b], axis=0)
+                payload[f"off__{k}"] = np.stack([b[k] for b in off_b], axis=0)
+                payload[f"mix__{k}"] = np.stack([b[k] for b in mix_b], axis=0)
+            for c in ("incl", "cz20", "cz10", "cz5", "cz2"):
+                payload[f"mix__nz0_{c}"] = np.full((n_blocks, 1), 10000.0)
+            npz_p = tmp / "model_a.npz"
+            np.savez_compressed(str(npz_p), **payload)
+            ma = fit_model_a_2param(npz_p, cuts=("cz10",), sels=("eq2",), obs_list=("ds",))
+            res = ma["cz10_eq2_ds"]
+            self.assertTrue(0.55 <= res["A"] <= 1.05, f"A={res['A']} fora da faixa esperada")
+            self.assertTrue(10.0 <= res["sigma_eff"] <= 22.0, f"seff={res['sigma_eff']} fora da faixa esperada")
+            self.assertTrue(math.isfinite(res["sigma_eff_err"]) and res["sigma_eff_err"] > 0.0)
 
 
 if __name__ == "__main__":

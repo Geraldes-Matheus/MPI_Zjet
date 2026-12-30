@@ -17,7 +17,9 @@ Este módulo implementa a ponte completa entre as ntuples do **DasAnalysisSystem
   - **Dados (`el8`, `CMSSW_12_4_0`):** `/SingleMuon/...` (`55/55`, `56 GB` -> `D7_z_all` `1.3 GB`, `128,559` Z, `HLT_HIMu17_v` = `Bit[2]`), `/LowEGJet/...` (`66/66`, `37 GB` -> `J_low_clean` `34 GB`), `/HighEGJet/...` (`40/40`, `36 GB` -> `J_high_clean` `24 GB`).
   - **ZeroBias (`el8`, `CMSSW_12_4_0`):** `/ZeroBias/Run2017H-09Aug2019_UL2017_LowPU-v1/MINIAOD` (`261229_180635`, `2/2`, `1.4 GB`, `5,506,345` ev -> `J_zb_clean` `489 MB`) para cobrir `20–43 GeV` no Event Mixing.
   - **MC FullSim (`el9`, `CMSSW_16_0_5_patch1`, commit `7a9a3395`):** `/DYJetsToMuMu_H2ErratumFix_PDFExt_TuneCP5_13TeV-powhegMiNNLO-pythia8-photos/RunIILowPUSummer20UL17MiniAODv2-106X_mc2017_realistic_v9For2017H_v1-v2/MINIAODSIM` (`59/59`, `7.2 GB`, `9,989,000` eventos, `~3.52 /fb`, `psweights` + `genParticles` status `20–39`), calibrado em `M6_z_all` -> `M6_jer` (`Summer19UL17_JRV2_MC`).
+  - **SPS FullSim (`MPI-OFF`, `CMSSW_10_6_48_patch1`, `106X_mc2017_realistic_v9For2017H_v1`):** `499/500 sps_2j` (`19.96M` equiv. / `225,483` ev, `58,937` RECO `>=2j`) + `60/60 sps_1j` (`1.20M` equiv. / `57,834` ev), calibrado 100% no DAS (`noDuplicateCheck`, `<N_PV>=3.57`). Fechamento MC-truth `c_JES(|y|, pT)` (`0.917–0.956`, `DECISION-008`) corrige `+5.5%` de sobre-calibração de JES.
   - **Event Mixing 3-degraus (`mix_3tier`):** `15,138,712` doadores com `Tight JetID` (`σ_tot = 0.10733 mb`), `1,778,186` pares aceitos (`P_acc = 91.36%`), `T_eq2 = 0.075574 mb`, acordo `Data/Mix ≈ 1.00` em 10 bins de `cz10` (`dptrel`, `dphijj`).
+  - **Medição Real (`sps_fit_real_data`, com `c_JES`):** `Integral` `17.6–20.7 mb` (`cz20..cz2`), `rate_B (cz10 eq2 ds) = 19.8 ± 2.0 mb` (`f_DPS = 47.9%`, `chi2/ndof = 13.4/9`, `p = 0.15`), `Model A = 15.4 ± 3.7 mb` (`chi2/ndof = 12.2/8`), `shape_fit = 14.9 ± 3.4 mb` (`chi2/ndof = 12.6/8`); `PRL Fig. 3` (`r_{15/2}(pT>25)=1.01`, `pT>30=1.09`).
 
 ---
 
@@ -36,6 +38,7 @@ Este módulo implementa a ponte completa entre as ntuples do **DasAnalysisSystem
 - `src/plot_zjets_kinematic_control.py` — Plots de controle 1D Data vs MC ($M_{\mu\mu}$, $p_T^Z$, $y_Z$, $\phi_Z$, múons e jatos em inclusivo + `cz10`).
 - `src/run_3tier_data_mixing.py` — Event Mixing 3-degraus por importância (`K=20`, 20 blocos), exportação `onoff_common`, plots `Data` vs `Mix` vs `MC` (10 bins + `log_dnn`) + `--replot-only` + 6 plots PRL 132 (`--prl-plots`).
 - `src/plot_prl_fig2_profile.py` — Plot PRL 132 Fig. 2 ($\langle p_{T,j}^{\ell}\rangle$ vs $p_T^Z$, `0–35 GeV`) comparando Data, MC FullSim e `Z ⊕ ZeroBias` (sem viés de trigger).
+- `src/run_data_sps_fit_and_r152.py` — Integração do template SPS FullSim (`MPI-OFF`), fechamento MC-truth 2D `c_JES(|y|, pT)` (`DECISION-008`), ajuste `rate_B` + `Model A` (2 parâmetros) + `shape_fit`, e extração de `PRL Fig. 3` e `r_{15/2}` subtraído de SPS.
 
 ---
 

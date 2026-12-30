@@ -807,3 +807,39 @@ Arquivos criados/modificados:
   - [editado] tests/unit/test_data_das.py
   - [editado] analysis/data_das/README.md, PROJECT_STATUS.md, CONTEXT.txt, UPDATES.txt
   - [editado] docs/agent_context/PRODUCTION_STATUS.md (ignorado pelo Git)
+
+
+--------------------------------------------------------------------------------
+[update041] 2026-12-30 — FullSim SPS (MPI-OFF) 21.16M, Fechamento c_JES & Medicao Real Run 2017H
+--------------------------------------------------------------------------------
+Resumo:
+  - Producao dedicada CMSSW 106X FullSim MPI-OFF (`CMSSW_10_6_48_patch1`, GlobalTag
+    `106X_mc2017_realistic_v9For2017H_v1`, Low-PU `MinBias_TuneCP5` local CERN EOS
+    `<N_PV>=3.57` vs Data `3.49`, plugin `HepMC2GenInfo` preservando pesos NLO
+    MiNNLO e `GenRunInfoProduct`):
+    * Pre-filtro GEN (`56` jobs el9): `500/500 sps_2j` (`20.0M -> 225,946`, `1.130%`)
+      + `60/60 sps_1j` (`1.2M -> 57,834`, `4.820%`).
+    * FullSim Condor Cluster `4897049` (`560` jobs el7): `499/500 sps_2j` (`19.96M`
+      equiv. / `225,483` ev; `job202` ausente, casado 1-para-1 em
+      `sps_prefilter_totals_matched.json`) + `60/60 sps_1j` (`1.20M` equiv. / `57,834` ev).
+    * Calibracao DAS identica ao `M6_jer` (`run_sps_das_calibration.sh` com
+      `duplicateCheckMode="noDuplicateCheck"`): `225,483/225,483` (`58,937` RECO `>=2j`)
+      e `57,834/57,834` (0% de perda).
+  - Primeira medicao em Dados Reais Run 2017H (`run_data_sps_fit_and_r152.py`) +
+    diagnostico e correcao do nao-fechamento MC-truth de JES (`+5.5%` no `SPS_sps_2j`,
+    `med(pT_rec/pT_gen) = 1.062` vs `1.005` no `M6_jer`, `<rho>=1.68` vs `2.75`):
+    * Implementado fechamento residual 2D `c_JES(|y|, pT) = R_M6_jer / R_SPS`
+      (`0.917..0.956`, `DECISION-008`) em `run_data_sps_fit_and_r152.py` (`sps_jes_closure.json`
+      + `data_sps_jes_closure.png`) e ajuste 2-parametros `Model A` (`r_Data = A*r_SPS + g*f0*T`).
+    * Resultados com `c_JES` aplicado: `PRL Fig. 3` (`cz15` & `cz2`) positivo em
+      `20–45 GeV`, `r_{15/2}(pT>25) = 1.01`, `r_{15/2}(pT>30) = 1.09`; `Integral`
+      `17.6–20.7 mb` (`cz20..cz2`), `rate_B (cz10 eq2 ds) = 19.8 +/- 2.0 mb`
+      (`f_DPS = 47.9%`, `chi2/ndof = 13.4/9`, `p = 0.15`), `rate_B (cz10 ge2) = 20.0–20.4 mb`;
+      `Model A (cz10 eq2 ds) = 15.4 +/- 3.7 mb` (`chi2/ndof = 12.2/8`),
+      `shape_fit (cz10 eq2 ds) = 14.9 +/- 3.4 mb` (`chi2/ndof = 12.6/8`).
+  - Atualizada suite `tests/unit/test_sim_sps_pilot.py` (7 testes cobrindo `c_JES` e `Model A`).
+Arquivos criados/modificados:
+  - [editado] analysis/data_das/src/run_data_sps_fit_and_r152.py
+  - [editado] tests/unit/test_sim_sps_pilot.py
+  - [editado] DECISIONS.md, PROJECT_STATUS.md, CONTEXT.txt, UPDATES.txt, analysis/data_das/README.md
+  - [editado] docs/agent_context/{PRODUCTION_STATUS,OPEN_QUESTIONS,CONVERSATION_HISTORY,SCIENTIFIC_DECISIONS}.md (ignorados pelo Git)

@@ -44,11 +44,133 @@ CUTS_EXTENDED: tuple[tuple[str, float], ...] = (
     ("cz2", 2.0),
 )
 PRL_PT_GRID = np.array([20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 60.0], dtype=float)
+JES_Y_BINS: tuple[tuple[float, float], ...] = ((0.0, 1.3), (1.3, 2.0))
+JES_PT_BINS: tuple[tuple[float, float], ...] = ((20.0, 30.0), (30.0, 45.0), (45.0, 70.0), (70.0, 200.0))
 
 _CMS_CUTS_TEXT = (
     r"$\mathrm{anti}\text{-}k_T\ R=0.4,\ |y_j|<2.0,\ p_T^j>20\ \mathrm{GeV}$" + "\n"
     r"$60 < M_{\mu\mu} < 120\ \mathrm{GeV},\ p_T^\mu>25\ \mathrm{GeV},\ |y_\mu|<2.4$"
 )
+
+
+def _delta_r(eta1: float, phi1: float, eta2: float, phi2: float) -> float:
+    dphi = (phi1 - phi2 + math.pi) % (2.0 * math.pi) - math.pi
+    return math.hypot(eta1 - eta2, dphi)
+
+
+def measure_sps_jes_closure(
+    mc_on_dir: str | Path,
+    sps_dir: str | Path,
+    max_events_mc: int = 300000,
+    max_events_sps: int = 250000,
+) -> dict[str, Any]:
+    """Measures 2D (|y|, pT_gen) MC-truth JES closure c_JES = med_MC / med_SPS."""
+    import ROOT
+
+    ROOT.gROOT.SetBatch(True)
+    resps: dict[str, dict[tuple[tuple[float, float], tuple[float, float]], list[float]]] = {}
+    for label, root_dir, max_ev in (("mc", mc_on_dir, max_events_mc), ("sps", sps_dir, max_events_sps)):
+        files = sorted(glob.glob(f"{root_dir}/*.root"))
+        if not files:
+            raise FileNotFoundError(f"No ROOT files found in {root_dir}")
+        ch = ROOT.TChain("events")
+        for fp in files:
+            ch.Add(fp)
+        d2: dict[tuple[tuple[float, float], tuple[float, float]], list[float]] = {
+            (yb, pb): [] for yb in JES_Y_BINS for pb in JES_PT_BINS
+        }
+        n_run = min(int(max_ev), ch.GetEntries()) if max_ev > 0 else ch.GetEntries()
+        for i in range(n_run):
+            ch.GetEntry(i)
+            for j in ch.recJets:
+                if float(j.Weight()) <= 0.0 or float(j.CorrPt()) < 15.0:
+                    continue
+                ay = abs(float(j.p4.Rapidity()))
+                if ay >= 2.0:
+                    continue
+                best_g = None
+                for gj in ch.genJets:
+                    if float(gj.p4.Pt()) >= 20.0 and _delta_r(float(j.p4.Eta()), float(j.p4.Phi()), float(gj.p4.Eta()), float(gj.p4.Phi())) < 0.2:
+                        if best_g is None or float(gj.p4.Pt()) > float(best_g.p4.Pt()):
+                            best_g = gj
+                if best_g is None:
+                    continue
+                gpt = float(best_g.p4.Pt())
+                cpt = float(j.CorrPt())
+                for yb in JES_Y_BINS:
+                    if yb[0] <= ay < yb[1]:
+                        for pb in JES_PT_BINS:
+                            if pb[0] <= gpt < pb[1]:
+                                d2[(yb, pb)].append(cpt / gpt)
+                                break
+                        break
+        resps[label] = d2
+
+    bins_out: list[dict[str, float | int]] = []
+    for yb in JES_Y_BINS:
+        for pb in JES_PT_BINS:
+            vm = resps["mc"][(yb, pb)]
+            vs = resps["sps"][(yb, pb)]
+            med_mc = float(np.median(vm)) if vm else 1.0
+            med_sps = float(np.median(vs)) if vs else 1.0
+            c_jes = (med_mc / med_sps) if (med_mc > 0.0 and med_sps > 0.0) else 1.0
+            bins_out.append(
+                {
+                    "y_lo": float(yb[0]),
+                    "y_hi": float(yb[1]),
+                    "pt_lo": float(pb[0]),
+                    "pt_hi": float(pb[1]),
+                    "med_mc": med_mc,
+                    "med_sps": med_sps,
+                    "c_jes": float(c_jes),
+                    "n_mc": int(len(vm)),
+                    "n_sps": int(len(vs)),
+                }
+            )
+    return {
+        "y_bins": [[float(a), float(b)] for a, b in JES_Y_BINS],
+        "pt_bins": [[float(a), float(b)] for a, b in JES_PT_BINS],
+        "bins": bins_out,
+    }
+
+
+def lookup_jes_closure(pt: float, abs_y: float, closure: dict[str, Any] | None) -> float:
+    """Looks up 2D (|y|, pT) c_JES factor, clamping to edge bins cleanly."""
+    if not closure:
+        return 1.0
+    bins = closure.get("bins") or []
+    if not bins:
+        return 1.0
+
+    y_vals = sorted({(float(b["y_lo"]), float(b["y_hi"])) for b in bins})
+    pt_vals = sorted({(float(b["pt_lo"]), float(b["pt_hi"])) for b in bins})
+    ay = min(max(abs(float(abs_y)), y_vals[0][0]), y_vals[-1][1] - 1e-9)
+    p = min(max(float(pt), pt_vals[0][0]), pt_vals[-1][1] - 1e-9)
+
+    for b in bins:
+        if float(b["y_lo"]) <= ay < float(b["y_hi"]) and float(b["pt_lo"]) <= p < float(b["pt_hi"]):
+            val = float(b.get("c_jes", 1.0))
+            return val if math.isfinite(val) and val > 0.0 else 1.0
+    return 1.0
+
+
+def apply_jes_closure_to_jets(
+    jets: Sequence[dict[str, float]],
+    closure: dict[str, Any] | None,
+) -> list[dict[str, float]]:
+    """Scales jet pt and mass by 2D MC-truth closure c_JES(|y|, pT)."""
+    if not closure:
+        return [dict(j) for j in jets]
+    out: list[dict[str, float]] = []
+    for j in jets:
+        j_new = dict(j)
+        ay = abs(float(j.get("y", j.get("eta", 0.0))))
+        cf = lookup_jes_closure(float(j["pt"]), ay, closure)
+        j_new["pt"] = float(j["pt"]) * cf
+        if "m" in j_new:
+            j_new["m"] = float(j_new["m"]) * cf
+        out.append(j_new)
+    return out
 
 
 def _extract_muons_from_tree(tree: Any, is_gen: bool = False) -> list[dict[str, float]]:
@@ -186,6 +308,7 @@ def build_sps_off_partials_from_events(
     prefilter_totals: dict[str, Any],
     eps_z_by_cut: dict[str, dict[str, float]],
     n_blocks: int = 32,
+    jes_closure: dict[str, Any] | None = None,
 ) -> tuple[list[dict[str, np.ndarray]], dict[str, Any]]:
     """
     Fills `n_blocks` Acc() blocks for detector-level SPS (MPI-OFF) events,
@@ -206,7 +329,8 @@ def build_sps_off_partials_from_events(
         if not math.isfinite(w) or w == 0.0:
             continue
 
-        cleaned_jets, sel_jets = clean_and_select_jets(ev["jets"], z["mu1"], z["mu2"])
+        jets_in = apply_jes_closure_to_jets(ev["jets"], jes_closure) if jes_closure else ev["jets"]
+        cleaned_jets, sel_jets = clean_and_select_jets(jets_in, z["mu1"], z["mu2"])
         nj = len(sel_jets)
         obs = compute_dps_observables(z, sel_jets) if nj >= 2 else None
         n_above = _n_above_grid(cleaned_jets)
@@ -261,6 +385,7 @@ def accumulate_prl_cumulative(
     events_iter: Iterable[dict[str, Any]],
     pt_grid: Sequence[float] = PRL_PT_GRID,
     cuts: Sequence[tuple[str, float]] = (("cz2", 2.0), ("cz15", 15.0), ("cz10", 10.0), ("incl", np.inf)),
+    jes_closure: dict[str, Any] | None = None,
 ) -> dict[str, dict[str, np.ndarray]]:
     """Accumulates cumulative sumw(pT > thr) and sumw2 for PRL Fig. 3 and r_{15/2}."""
     grid = np.asarray(pt_grid, dtype=float)
@@ -280,7 +405,8 @@ def accumulate_prl_cumulative(
         w = float(ev["w"]) * float(z["mu_sf"])
         if not math.isfinite(w) or w == 0.0:
             continue
-        _, sel_jets = clean_and_select_jets(ev["jets"], z["mu1"], z["mu2"])
+        jets_in = apply_jes_closure_to_jets(ev["jets"], jes_closure) if jes_closure else ev["jets"]
+        _, sel_jets = clean_and_select_jets(jets_in, z["mu1"], z["mu2"])
         pts = np.array([float(j["pt"]) for j in sel_jets], dtype=float)
         n_above = np.array([float(np.sum(pts > thr)) for thr in grid], dtype=float)
         w2 = w * w
@@ -361,13 +487,107 @@ def compute_prl_fig3_and_r152(
     }
 
 
+def fit_model_a_2param(
+    merged_npz: str | Path,
+    cuts: Sequence[str] = ("cz20", "cz10", "cz5"),
+    sels: Sequence[str] = ("eq2", "ge2"),
+    obs_list: Sequence[str] = ("dptrel", "ds", "dphijj"),
+) -> dict[str, dict[str, Any]]:
+    """2-parameter Model A fit: r_Data(bin) = A * r_SPS(bin) + g * f0 * T(bin)."""
+    from scipy.optimize import minimize
+    from scipy.stats import chi2 as chi2dist
+    from analysis.dps_template_fit.src.fit_fdps import (
+        Jobs,
+        get_cov,
+        mk_rate,
+        mk_rate_with_f0,
+        solve_chi2,
+    )
+
+    d = np.load(str(merged_npz))
+    on, sp, mx = Jobs(d, "on"), Jobs(d, "off"), Jobs(d, "mix")
+    out: dict[str, dict[str, Any]] = {}
+
+    for sel in sels:
+        for cut in cuts:
+            for obs in obs_list:
+                fr_j, fbr_j = mk_rate_with_f0([obs], sel, cut)
+                zon, cz_on = get_cov(on, fr_j, fbr_j, "on")
+                ron, f0 = zon[:-1], float(zon[-1])
+                fr, fbr = mk_rate([obs], sel, cut)
+                rsp, cr_sp = get_cov(sp, fr, fbr, "off")
+                ft, fbt = mk_rate([obs], sel, cut, norm="nz0")
+                tv, ct = get_cov(mx, ft, fbt, "mix")
+
+                nb = len(ron)
+                eye_nb = np.eye(nb, dtype=float)
+                ndof = max(1, nb - 2)
+
+                def chi2_ag(par: Sequence[float]) -> float:
+                    a_val, g_val = float(par[0]), float(par[1])
+                    if a_val < 0.0 or g_val < 0.0:
+                        return 1e30
+                    res = ron - a_val * rsp - g_val * f0 * tv
+                    j_on = np.hstack([eye_nb, (-g_val * tv)[:, None]])
+                    c_tot = j_on @ cz_on @ j_on.T + (a_val * a_val) * cr_sp + ((g_val * f0) ** 2) * ct
+                    return solve_chi2(res, c_tot)
+
+                u_sum = float(f0 * tv.sum())
+                g0 = max(1e-4, float((ron.sum() - 0.85 * rsp.sum()) / u_sum)) if u_sum > 0.0 else 0.05
+                opt = minimize(chi2_ag, [0.85, g0], bounds=[(0.0, 2.5), (0.0, 2.0)], method="L-BFGS-B")
+                a0, g_opt = float(opt.x[0]), float(opt.x[1])
+                c2_min = float(opt.fun)
+
+                ha = 1e-4
+                hg = max(1e-6, 1e-3 * max(g_opt, 1e-3))
+                ea, eg = 0.0, float("nan")
+                if a0 > 1e-4:
+                    hess = np.zeros((2, 2), dtype=float)
+                    hess[0, 0] = (chi2_ag([a0 + ha, g_opt]) - 2.0 * c2_min + chi2_ag([a0 - ha, g_opt])) / (ha * ha)
+                    hess[1, 1] = (chi2_ag([a0, g_opt + hg]) - 2.0 * c2_min + chi2_ag([a0, g_opt - hg])) / (hg * hg)
+                    hess[0, 1] = hess[1, 0] = (
+                        chi2_ag([a0 + ha, g_opt + hg])
+                        - chi2_ag([a0 + ha, g_opt - hg])
+                        - chi2_ag([a0 - ha, g_opt + hg])
+                        + chi2_ag([a0 - ha, g_opt - hg])
+                    ) / (4.0 * ha * hg)
+                    try:
+                        cov = np.linalg.inv(0.5 * hess)
+                        ea = float(np.sqrt(max(0.0, cov[0, 0])))
+                        eg = float(np.sqrt(max(0.0, cov[1, 1])))
+                    except np.linalg.LinAlgError:
+                        ea, eg = 0.0, float("nan")
+                if not math.isfinite(eg):
+                    d2g = (chi2_ag([a0, g_opt + hg]) - 2.0 * c2_min + chi2_ag([a0, max(0.0, g_opt - hg)])) / (hg * hg)
+                    eg = float(math.sqrt(2.0 / d2g)) if d2g > 0.0 else 0.0
+
+                seff = (1.0 / g_opt) if g_opt > 0.0 else float("inf")
+                seff_err = (eg / (g_opt * g_opt)) if (g_opt > 0.0 and math.isfinite(eg)) else 0.0
+                ron_sum = float(ron.sum())
+                fdps = (g_opt * u_sum / ron_sum) if ron_sum > 0.0 else 0.0
+
+                out[f"{cut}_{sel}_{obs}"] = {
+                    "A": float(a0),
+                    "A_err": float(ea),
+                    "g": float(g_opt),
+                    "g_err": float(eg),
+                    "sigma_eff": float(seff),
+                    "sigma_eff_err": float(seff_err),
+                    "f_dps": float(fdps),
+                    "chi2": float(c2_min),
+                    "ndof": int(ndof),
+                    "p": float(chi2dist.sf(c2_min, ndof)),
+                }
+    return out
+
+
 def run_fit_fdps_suite(
     merged_npz: str | Path,
     outdir: str | Path,
     cuts: Sequence[str] = ("cz20", "cz10", "cz5"),
     sels: Sequence[str] = ("eq2", "ge2"),
 ) -> dict[str, Any]:
-    """Runs fit_fdps.py on `merged_npz` across cuts and selections."""
+    """Runs fit_fdps.py on `merged_npz` across cuts and selections, plus Model A 2-param fit."""
     out_path = Path(outdir)
     fit_dir = out_path / "fits"
     fit_dir.mkdir(parents=True, exist_ok=True)
@@ -422,6 +642,11 @@ def run_fit_fdps_suite(
                 res_json = sub_all / f"fit_v3_results_{cut}_{sel}.json"
                 results[f"{cut}_{sel}_all3"] = json.loads(res_json.read_text(encoding="utf-8"))[0]
 
+    model_a_res = fit_model_a_2param(merged_npz, cuts=cuts, sels=sels)
+    for k, ma in model_a_res.items():
+        if k in results:
+            results[k]["model_a"] = ma
+
     (out_path / "data_sps_fit_summary.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
     return results
 
@@ -436,7 +661,11 @@ def _fval(x: Any, default: float = float("nan")) -> float:
 def _sigma_eff_and_errs(slot: dict[str, Any], method: str) -> tuple[float, float, float]:
     """Extracts (sigma_eff_mb, err_lo_mb, err_hi_mb) from fit_fdps.py JSON slot."""
     if not slot:
-        return float("nan"), 0.0, 0.0
+        if method == "model_a":
+        s = _fval(slot.get("sigma_eff"))
+        e = _fval(slot.get("sigma_eff_err"), 0.0)
+        return s, max(0.0, e), max(0.0, e)
+    return float("nan"), 0.0, 0.0
     if method == "integral":
         s = _fval(slot.get("sigma_eff"))
         e = _fval(slot.get("err"), 0.0)
@@ -446,7 +675,11 @@ def _sigma_eff_and_errs(slot: dict[str, Any], method: str) -> tuple[float, float
         el = _fval(slot.get("el"), 0.0)
         eh = _fval(slot.get("eh"), 0.0)
         if not math.isfinite(g) or g <= 0.0:
-            return float("nan"), 0.0, 0.0
+            if method == "model_a":
+        s = _fval(slot.get("sigma_eff"))
+        e = _fval(slot.get("sigma_eff_err"), 0.0)
+        return s, max(0.0, e), max(0.0, e)
+    return float("nan"), 0.0, 0.0
         s = 1.0 / g
         sdn = (s - 1.0 / (g + eh)) if (math.isfinite(eh) and eh > 0.0) else 0.0
         sup = (1.0 / (g - el) - s) if (math.isfinite(el) and 0.0 < el < g) else 0.0
@@ -457,10 +690,18 @@ def _sigma_eff_and_errs(slot: dict[str, Any], method: str) -> tuple[float, float
         el = _fval(slot.get("el"), 0.0)
         eh = _fval(slot.get("eh"), 0.0)
         if not math.isfinite(s) or not math.isfinite(f) or f <= 0.0:
-            return float("nan"), 0.0, 0.0
+            if method == "model_a":
+        s = _fval(slot.get("sigma_eff"))
+        e = _fval(slot.get("sigma_eff_err"), 0.0)
+        return s, max(0.0, e), max(0.0, e)
+    return float("nan"), 0.0, 0.0
         sdn = s * eh / f if math.isfinite(eh) and eh > 0.0 else 0.0
         sup = s * el / f if math.isfinite(el) and el > 0.0 else 0.0
         return s, max(0.0, sdn), max(0.0, sup)
+    if method == "model_a":
+        s = _fval(slot.get("sigma_eff"))
+        e = _fval(slot.get("sigma_eff_err"), 0.0)
+        return s, max(0.0, e), max(0.0, e)
     return float("nan"), 0.0, 0.0
 
 
@@ -474,6 +715,7 @@ def generate_data_sps_plots(
     fit_summary: dict[str, Any],
     prl_res: dict[str, Any],
     outdir: str | Path,
+    jes_closure: dict[str, Any] | None = None,
 ) -> list[Path]:
     """Generates CMS Work in Progress plots for post-fit rates, sigma_eff, Fig. 3, and r_{15/2}."""
     import matplotlib
@@ -549,11 +791,16 @@ def generate_data_sps_plots(
             saved.append(out_png)
 
     # 2) Summary of extracted sigma_eff across cuts & methods
-    fig, ax = plt.subplots(figsize=(7.0, 4.8), constrained_layout=True)
+    fig, ax = plt.subplots(figsize=(7.4, 4.9), constrained_layout=True)
     _cms_header(ax)
     cuts_plot = ["cz20", "cz10", "cz5"]
     x_base = np.arange(len(cuts_plot), dtype=float)
-    methods = [("integral", "Integral (total rate)", -0.18, "C0", "s"), ("rate_fit", r"rate_B ($\Delta S$)", 0.0, "C3", "o"), ("shape_fit", "Shape (3 obs.)", 0.18, "C2", "^")]
+    methods = [
+        ("integral", "Integral (total rate)", -0.24, "C0", "s"),
+        ("rate_fit", r"rate_B ($\Delta S$, $A=1$)", -0.08, "C3", "o"),
+        ("model_a", r"Model A ($\Delta S$, $A$ free)", 0.08, "C1", "D"),
+        ("shape_fit", "Shape (3 obs.)", 0.24, "C2", "^"),
+    ]
     for mkey, mlab, dx, col, mk in methods:
         ys_list, el_list, eh_list = [], [], []
         for c in cuts_plot:
@@ -568,18 +815,52 @@ def generate_data_sps_plots(
         eh_arr = np.asarray(eh_list, dtype=float)
         ok = np.isfinite(ys_arr)
         if np.any(ok):
-            ax.errorbar(x_base[ok] + dx, ys_arr[ok], yerr=[el_arr[ok], eh_arr[ok]], fmt=mk, color=col, ms=6.5, capsize=3, label=mlab)
+            ax.errorbar(x_base[ok] + dx, ys_arr[ok], yerr=[el_arr[ok], eh_arr[ok]], fmt=mk, color=col, ms=6.2, capsize=3, label=mlab)
     ax.axhspan(10.0, 20.0, color="gray", alpha=0.15, label="CMS/ATLAS typical (10–20 mb)")
     ax.set_xticks(x_base)
     ax.set_xticklabels([r"$p_T^Z < 20$", r"$p_T^Z < 10$", r"$p_T^Z < 5$"])
     ax.set_ylabel(r"$\sigma_{\mathrm{eff}}$ [mb]")
     ax.set_ylim(0.0, 40.0)
-    ax.legend(frameon=False, fontsize=8.5, loc="upper right")
-    ax.text(0.03, 0.95, "==2 jets selection\n" + _CMS_CUTS_TEXT, transform=ax.transAxes, va="top", fontsize=8.0)
+    ax.legend(frameon=False, fontsize=8.3, loc="upper right")
+    cjes_note = "\n" + r"SPS corrected by $c_{\mathrm{JES}}(|y|,p_T)$" if (jes_closure and jes_closure.get("bins")) else ""
+    ax.text(0.03, 0.95, "==2 jets selection\n" + _CMS_CUTS_TEXT + cjes_note, transform=ax.transAxes, va="top", fontsize=8.0)
     out_seff = plot_dir / "data_sigma_eff_summary.png"
     fig.savefig(str(out_seff), dpi=150)
     plt.close(fig)
     saved.append(out_seff)
+
+    # 2b) 2D MC-truth JES closure validation plot (when closure table is present)
+    if jes_closure and jes_closure.get("bins"):
+        fig, axes = plt.subplots(1, 2, figsize=(10.5, 4.4), sharey=True, constrained_layout=True)
+        ybins_plot = [(0.0, 1.3, r"Barrel ($|y_j| < 1.3$)"), (1.3, 2.0, r"Endcap ($1.3 \leq |y_j| < 2.0$)")]
+        for ax, (ylo, yhi, ytitle) in zip(axes, ybins_plot):
+            _cms_header(ax)
+            sub_bins = sorted(
+                [b for b in jes_closure["bins"] if abs(float(b["y_lo"]) - ylo) < 1e-6 and abs(float(b["y_hi"]) - yhi) < 1e-6],
+                key=lambda b: float(b["pt_lo"]),
+            )
+            if not sub_bins:
+                continue
+            pt_ctr = np.array([0.5 * (float(b["pt_lo"]) + min(float(b["pt_hi"]), 120.0)) for b in sub_bins])
+            r_mc = np.array([float(b["med_mc"]) for b in sub_bins])
+            r_sp_raw = np.array([float(b["med_sps"]) for b in sub_bins])
+            c_vals = np.array([float(b["c_jes"]) for b in sub_bins])
+            r_sp_cls = r_sp_raw * c_vals
+            ax.plot(pt_ctr, r_mc, "ko-", ms=5.5, label=r"MC ON (`M6_jer`)")
+            ax.plot(pt_ctr, r_sp_raw, "C3s--", ms=5.0, label="SPS raw (before $c_{\\mathrm{JES}}$)")
+            ax.plot(pt_ctr, r_sp_cls, "C0^:", ms=5.5, label="SPS closed (after $c_{\\mathrm{JES}}$)")
+            for xv, yv, cv in zip(pt_ctr, r_sp_raw, c_vals):
+                ax.text(xv, yv + 0.008, f"{cv:.3f}", ha="center", va="bottom", fontsize=7.5, color="C3")
+            ax.axhline(1.0, color="gray", ls="--", lw=1.0)
+            ax.set_xlabel(r"$p_{T}^{\mathrm{gen}}$ [GeV]")
+            ax.set_ylim(0.92, 1.13)
+            ax.text(0.04, 0.94, ytitle, transform=ax.transAxes, va="top", fontsize=9.0, fontweight="bold")
+            ax.legend(frameon=False, fontsize=8.0, loc="lower left")
+        axes[0].set_ylabel(r"Median $p_T^{\mathrm{reco}} / p_T^{\mathrm{gen}}$")
+        out_jes = plot_dir / "data_sps_jes_closure.png"
+        fig.savefig(str(out_jes), dpi=150)
+        plt.close(fig)
+        saved.append(out_jes)
 
     # 3) PRL Fig. 3 cumulative <n_jet> with SPS subtraction (cz2 and cz15)
     grid = np.asarray(prl_res["pt_grid"], dtype=float)
@@ -637,6 +918,17 @@ def generate_data_sps_plots(
 def print_measurement_summary(outdir: str | Path) -> None:
     """Prints full measurement summary from saved JSON/NPZ outputs."""
     out = Path(outdir)
+    jes_path = out / "sps_jes_closure.json"
+    if jes_path.exists():
+        jes = json.loads(jes_path.read_text(encoding="utf-8"))
+        print("=== 0) MC-truth JES closure c_JES (M6_jer / SPS) ===")
+        for b in jes.get("bins", []):
+            print(
+                f"  |y|=[{b['y_lo']:.1f},{b['y_hi']:.1f}) pT=[{b['pt_lo']:.0f},{b['pt_hi']:.0f}): "
+                f"MC={b['med_mc']:.4f} SPS={b['med_sps']:.4f} -> c_JES={b['c_jes']:.4f}"
+            )
+        print("")
+
     eps = json.loads((out / "eps_z_reco_gen.json").read_text(encoding="utf-8"))
     print("=== 1) eps_Z (RECO/GEN) in M6_jer ===")
     for c, v in eps.items():
@@ -666,14 +958,21 @@ def print_measurement_summary(outdir: str | Path) -> None:
     print("\n=== 3) fit_fdps.py results (Real Run 2017H Data) ===")
     for k in sorted(fs.keys()):
         r = fs[k]
-        rf, it, sf = r.get("rate_fit", {}), r.get("integral", {}), r.get("shape_fit", {})
+        rf, it, sf, ma = r.get("rate_fit", {}), r.get("integral", {}), r.get("shape_fit", {}), r.get("model_a", {})
         rs, rdn, rup = _sigma_eff_and_errs(rf, "rate_fit")
         is_, idn, _ = _sigma_eff_and_errs(it, "integral")
         ss, sdn, sup = _sigma_eff_and_errs(sf, "shape_fit")
+        ms, mdn, _ = _sigma_eff_and_errs(ma, "model_a")
+        ma_str = (
+            f" | modA: A={_fmt(ma.get('A'))}+/-{_fmt(ma.get('A_err'))} f={_fmt(ma.get('f_dps'), 100)}% "
+            f"seff={_fmt(ms)}+/-{_fmt(mdn)} chi2={_fmt(ma.get('chi2'))}/{ma.get('ndof', 0)}"
+            if ma
+            else ""
+        )
         print(
             f"  {k:16s} | rate_B: f={_fmt(rf.get('f_dps'), 100)}% seff={_fmt(rs)} (-{_fmt(rdn)}/+{_fmt(rup)}) chi2={_fmt(rf.get('chi2'))}/{rf.get('ndof', 0)} | "
             f"int: seff={_fmt(is_)}+/-{_fmt(idn)} | "
-            f"shape: f={_fmt(sf.get('f'), 100)}% seff={_fmt(ss)} (-{_fmt(sdn)}/+{_fmt(sup)}) chi2={_fmt(sf.get('chi2'))}/{sf.get('ndof', 0)}"
+            f"shape: f={_fmt(sf.get('f'), 100)}% seff={_fmt(ss)} (-{_fmt(sdn)}/+{_fmt(sup)}) chi2={_fmt(sf.get('chi2'))}/{sf.get('ndof', 0)}{ma_str}"
         )
 
     prl = json.loads((out / "prl_r152_sps_subtracted.json").read_text(encoding="utf-8"))
@@ -701,6 +1000,8 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--n-blocks", type=int, default=32, help="Number of jackknife blocks for SPS off__")
     ap.add_argument("--max-weight", type=float, default=1e7, help="DECISION-007 weight guard")
     ap.add_argument("--eps-z-json", default="", help="Optional cached eps_Z JSON path")
+    ap.add_argument("--jes-closure-json", default="", help="Optional cached sps_jes_closure.json path")
+    ap.add_argument("--no-jes-closure", action="store_true", help="Disable 2D MC-truth JES closure on SPS jets")
     ap.add_argument("--replot-only", action="store_true", help="Regenerate plots and print summary from --outdir")
     return ap.parse_args(argv)
 
@@ -712,9 +1013,18 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.replot_only:
         merged_npz = outdir / "merged_data_sps_fit.npz"
-        fit_summary = json.loads((outdir / "data_sps_fit_summary.json").read_text(encoding="utf-8"))
+        fit_summary_path = outdir / "data_sps_fit_summary.json"
+        fit_summary = json.loads(fit_summary_path.read_text(encoding="utf-8"))
+        if any("model_a" not in v for k, v in fit_summary.items() if not k.endswith("_all3")):
+            ma_res = fit_model_a_2param(merged_npz)
+            for k, ma in ma_res.items():
+                if k in fit_summary:
+                    fit_summary[k]["model_a"] = ma
+            fit_summary_path.write_text(json.dumps(fit_summary, indent=2) + "\n", encoding="utf-8")
         prl_res = json.loads((outdir / "prl_r152_sps_subtracted.json").read_text(encoding="utf-8"))
-        saved_plots = generate_data_sps_plots(merged_npz, fit_summary, prl_res, outdir)
+        jes_cache = Path(args.jes_closure_json) if args.jes_closure_json else (outdir / "sps_jes_closure.json")
+        jes_closure = json.loads(jes_cache.read_text(encoding="utf-8")) if (not args.no_jes_closure and jes_cache.exists()) else None
+        saved_plots = generate_data_sps_plots(merged_npz, fit_summary, prl_res, outdir, jes_closure=jes_closure)
         print(f"Replotted {len(saved_plots)} plots to {outdir / 'plots'}")
         print_measurement_summary(outdir)
         return 0
@@ -732,6 +1042,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         eps_z = measure_z_reco_gen_efficiency(args.mc_on_dir, max_weight=args.max_weight)
         eps_cache.write_text(json.dumps(eps_z, indent=2) + "\n", encoding="utf-8")
 
+    jes_closure: dict[str, Any] | None = None
+    if not args.no_jes_closure:
+        jes_cache = Path(args.jes_closure_json) if args.jes_closure_json else (outdir / "sps_jes_closure.json")
+        if jes_cache.exists():
+            jes_closure = json.loads(jes_cache.read_text(encoding="utf-8"))
+            print(f"Loaded cached c_JES closure from {jes_cache}")
+        else:
+            print(f"Measuring 2D MC-truth JES closure c_JES ({args.mc_on_dir} vs {args.sps_2j_dir}) ...")
+            jes_closure = measure_sps_jes_closure(args.mc_on_dir, args.sps_2j_dir)
+            jes_cache.write_text(json.dumps(jes_closure, indent=2) + "\n", encoding="utf-8")
+
     meta_2j = json.loads(Path(args.sps_2j_meta).read_text(encoding="utf-8"))
     meta_1j = json.loads(Path(args.sps_1j_meta).read_text(encoding="utf-8"))
 
@@ -741,6 +1062,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         prefilter_totals=meta_2j,
         eps_z_by_cut=eps_z,
         n_blocks=args.n_blocks,
+        jes_closure=jes_closure,
     )
     print(f"  SPS off__ built: {sps_summary}")
 
@@ -749,16 +1071,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         sps_blocks,
         outdir / "merged_data_sps_fit.npz",
     )
-    print("Running fit_fdps.py suite ...")
+    print("Running fit_fdps.py suite + Model A ...")
     fit_summary = run_fit_fdps_suite(merged_npz, outdir)
 
     print("Computing PRL Fig. 3 & SPS-subtracted r_{15/2} ...")
     data_cum = accumulate_prl_cumulative(iter_das_reco_events(args.data_z_dir, max_weight=args.max_weight, is_mc=False))
-    sps_cum = accumulate_prl_cumulative(iter_das_reco_events(args.sps_1j_dir, max_weight=args.max_weight, is_mc=True))
+    sps_cum = accumulate_prl_cumulative(
+        iter_das_reco_events(args.sps_1j_dir, max_weight=args.max_weight, is_mc=True),
+        jes_closure=jes_closure,
+    )
     prl_res = compute_prl_fig3_and_r152(data_cum, sps_cum, eps_z, meta_1j)
     (outdir / "prl_r152_sps_subtracted.json").write_text(json.dumps(prl_res, indent=2) + "\n", encoding="utf-8")
 
-    saved_plots = generate_data_sps_plots(merged_npz, fit_summary, prl_res, outdir)
+    saved_plots = generate_data_sps_plots(merged_npz, fit_summary, prl_res, outdir, jes_closure=jes_closure)
     print(f"Saved {len(saved_plots)} plots to {outdir / 'plots'}")
     print_measurement_summary(outdir)
     return 0
