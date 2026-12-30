@@ -507,22 +507,23 @@ def plot_prl_observables_data_mc(
             w2 = np.sum(z[f"{lab}__nja_{cut}"][:, 1, :], axis=0)[mask]
             return w / nz, np.sqrt(np.maximum(w2, 0.0)) / nz
 
-        # 1) prl_mean_njet_vs_ptmin.png (2..60 GeV log-log layout)
+        # 1) prl_mean_njet_vs_ptmin.png (linear 18..62 GeV with full headroom)
         fig1, (ax1, rax1) = plt.subplots(
-            2, 1, figsize=(7.8, 6.6), sharex=True, gridspec_kw={"height_ratios": [3, 1], "hspace": 0.06}
+            2, 1, figsize=(7.6, 6.4), sharex=True, gridspec_kw={"height_ratios": [3, 1], "hspace": 0.06}
         )
-        _apply_prl_ptmin_xaxis(ax1)
-        _apply_prl_ptmin_xaxis(rax1)
         r_vals_1, r_errs_1 = [], []
+        top_vals_1 = []
         for c in ("incl", "cz20", "cz10", "cz5", "cz2"):
             dm, de = _mean_nja("on", c)
             pos = dm > 0
             if np.any(pos):
+                top_vals_1.append(dm[pos])
                 ax1.errorbar(pts[pos], dm[pos], yerr=de[pos], fmt="o", ms=4.5, lw=1.1, color=colors[c], label=f"Data {cut_labels[c]}")
             if has_mc and f"off__nja_{c}" in z.files:
                 mm, _ = _mean_nja("off", c)
                 pos_m = mm > 0
                 if np.any(pos_m):
+                    top_vals_1.append(mm[pos_m])
                     ax1.plot(pts[pos_m], mm[pos_m], "--", lw=1.6, color=colors[c])
                 if c in ("incl", "cz20", "cz10"):
                     rat = np.divide(dm, mm, out=np.full_like(dm, np.nan), where=(mm > 0))
@@ -532,15 +533,14 @@ def plot_prl_observables_data_mc(
                     rax1.errorbar(pts, rat, yerr=rat_e, fmt="o", ms=3.8, lw=1.0, color=colors[c], label=cut_labels[c])
 
         ax1.set_yscale("log")
+        ax1.set_xlim(18.0, 62.0)
+        if top_vals_1:
+            all_t1 = np.concatenate(top_vals_1)
+            ax1.set_ylim(max(1e-5, float(np.min(all_t1)) * 0.4), float(np.max(all_t1)) * 3.5)
         ax1.set_ylabel(r"$\langle n_{\mathrm{jet}}(p_T > p_T^{\min},\, |y|<2.0)\rangle$", fontsize=10.5)
         ax1.legend(frameon=False, loc="lower left", ncol=2, fontsize=8.0)
         ax1.text(0.0, 1.02, r"$\mathbf{CMS}\ \mathit{Work\ in\ Progress}$", transform=ax1.transAxes, fontsize=11.5)
         ax1.text(1.0, 1.02, r"219 pb$^{-1}$ (13 TeV)", transform=ax1.transAxes, ha="right", fontsize=10.5)
-        ax1.text(
-            0.34, 0.56,
-            "CMS AK4 jet threshold\n" + r"($p_T^j < 20$ GeV)",
-            transform=ax1.transAxes, ha="center", va="center", fontsize=8.5, color="#444444",
-        )
         cuts_note_1 = _CMS_CUTS_TEXT + ("\nMarkers: Data | Dashed: MC (UL17 CP5)" if has_mc else "")
         ax1.text(0.97, 0.95, cuts_note_1, transform=ax1.transAxes, ha="right", va="top", fontsize=7.8)
 
@@ -555,16 +555,22 @@ def plot_prl_observables_data_mc(
         plt.close(fig1)
         created.append(str(fp1))
 
-        # 2a & 2b) prl_fig3_cz2_data_mc_mix.png & prl_fig3_cz10_data_mc_mix.png
-        for cut_key in ("cz2", "cz10"):
+        # 2) prl_fig3_{cz2,cz10}_data_mc_mix.png (linear 18..62 GeV) + 1 copy 2..60 GeV
+        def _plot_fig3_single(cut_key: str, out_path: Path, *, full_2to60: bool = False) -> None:
             fig_c, (ax_c, rax_c) = plt.subplots(
                 2, 1, figsize=(7.6, 6.4), sharex=True, gridspec_kw={"height_ratios": [3, 1], "hspace": 0.06}
             )
-            _apply_prl_ptmin_xaxis(ax_c)
-            _apply_prl_ptmin_xaxis(rax_c)
+            if full_2to60:
+                _apply_prl_ptmin_xaxis(ax_c)
+                _apply_prl_ptmin_xaxis(rax_c)
+            else:
+                ax_c.set_xlim(18.0, 62.0)
+
+            top_vals_c = []
             dm, de = _mean_nja("on", cut_key)
             pos_d = dm > 0
             if np.any(pos_d):
+                top_vals_c.append(dm[pos_d])
                 ax_c.errorbar(pts[pos_d], dm[pos_d], yerr=de[pos_d], fmt="o", ms=4.8, lw=1.2, color="black", label="Data Run 2017H", zorder=5)
 
             r_vals_c, r_errs_c = [], []
@@ -572,6 +578,7 @@ def plot_prl_observables_data_mc(
                 mm, _ = _mean_nja("off", cut_key)
                 pos_m = mm > 0
                 if np.any(pos_m):
+                    top_vals_c.append(mm[pos_m])
                     ax_c.plot(pts[pos_m], mm[pos_m], "--", lw=1.9, color="#1f77b4", label="MC FullSim (UL17 CP5)")
                 rm = np.divide(dm, mm, out=np.full_like(dm, np.nan), where=(mm > 0))
                 r_vals_c.append(rm)
@@ -584,6 +591,7 @@ def plot_prl_observables_data_mc(
                 xe = te / float(sigma_eff_ref_mb)
                 pos_x = xm > 0
                 if np.any(pos_x):
+                    top_vals_c.append(xm[pos_x])
                     ax_c.plot(pts[pos_x], xm[pos_x], "-", lw=2.0, color="#9467bd", label=rf"Data DPS Mix ($T_{{\mathrm{{Mix}}}} / {sigma_eff_ref_mb:g}\ \mathrm{{mb}}$)")
                     ax_c.fill_between(pts[pos_x], np.maximum(1e-7, (xm - xe)[pos_x]), (xm + xe)[pos_x], color="#9467bd", alpha=0.22)
                 rx = np.divide(dm, xm, out=np.full_like(dm, np.nan), where=(xm > 0))
@@ -593,20 +601,30 @@ def plot_prl_observables_data_mc(
                 rax_c.errorbar(pts, rx, yerr=rxe, fmt="o", ms=4.0, lw=1.0, color="#9467bd", label="Data / Mix")
 
             ax_c.set_yscale("log")
+            if top_vals_c:
+                all_tc = np.concatenate(top_vals_c)
+                ax_c.set_ylim(max(1e-5, float(np.min(all_tc)) * 0.4), float(np.max(all_tc)) * 3.5)
             ax_c.set_ylabel(r"$\langle n_{\mathrm{jet}}(p_T > p_T^{\min},\, |y|<2.0)\rangle$", fontsize=10.5)
             ax_c.legend(frameon=False, loc="lower left", fontsize=8.5)
             ax_c.text(0.0, 1.02, r"$\mathbf{CMS}\ \mathit{Work\ in\ Progress}$", transform=ax_c.transAxes, fontsize=11.5)
             ax_c.text(1.0, 1.02, r"219 pb$^{-1}$ (13 TeV)", transform=ax_c.transAxes, ha="right", fontsize=10.5)
-            ax_c.text(
-                0.34, 0.56,
-                "CMS AK4 jet threshold\n" + r"($p_T^j < 20$ GeV)",
-                transform=ax_c.transAxes, ha="center", va="center", fontsize=8.5, color="#444444",
-            )
-            ax_c.text(
-                0.97, 0.95,
-                f"{cut_labels[cut_key]}\n{_CMS_CUTS_TEXT}",
-                transform=ax_c.transAxes, ha="right", va="top", fontsize=8.0,
-            )
+            if full_2to60:
+                ax_c.text(
+                    0.34, 0.45,
+                    "CMS AK4 jet threshold\n" + r"($p_T^j < 20$ GeV)",
+                    transform=ax_c.transAxes, ha="center", va="center", fontsize=8.5, color="#444444",
+                )
+                ax_c.text(
+                    0.04, 0.95,
+                    f"{cut_labels[cut_key]}\n{_CMS_CUTS_TEXT}",
+                    transform=ax_c.transAxes, ha="left", va="top", fontsize=7.8,
+                )
+            else:
+                ax_c.text(
+                    0.97, 0.95,
+                    f"{cut_labels[cut_key]}\n{_CMS_CUTS_TEXT}",
+                    transform=ax_c.transAxes, ha="right", va="top", fontsize=8.0,
+                )
 
             rax_c.axhline(1.0, color="gray", ls="--", lw=1.0)
             loc_y, hic_y = _dynamic_ratio_ylim(r_vals_c, r_errs_c, default_lo=0.3, default_hi=2.0)
@@ -614,10 +632,13 @@ def plot_prl_observables_data_mc(
             rax_c.set_ylabel("Data / Model", fontsize=10)
             rax_c.set_xlabel(r"$p_{T,j}^{\min}$ [GeV]", fontsize=11)
             rax_c.legend(frameon=False, loc="upper left", ncol=2, fontsize=8.2)
-            fp_c = out / f"prl_fig3_{cut_key}_data_mc_mix.png"
-            fig_c.savefig(fp_c, dpi=150, bbox_inches="tight")
+            fig_c.savefig(out_path, dpi=150, bbox_inches="tight")
             plt.close(fig_c)
-            created.append(str(fp_c))
+            created.append(str(out_path))
+
+        _plot_fig3_single("cz2", out / "prl_fig3_cz2_data_mc_mix.png", full_2to60=False)
+        _plot_fig3_single("cz10", out / "prl_fig3_cz10_data_mc_mix.png", full_2to60=False)
+        _plot_fig3_single("cz2", out / "prl_fig3_cz2_data_mc_mix_2to60.png", full_2to60=True)
 
         # 3) prl_njet_multiplicity_cuts.png (dynamic Data/MC Y-axis + full cuts)
         fig2 = plt.figure(figsize=(10.6, 8.2))
