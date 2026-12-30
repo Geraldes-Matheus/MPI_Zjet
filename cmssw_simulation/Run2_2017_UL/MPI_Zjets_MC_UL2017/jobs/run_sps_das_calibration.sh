@@ -139,7 +139,7 @@ EOF
     NODUP_CFG="${WORK_DIR}/run_ntupliser_nodup.py"
     cat > "${NODUP_CFG}" << EOF
 import FWCore.ParameterSet.Config as cms
-exec(compile(open("${DAS_BASE}/Core/Ntupliser/python/Ntupliser_cfg.py").read(), "${DAS_BASE}/Core/Ntupliser/python/Ntupliser_cfg.py", "exec"))
+exec(compile(open("${DAS_BASE}/Core/Ntupliser/python/Ntupliser_cfg.py", encoding="utf-8").read(), "${DAS_BASE}/Core/Ntupliser/python/Ntupliser_cfg.py", "exec"))
 process.source.duplicateCheckMode = cms.untracked.string("noDuplicateCheck")
 EOF
 

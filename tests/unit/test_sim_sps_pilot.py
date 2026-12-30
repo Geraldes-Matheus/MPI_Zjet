@@ -278,13 +278,11 @@ class TestSimSpsPilot(unittest.TestCase):
             n_above_0 = np.zeros(12)
             for _ in range(n_blocks):
                 a_on, a_mix = Acc(), Acc()
-                # 10,000 Z0j + 1,000 Z1j per block (nz_cz10 = 11,160 -> f0 ~ 0.896)
+                # 10,000 Z0j + 1,000 Z1j per block (nz_cz10 = 11,045 -> f0 ~ 0.905)
                 for _ in range(10000):
                     a_on.fill(1.0, 5.0, 0, None, n_above_0)
-                    a_mix.fill(1.0, 5.0, 0, None, n_above_0)
                 for _ in range(1000):
                     a_on.fill(1.0, 5.0, 1, None, n_above_0)
-                    a_mix.fill(1.0, 5.0, 1, None, n_above_0)
                 # SPS (25 eq2) + DPS (10000 * 0.04 / 20.0 = 20 eq2) -> total ~45 eq2
                 for _ in range(int(rng.poisson(25))):
                     a_on.fill(1.0, 5.0, 2, _sample_obs("off"), n_above_0)
@@ -302,6 +300,8 @@ class TestSimSpsPilot(unittest.TestCase):
             for k in on_blocks[0]:
                 payload[f"on__{k}"] = np.stack([b[k] for b in on_blocks], axis=0)
                 payload[f"mix__{k}"] = np.stack([b[k] for b in mix_blocks], axis=0)
+            for c in ("incl", "cz20", "cz10", "cz5", "cz2"):
+                payload[f"mix__nz0_{c}"] = np.full((n_blocks, 1), 10000.0)
             np.savez_compressed(str(data_mix_npz), **payload)
 
             # Synthetic SPS pre-filtered events (200 eq2 events over effective Z = 100,000 -> rate = 0.0020)

@@ -450,7 +450,7 @@ def generate_data_sps_plots(
     nz_on = {c: float(np.sum(d[f"on__nz_{c}"][:, 0])) for c in ("cz20", "cz10", "cz5")}
     nz_sps = {c: float(np.sum(d[f"off__nz_{c}"][:, 0])) for c in ("cz20", "cz10", "cz5")}
     nz0_on = {c: float(np.sum(d[f"on__nj_{c}"][:, 0, 0])) for c in ("cz20", "cz10", "cz5")}
-    nz0_mix = {c: float(np.sum(d[f"mix__nj_{c}"][:, 0, 0])) for c in ("cz20", "cz10", "cz5")}
+    nz0_mix = {c: float(np.sum(d[f"mix__nz0_{c}"][:, 0])) for c in ("cz20", "cz10", "cz5")}
 
     obs_labels = {
         "dptrel": r"$\Delta p_T^{\mathrm{rel}}$",
