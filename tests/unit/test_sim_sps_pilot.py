@@ -317,8 +317,8 @@ class TestSimSpsPilot(unittest.TestCase):
                         {"pt": 42.0, "eta": 0.0, "y": 0.0, "phi": math.pi, "m": 0.10566, "q": -1, "w": 1.0},
                     ],
                     "jets": [
-                        {"pt": pt1, "eta": 0.2, "y": 0.2, "phi": 0.8, "m": 2.0, "w": 1.0},
-                        {"pt": pt2, "eta": -0.3, "y": -0.3, "phi": 0.8 + dphi, "m": 2.0, "w": 1.0},
+                        {"pt": pt1, "eta": 0.6, "y": 0.6, "phi": 0.8, "m": 2.0, "w": 1.0},
+                        {"pt": pt2, "eta": -0.8, "y": -0.8, "phi": 0.8 + dphi, "m": 2.0, "w": 1.0},
                     ],
                 })
             pref_totals = {
