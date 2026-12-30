@@ -109,6 +109,9 @@ class TestSimSpsPilot(unittest.TestCase):
             "process.p = cms.Path(process.generator * process.generatorSmeared * process.genParticles)",
         ):
             self.assertIn(needle, txt)
+        # CMSSW_10_6_48_patch1 usa Python 2.7: evitar f-strings e open(..., encoding=)
+        self.assertNotIn('f"', txt)
+        self.assertNotIn("encoding=", txt)
 
     def test_no_hardcoded_user_paths_and_shell_balance(self):
         bad_pat = re.compile(r"/afs/cern\.ch/user/m/mgeralde|/eos/cms/store/group/phys_smp/ec/mgeralde")

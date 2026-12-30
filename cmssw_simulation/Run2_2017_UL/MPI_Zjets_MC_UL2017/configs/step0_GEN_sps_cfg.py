@@ -28,13 +28,8 @@ options.register(
     VarParsing.varType.string,
     "Arquivo HepMC2 de entrada",
 )
-options.register(
-    "outputFile",
-    "step0_GEN.root",
-    VarParsing.multiplicity.singleton,
-    VarParsing.varType.string,
-    "Arquivo ROOT de saida",
-)
+options.outputFile = "step0_GEN.root"
+options.maxEvents = -1
 options.register(
     "seedMetaOut",
     "",
@@ -46,8 +41,8 @@ options.parseArguments()
 
 initial_seed = (int(options.baseSeed) + 10007 * int(options.jobId)) % 900000000 + 1
 lumi_id = int(options.jobId) + 1
-meta_path = options.seedMetaOut or f"seed_metadata_step0_job{int(options.jobId)}.json"
-with open(meta_path, "w", encoding="utf-8") as mf:
+meta_path = options.seedMetaOut or ("seed_metadata_step0_job%d.json" % int(options.jobId))
+with open(meta_path, "w") as mf:
     json.dump(
         {
             "job_id": int(options.jobId),
