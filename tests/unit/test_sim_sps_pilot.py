@@ -110,7 +110,8 @@ class TestSimSpsPilot(unittest.TestCase):
         ):
             self.assertIn(needle, txt)
         # CMSSW_10_6_48_patch1 usa Python 2.7: evitar f-strings e open(..., encoding=)
-        self.assertNotIn('f"', txt)
+        self.assertIn("VarParsing()", txt)
+        self.assertIsNone(re.search(r'(?<!\w)f["\']', txt))
         self.assertNotIn("encoding=", txt)
 
     def test_no_hardcoded_user_paths_and_shell_balance(self):

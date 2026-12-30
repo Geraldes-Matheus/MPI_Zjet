@@ -6,7 +6,7 @@ import os
 import FWCore.ParameterSet.Config as cms
 from FWCore.ParameterSet.VarParsing import VarParsing
 
-options = VarParsing("analysis")
+options = VarParsing()
 options.register(
     "jobId",
     int(os.environ.get("CMSSW_JOB_ID", "0")),
@@ -28,8 +28,20 @@ options.register(
     VarParsing.varType.string,
     "Arquivo HepMC2 de entrada",
 )
-options.outputFile = "step0_GEN.root"
-options.maxEvents = -1
+options.register(
+    "outputFile",
+    "step0_GEN.root",
+    VarParsing.multiplicity.singleton,
+    VarParsing.varType.string,
+    "Arquivo ROOT de saida",
+)
+options.register(
+    "maxEvents",
+    -1,
+    VarParsing.multiplicity.singleton,
+    VarParsing.varType.int,
+    "Numero maximo de eventos (-1 = todos)",
+)
 options.register(
     "seedMetaOut",
     "",
