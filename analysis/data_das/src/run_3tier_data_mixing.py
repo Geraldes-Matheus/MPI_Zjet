@@ -38,6 +38,41 @@ from analysis.data_das.src.das_to_onoff_npz import (
     select_dimuon,
 )
 
+_CMS_CUTS_TEXT = (
+    r"$\mathrm{anti}\text{-}k_T\ R=0.4,\ |y_j|<2.0,\ p_T^j>20\ \mathrm{GeV}$" + "\n"
+    r"$60 < M_{\mu\mu} < 120\ \mathrm{GeV},\ p_T^\mu>25\ \mathrm{GeV},\ |y_\mu|<2.4$"
+)
+
+
+def _dynamic_ratio_ylim(
+    vals_list: list[np.ndarray],
+    errs_list: list[np.ndarray] | None = None,
+    *,
+    default_lo: float = 0.5,
+    default_hi: float = 1.5,
+    hard_lo: float = 0.0,
+    hard_hi: float = 5.0,
+) -> tuple[float, float]:
+    """Computes clean ratio-panel Y limits that avoid clipping points above default_hi."""
+    lows, highs = [], []
+    for idx, v in enumerate(vals_list):
+        arr = np.asarray(v, dtype=float)
+        err = np.asarray(errs_list[idx], dtype=float) if (errs_list is not None and idx < len(errs_list)) else np.zeros_like(arr)
+        fin = np.isfinite(arr)
+        if not np.any(fin):
+            continue
+        e_clean = np.where(np.isfinite(err) & (err >= 0.0), err, 0.0)
+        lows.append(float(np.nanmin(arr[fin] - e_clean[fin])))
+        highs.append(float(np.nanmax(arr[fin] + e_clean[fin])))
+    if not lows:
+        return default_lo, default_hi
+    min_v = min(lows)
+    max_v = max(highs)
+    span = max(0.2, max_v - min_v)
+    lo = max(hard_lo, min(default_lo, min_v - 0.15 * span))
+    hi = min(hard_hi, max(default_hi, max_v + 0.15 * span))
+    return lo, hi
+
 
 def stitch_zb_weight_from_donors(
     zb_donors: list[dict[str, Any]],
@@ -334,15 +369,18 @@ def plot_data_mix_mc_comparison(
                         ax.step(edges, np.r_[m_pdf, m_pdf[-1]], where="post", color="#1f77b4", ls="--", lw=1.7, label="MC FullSim (UL17 CP5)")
 
                 ax.errorbar(centers, d_pdf, yerr=d_err, fmt="o", color="black", ms=4.2, lw=1.2, label="Data Run 2017H", zorder=5)
-                ax.set_ylim(0.0, float(max(np.max(d_pdf), np.max(x_pdf), np.max(m_pdf) if m_pdf is not None else 0.0)) * 1.28)
+                ax.set_ylim(0.0, float(max(np.max(d_pdf), np.max(x_pdf), np.max(m_pdf) if m_pdf is not None else 0.0)) * 1.38)
                 ax.set_ylabel(r"$(1/N)\,\mathrm{d}N/\mathrm{d}x$", fontsize=11)
-                ax.legend(frameon=False, loc="upper left", fontsize=9.2)
+                ax.legend(frameon=False, loc="upper left", fontsize=9.0)
                 ax.text(0.0, 1.02, r"$\mathbf{CMS}\ \mathit{Work\ in\ Progress}$", transform=ax.transAxes, fontsize=11.5)
                 ax.text(1.0, 1.02, r"219 pb$^{-1}$ (13 TeV)", transform=ax.transAxes, ha="right", fontsize=10.5)
                 ax.text(
-                    0.96, 0.90,
-                    f"{cut_txt.get(cut, cut)}\n" + (r"$N_{\mathrm{jet}} = 2$" if sel == "eq2" else r"$N_{\mathrm{jet}} \geq 2$"),
-                    transform=ax.transAxes, ha="right", va="top", fontsize=9.5,
+                    0.96, 0.94,
+                    f"{cut_txt.get(cut, cut)}, "
+                    + (r"$N_{\mathrm{jet}} = 2$" if sel == "eq2" else r"$N_{\mathrm{jet}} \geq 2$")
+                    + "\n"
+                    + _CMS_CUTS_TEXT,
+                    transform=ax.transAxes, ha="right", va="top", fontsize=7.8,
                 )
 
                 rax.axhline(1.0, color="gray", ls="--", lw=1.0)
@@ -377,17 +415,20 @@ def plot_data_mix_mc_comparison(
 
                     pos_l = np.concatenate([d_f[d_f > 0], x_f[x_f > 0], m_f[m_f > 0] if m_f is not None else np.array([])])
                     ymin_l = max(1e-3, float(np.min(pos_l)) * 0.5) if pos_l.size > 0 else 1e-3
-                    ymax_l = float(np.max(pos_l)) * 2.5 if pos_l.size > 0 else 1.0
+                    ymax_l = float(np.max(pos_l)) * 3.2 if pos_l.size > 0 else 1.0
                     ax_l.set_yscale("log")
                     ax_l.set_ylim(ymin_l, ymax_l)
                     ax_l.set_ylabel(r"$\mathrm{d}N / N$", fontsize=11)
-                    ax_l.legend(frameon=False, loc="lower left", fontsize=9.2)
+                    ax_l.legend(frameon=False, loc="lower left", fontsize=9.0)
                     ax_l.text(0.0, 1.02, r"$\mathbf{CMS}\ \mathit{Work\ in\ Progress}$", transform=ax_l.transAxes, fontsize=11.5)
                     ax_l.text(1.0, 1.02, r"219 pb$^{-1}$ (13 TeV)", transform=ax_l.transAxes, ha="right", fontsize=10.5)
                     ax_l.text(
-                        0.96, 0.92,
-                        f"{cut_txt.get(cut, cut)}\n" + (r"$N_{\mathrm{jet}} = 2$" if sel == "eq2" else r"$N_{\mathrm{jet}} \geq 2$"),
-                        transform=ax_l.transAxes, ha="right", va="top", fontsize=9.5,
+                        0.96, 0.94,
+                        f"{cut_txt.get(cut, cut)}, "
+                        + (r"$N_{\mathrm{jet}} = 2$" if sel == "eq2" else r"$N_{\mathrm{jet}} \geq 2$")
+                        + "\n"
+                        + _CMS_CUTS_TEXT,
+                        transform=ax_l.transAxes, ha="right", va="top", fontsize=7.8,
                     )
 
                     rax_l.axhline(1.0, color="gray", ls="--", lw=1.0)
@@ -411,6 +452,8 @@ def plot_data_mix_mc_comparison(
 def plot_prl_observables_data_mc(
     merged_npz: str | Path,
     out_dir: str | Path,
+    *,
+    sigma_eff_ref_mb: float = 15.0,
 ) -> list[str]:
     """Generates PRL 132 (2024) cumulative jet-rate and multiplicity plots from merged .npz."""
     import matplotlib  # noqa: PLC0415
@@ -418,6 +461,7 @@ def plot_prl_observables_data_mc(
     matplotlib.use("Agg")
     import matplotlib.gridspec as gridspec  # noqa: PLC0415
     import matplotlib.pyplot as plt  # noqa: PLC0415
+    from matplotlib.ticker import FixedLocator, ScalarFormatter  # noqa: PLC0415
 
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -438,9 +482,18 @@ def plot_prl_observables_data_mc(
         "cz2": "#9467bd",
     }
 
+    def _apply_prl_ptmin_xaxis(ax: Any) -> None:
+        ax.set_xscale("log")
+        ax.set_xlim(2.0, 60.0)
+        ax.xaxis.set_major_locator(FixedLocator([2, 3, 5, 10, 20, 30, 40, 50, 60]))
+        ax.xaxis.set_major_formatter(ScalarFormatter())
+        ax.ticklabel_format(axis="x", style="plain")
+        ax.axvspan(2.0, 20.0, color="#dddddd", alpha=0.35, zorder=0)
+        ax.axvline(20.0, color="gray", ls=":", lw=1.1, zorder=1)
+
     with np.load(merged_npz) as z:
         thr = np.asarray(z["thr_grid"], dtype=float)
-        mask = thr >= 20.0
+        mask = (thr >= 20.0) & (thr <= 60.0)
         pts = thr[mask]
         has_mc = "off__nja_incl" in z.files
         has_mix = "mix__nja_cz10" in z.files
@@ -454,10 +507,13 @@ def plot_prl_observables_data_mc(
             w2 = np.sum(z[f"{lab}__nja_{cut}"][:, 1, :], axis=0)[mask]
             return w / nz, np.sqrt(np.maximum(w2, 0.0)) / nz
 
-        # 1) prl_mean_njet_vs_ptmin.png
+        # 1) prl_mean_njet_vs_ptmin.png (2..60 GeV log-log layout)
         fig1, (ax1, rax1) = plt.subplots(
-            2, 1, figsize=(7.6, 6.4), sharex=True, gridspec_kw={"height_ratios": [3, 1], "hspace": 0.06}
+            2, 1, figsize=(7.8, 6.6), sharex=True, gridspec_kw={"height_ratios": [3, 1], "hspace": 0.06}
         )
+        _apply_prl_ptmin_xaxis(ax1)
+        _apply_prl_ptmin_xaxis(rax1)
+        r_vals_1, r_errs_1 = [], []
         for c in ("incl", "cz20", "cz10", "cz5", "cz2"):
             dm, de = _mean_nja("on", c)
             pos = dm > 0
@@ -471,28 +527,99 @@ def plot_prl_observables_data_mc(
                 if c in ("incl", "cz20", "cz10"):
                     rat = np.divide(dm, mm, out=np.full_like(dm, np.nan), where=(mm > 0))
                     rat_e = np.divide(de, mm, out=np.full_like(de, np.nan), where=(mm > 0))
+                    r_vals_1.append(rat)
+                    r_errs_1.append(rat_e)
                     rax1.errorbar(pts, rat, yerr=rat_e, fmt="o", ms=3.8, lw=1.0, color=colors[c], label=cut_labels[c])
 
         ax1.set_yscale("log")
-        ax1.set_xlim(18.0, 84.0)
         ax1.set_ylabel(r"$\langle n_{\mathrm{jet}}(p_T > p_T^{\min},\, |y|<2.0)\rangle$", fontsize=10.5)
-        ax1.legend(frameon=False, loc="lower left", ncol=2, fontsize=8.3)
+        ax1.legend(frameon=False, loc="lower left", ncol=2, fontsize=8.0)
         ax1.text(0.0, 1.02, r"$\mathbf{CMS}\ \mathit{Work\ in\ Progress}$", transform=ax1.transAxes, fontsize=11.5)
         ax1.text(1.0, 1.02, r"219 pb$^{-1}$ (13 TeV)", transform=ax1.transAxes, ha="right", fontsize=10.5)
-        if has_mc:
-            ax1.text(0.97, 0.94, "Markers: Data | Dashed: MC (UL17 CP5)", transform=ax1.transAxes, ha="right", va="top", fontsize=8.8)
+        ax1.text(
+            0.34, 0.56,
+            "CMS AK4 jet threshold\n" + r"($p_T^j < 20$ GeV)",
+            transform=ax1.transAxes, ha="center", va="center", fontsize=8.5, color="#444444",
+        )
+        cuts_note_1 = _CMS_CUTS_TEXT + ("\nMarkers: Data | Dashed: MC (UL17 CP5)" if has_mc else "")
+        ax1.text(0.97, 0.95, cuts_note_1, transform=ax1.transAxes, ha="right", va="top", fontsize=7.8)
 
         rax1.axhline(1.0, color="gray", ls="--", lw=1.0)
-        rax1.set_ylim(0.5, 1.5)
+        lo1, hi1 = _dynamic_ratio_ylim(r_vals_1, r_errs_1, default_lo=0.5, default_hi=1.5)
+        rax1.set_ylim(lo1, hi1)
         rax1.set_ylabel("Data / MC", fontsize=10)
-        rax1.set_xlabel(r"$p_T^{\min}$ [GeV]", fontsize=11)
+        rax1.set_xlabel(r"$p_{T,j}^{\min}$ [GeV]", fontsize=11)
         rax1.legend(frameon=False, loc="upper right", ncol=3, fontsize=8.0)
         fp1 = out / "prl_mean_njet_vs_ptmin.png"
         fig1.savefig(fp1, dpi=150, bbox_inches="tight")
         plt.close(fig1)
         created.append(str(fp1))
 
-        # 2) prl_njet_multiplicity_cuts.png
+        # 2a & 2b) prl_fig3_cz2_data_mc_mix.png & prl_fig3_cz10_data_mc_mix.png
+        for cut_key in ("cz2", "cz10"):
+            fig_c, (ax_c, rax_c) = plt.subplots(
+                2, 1, figsize=(7.6, 6.4), sharex=True, gridspec_kw={"height_ratios": [3, 1], "hspace": 0.06}
+            )
+            _apply_prl_ptmin_xaxis(ax_c)
+            _apply_prl_ptmin_xaxis(rax_c)
+            dm, de = _mean_nja("on", cut_key)
+            pos_d = dm > 0
+            if np.any(pos_d):
+                ax_c.errorbar(pts[pos_d], dm[pos_d], yerr=de[pos_d], fmt="o", ms=4.8, lw=1.2, color="black", label="Data Run 2017H", zorder=5)
+
+            r_vals_c, r_errs_c = [], []
+            if has_mc and f"off__nja_{cut_key}" in z.files:
+                mm, _ = _mean_nja("off", cut_key)
+                pos_m = mm > 0
+                if np.any(pos_m):
+                    ax_c.plot(pts[pos_m], mm[pos_m], "--", lw=1.9, color="#1f77b4", label="MC FullSim (UL17 CP5)")
+                rm = np.divide(dm, mm, out=np.full_like(dm, np.nan), where=(mm > 0))
+                r_vals_c.append(rm)
+                r_errs_c.append(np.zeros_like(rm))
+                rax_c.plot(pts, rm, "o", ms=4.0, mfc="none", mec="#1f77b4", alpha=0.9, label="Data / MC")
+
+            if has_mix and f"mix__nja_{cut_key}" in z.files:
+                tm, te = _mean_nja("mix", cut_key)
+                xm = tm / float(sigma_eff_ref_mb)
+                xe = te / float(sigma_eff_ref_mb)
+                pos_x = xm > 0
+                if np.any(pos_x):
+                    ax_c.plot(pts[pos_x], xm[pos_x], "-", lw=2.0, color="#9467bd", label=rf"Data DPS Mix ($T_{{\mathrm{{Mix}}}} / {sigma_eff_ref_mb:g}\ \mathrm{{mb}}$)")
+                    ax_c.fill_between(pts[pos_x], np.maximum(1e-7, (xm - xe)[pos_x]), (xm + xe)[pos_x], color="#9467bd", alpha=0.22)
+                rx = np.divide(dm, xm, out=np.full_like(dm, np.nan), where=(xm > 0))
+                rxe = np.divide(de, xm, out=np.full_like(de, np.nan), where=(xm > 0))
+                r_vals_c.append(rx)
+                r_errs_c.append(rxe)
+                rax_c.errorbar(pts, rx, yerr=rxe, fmt="o", ms=4.0, lw=1.0, color="#9467bd", label="Data / Mix")
+
+            ax_c.set_yscale("log")
+            ax_c.set_ylabel(r"$\langle n_{\mathrm{jet}}(p_T > p_T^{\min},\, |y|<2.0)\rangle$", fontsize=10.5)
+            ax_c.legend(frameon=False, loc="lower left", fontsize=8.5)
+            ax_c.text(0.0, 1.02, r"$\mathbf{CMS}\ \mathit{Work\ in\ Progress}$", transform=ax_c.transAxes, fontsize=11.5)
+            ax_c.text(1.0, 1.02, r"219 pb$^{-1}$ (13 TeV)", transform=ax_c.transAxes, ha="right", fontsize=10.5)
+            ax_c.text(
+                0.34, 0.56,
+                "CMS AK4 jet threshold\n" + r"($p_T^j < 20$ GeV)",
+                transform=ax_c.transAxes, ha="center", va="center", fontsize=8.5, color="#444444",
+            )
+            ax_c.text(
+                0.97, 0.95,
+                f"{cut_labels[cut_key]}\n{_CMS_CUTS_TEXT}",
+                transform=ax_c.transAxes, ha="right", va="top", fontsize=8.0,
+            )
+
+            rax_c.axhline(1.0, color="gray", ls="--", lw=1.0)
+            loc_y, hic_y = _dynamic_ratio_ylim(r_vals_c, r_errs_c, default_lo=0.3, default_hi=2.0)
+            rax_c.set_ylim(loc_y, hic_y)
+            rax_c.set_ylabel("Data / Model", fontsize=10)
+            rax_c.set_xlabel(r"$p_{T,j}^{\min}$ [GeV]", fontsize=11)
+            rax_c.legend(frameon=False, loc="upper left", ncol=2, fontsize=8.2)
+            fp_c = out / f"prl_fig3_{cut_key}_data_mc_mix.png"
+            fig_c.savefig(fp_c, dpi=150, bbox_inches="tight")
+            plt.close(fig_c)
+            created.append(str(fp_c))
+
+        # 3) prl_njet_multiplicity_cuts.png (dynamic Data/MC Y-axis + full cuts)
         fig2 = plt.figure(figsize=(10.6, 8.2))
         outer = gridspec.GridSpec(2, 2, wspace=0.28, hspace=0.32)
         nj_edges = np.arange(-0.5, 6.5, 1.0)
@@ -515,10 +642,11 @@ def plot_prl_observables_data_mc(
             ax.set_yscale("log")
             pos_v = np.concatenate([dw[dw > 0], mp[mp > 0] if mp is not None else np.array([])])
             if pos_v.size > 0:
-                ax.set_ylim(max(1e-5, float(np.min(pos_v)) * 0.3), 2.5)
+                ax.set_ylim(max(1e-5, float(np.min(pos_v)) * 0.3), 3.0)
             ax.set_ylabel(r"$P(N_{\mathrm{jet}})$", fontsize=9.8)
             plt.setp(ax.get_xticklabels(), visible=False)
-            ax.text(0.95, 0.90, cut_labels[c], transform=ax.transAxes, ha="right", va="top", fontsize=9.0)
+            note = f"{cut_labels[c]}\n{_CMS_CUTS_TEXT}" if idx == 0 else cut_labels[c]
+            ax.text(0.96, 0.94, note, transform=ax.transAxes, ha="right", va="top", fontsize=7.6 if idx == 0 else 9.0)
             if idx == 0:
                 ax.text(0.0, 1.02, r"$\mathbf{CMS}\ \mathit{Work\ in\ Progress}$", transform=ax.transAxes, fontsize=11)
                 ax.text(1.0, 1.02, r"219 pb$^{-1}$ (13 TeV)", transform=ax.transAxes, ha="right", fontsize=10)
@@ -528,7 +656,10 @@ def plot_prl_observables_data_mc(
                 r = np.divide(dw, mp, out=np.full_like(dw, np.nan), where=(mp > 0))
                 re = np.divide(de, mp, out=np.full_like(de, np.nan), where=(mp > 0))
                 rax.errorbar(nj_centers, r, yerr=re, fmt="o", color="black", ms=3.5, lw=1.0)
-            rax.set_ylim(0.5, 1.5)
+                lo_n, hi_n = _dynamic_ratio_ylim([r], [re], default_lo=0.5, default_hi=1.55, hard_lo=0.0, hard_hi=5.0)
+            else:
+                lo_n, hi_n = 0.5, 1.55
+            rax.set_ylim(lo_n, hi_n)
             rax.set_xlim(-0.5, 5.5)
             rax.set_xticks(nj_centers)
             rax.set_ylabel("Data / MC", fontsize=9.0)
@@ -538,72 +669,73 @@ def plot_prl_observables_data_mc(
         plt.close(fig2)
         created.append(str(fp2))
 
-        # 3) prl_ratio_to_cz2_vs_ptmin.png
-        fig3, ax3 = plt.subplots(figsize=(7.4, 5.2))
+        # 4) prl_ratio_to_cz2_vs_ptmin.png (jackknife correlated error + dynamic Y + full cuts)
+        fig3, ax3 = plt.subplots(figsize=(7.6, 5.4))
         d2, d2e = _mean_nja("on", "cz2")
         m2 = _mean_nja("off", "cz2")[0] if (has_mc and "off__nja_cz2" in z.files) else None
+        max_ratio_y = 2.0
+
+        def _jackknife_ratio_err(cut_num: str) -> np.ndarray | None:
+            w_num_f = np.asarray(z[f"on__nja_{cut_num}"][:, 0, :], dtype=float)[:, mask]
+            nz_num_f = np.asarray(z[f"on__nz_{cut_num}"][:, 0], dtype=float)
+            w_den_f = np.asarray(z["on__nja_cz2"][:, 0, :], dtype=float)[:, mask]
+            nz_den_f = np.asarray(z["on__nz_cz2"][:, 0], dtype=float)
+            n_f = len(nz_num_f)
+            if n_f < 2:
+                return None
+            tot_wn, tot_nzn = np.sum(w_num_f, axis=0), float(np.sum(nz_num_f))
+            tot_wd, tot_nzd = np.sum(w_den_f, axis=0), float(np.sum(nz_den_f))
+            loo_r = []
+            for k in range(n_f):
+                nzn = tot_nzn - nz_num_f[k]
+                nzd = tot_nzd - nz_den_f[k]
+                if nzn <= 0.0 or nzd <= 0.0:
+                    continue
+                rn = (tot_wn - w_num_f[k]) / nzn
+                rd = (tot_wd - w_den_f[k]) / nzd
+                loo_r.append(np.divide(rn, rd, out=np.full_like(rn, np.nan), where=(rd > 0)))
+            if len(loo_r) < 2:
+                return None
+            arr = np.asarray(loo_r, dtype=float)
+            mean_loo = np.nanmean(arr, axis=0)
+            return np.sqrt(((len(loo_r) - 1.0) / len(loo_r)) * np.nansum((arr - mean_loo) ** 2, axis=0))
+
         for c, col, mk in [("cz20", "#ff7f0e", "o"), ("cz10", "#2ca02c", "s")]:
             dc, dce = _mean_nja("on", c)
             valid = (dc > 0) & (d2 > 0)
             if np.any(valid):
                 rc = dc[valid] / d2[valid]
-                rce = rc * np.hypot(dce[valid] / dc[valid], d2e[valid] / d2[valid])
+                jk_err = _jackknife_ratio_err(c)
+                if jk_err is not None and np.all(np.isfinite(jk_err[valid])):
+                    rce = jk_err[valid]
+                else:
+                    rce = rc * np.hypot(dce[valid] / dc[valid], d2e[valid] / d2[valid])
+                max_ratio_y = max(max_ratio_y, float(np.nanmax(rc + rce)))
                 ax3.errorbar(pts[valid], rc, yerr=rce, fmt=mk, ms=5.0, lw=1.2, color=col, label=rf"Data $\langle n\rangle_{{{c}}} / \langle n\rangle_{{\mathrm{{cz2}}}}$")
             if m2 is not None and f"off__nja_{c}" in z.files:
                 mc = _mean_nja("off", c)[0]
                 vm = (mc > 0) & (m2 > 0)
                 if np.any(vm):
-                    ax3.plot(pts[vm], mc[vm] / m2[vm], "--", lw=1.7, color=col, label=rf"MC $\langle n\rangle_{{{c}}} / \langle n\rangle_{{\mathrm{{cz2}}}}$")
+                    rm_c = mc[vm] / m2[vm]
+                    max_ratio_y = max(max_ratio_y, float(np.nanmax(rm_c)))
+                    ax3.plot(pts[vm], rm_c, "--", lw=1.7, color=col, label=rf"MC $\langle n\rangle_{{{c}}} / \langle n\rangle_{{\mathrm{{cz2}}}}$")
         ax3.axhline(1.0, color="gray", ls=":", lw=1.1)
-        ax3.set_xlim(18.0, 55.0)
-        ax3.set_ylim(0.0, 3.0)
-        ax3.set_xlabel(r"$p_T^{\min}$ [GeV]", fontsize=11)
+        ax3.set_xlim(18.0, 62.0)
+        ax3.set_ylim(0.0, max(3.2, min(6.0, max_ratio_y * 1.25)))
+        ax3.set_xlabel(r"$p_{T,j}^{\min}$ [GeV]", fontsize=11)
         ax3.set_ylabel(r"$\langle n_{\mathrm{jet}}(p_T^Z < X)\rangle / \langle n_{\mathrm{jet}}(p_T^Z < 2\ \mathrm{GeV})\rangle$", fontsize=10.5)
-        ax3.legend(frameon=False, loc="upper left", fontsize=8.8)
+        ax3.legend(frameon=False, loc="upper left", fontsize=8.5)
         ax3.text(0.0, 1.02, r"$\mathbf{CMS}\ \mathit{Work\ in\ Progress}$", transform=ax3.transAxes, fontsize=11.5)
         ax3.text(1.0, 1.02, r"219 pb$^{-1}$ (13 TeV)", transform=ax3.transAxes, ha="right", fontsize=10.5)
-        ax3.text(0.96, 0.92, "Total rates (SPS subtraction pending)", transform=ax3.transAxes, ha="right", va="top", fontsize=9.0)
+        ax3.text(
+            0.97, 0.95,
+            "Total ratio (before SPS MPI-off subtraction)\n" + _CMS_CUTS_TEXT,
+            transform=ax3.transAxes, ha="right", va="top", fontsize=7.8,
+        )
         fp3 = out / "prl_ratio_to_cz2_vs_ptmin.png"
         fig3.savefig(fp3, dpi=150, bbox_inches="tight")
         plt.close(fig3)
         created.append(str(fp3))
-
-        # 4) prl_mix_transfer_vs_data_rate.png
-        if has_mix:
-            fig4, (ax4, rax4) = plt.subplots(
-                2, 1, figsize=(7.6, 6.4), sharex=True, gridspec_kw={"height_ratios": [1.2, 1.0], "hspace": 0.08}
-            )
-            tm, te = _mean_nja("mix", "cz10")
-            pos_t = tm > 0
-            if np.any(pos_t):
-                ax4.errorbar(pts[pos_t], tm[pos_t], yerr=te[pos_t], fmt="^-", ms=4.5, lw=1.6, color="#9467bd", label=r"3-tier Data Mix $T_{\mathrm{Mix}}(p_T^{\min})$ [mb]")
-            for c, col, mk in [("cz10", "#2ca02c", "o"), ("cz2", "#d62728", "s")]:
-                dc, dce = _mean_nja("on", c)
-                pos_d = dc > 0
-                if np.any(pos_d):
-                    ax4.errorbar(pts[pos_d], dc[pos_d], yerr=dce[pos_d], fmt=mk, ms=4.5, lw=1.1, color=col, label=rf"Data $\langle n\rangle$ ({cut_labels[c]})")
-                valid = (dc > 0) & (tm > 0)
-                if np.any(valid):
-                    bound = tm[valid] / dc[valid]
-                    bound_e = bound * np.hypot(te[valid] / tm[valid], dce[valid] / dc[valid])
-                    rax4.errorbar(pts[valid], bound, yerr=bound_e, fmt=mk, ms=4.5, lw=1.1, color=col, label=rf"$T_{{\mathrm{{Mix}}}}/\langle n\rangle_{{\mathrm{{Data}}}}$ ({cut_labels[c]})")
-
-            ax4.set_yscale("log")
-            ax4.set_xlim(18.0, 84.0)
-            ax4.set_ylabel("Rate or Transfer $T$ [mb]", fontsize=10.5)
-            ax4.legend(frameon=False, loc="lower left", fontsize=8.8)
-            ax4.text(0.0, 1.02, r"$\mathbf{CMS}\ \mathit{Work\ in\ Progress}$", transform=ax4.transAxes, fontsize=11.5)
-            ax4.text(1.0, 1.02, r"219 pb$^{-1}$ (13 TeV)", transform=ax4.transAxes, ha="right", fontsize=10.5)
-
-            rax4.axhspan(10.0, 20.0, color="#eeeeee", alpha=0.8, label=r"CMS $\sigma_{\mathrm{eff}}$ reference (10–20 mb)")
-            rax4.set_ylim(0.0, 35.0)
-            rax4.set_ylabel(r"$\sigma_{\mathrm{eff}} \cdot f_{\mathrm{DPS}}$ [mb]", fontsize=10.5)
-            rax4.set_xlabel(r"$p_T^{\min}$ [GeV]", fontsize=11)
-            rax4.legend(frameon=False, loc="upper left", fontsize=8.5)
-            fp4 = out / "prl_mix_transfer_vs_data_rate.png"
-            fig4.savefig(fp4, dpi=150, bbox_inches="tight")
-            plt.close(fig4)
-            created.append(str(fp4))
 
     return created
 

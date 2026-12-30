@@ -41,6 +41,12 @@ from analysis.data_das.src.plot_dijet_trigger_control import (
     plot_trigger_turnon_curves,
     stitch_zerobias_to_lowegjet,
 )
+from analysis.data_das.src.plot_prl_fig2_profile import (
+    accumulate_fig2_events,
+    compute_mix_fig2_baseline,
+    main as fig2_main,
+    plot_prl_fig2_profiles,
+)
 from analysis.data_das.src.plot_zjets_kinematic_control import (
     accumulate_zjets_events,
     compute_npv_weights,
@@ -664,14 +670,55 @@ class TestDataDas(unittest.TestCase):
             self.assertEqual(rc, 0)
             self.assertTrue((tpath / "replot" / "data_vs_dpsmix_dptrel_ge2_cz10_log_dnn.png").exists())
             prl_plots = plot_prl_observables_data_mc(merged, tpath / "prl")
-            self.assertEqual(len(prl_plots), 4)
+            self.assertEqual(len(prl_plots), 5)
             for fn in (
                 "prl_mean_njet_vs_ptmin.png",
+                "prl_fig3_cz2_data_mc_mix.png",
+                "prl_fig3_cz10_data_mc_mix.png",
                 "prl_njet_multiplicity_cuts.png",
                 "prl_ratio_to_cz2_vs_ptmin.png",
-                "prl_mix_transfer_vs_data_rate.png",
             ):
                 self.assertTrue((tpath / "replot" / fn).exists(), f"Missing {fn}")
+            self.assertFalse((tpath / "replot" / "prl_mix_transfer_vs_data_rate.png").exists())
+
+    def test_plot_prl_fig2_profile_synthetic(self):
+        rng = np.random.default_rng(101)
+        evs = []
+        for idx in range(100):
+            phi1 = float(rng.uniform(-math.pi, math.pi))
+            dphi = math.pi - (0.05 if idx % 3 == 0 else 0.45)
+            mu1 = {"pt": 46.0, "eta": 0.2, "y": 0.2, "phi": phi1, "m": 0.10566, "q": 1, "w": 1.0}
+            mu2 = {"pt": 45.0, "eta": -0.2, "y": -0.2, "phi": phi1 + dphi, "m": 0.10566, "q": -1, "w": 0.98}
+            jets = []
+            if idx % 2 == 0:
+                pj = float(rng.uniform(-math.pi, math.pi))
+                jets = [{"pt": float(rng.uniform(22.0, 40.0)), "eta": 0.5, "y": 0.5, "phi": pj, "w": 1.0}]
+            evs.append({"weight": 1.0, "muons": [mu1, mu2], "jets": jets})
+
+        data_acc = accumulate_fig2_events(evs[:60])
+        mc_acc = accumulate_fig2_events(evs[40:])
+        donors_mb = [
+            {"w_mb": 0.002, "jets": [{"pt": float(pt)}]}
+            for pt in np.linspace(21.0, 50.0, 20)
+        ]
+        mix_stats = compute_mix_fig2_baseline(donors_mb, p_acc=0.91, sigma_eff_ref_mb=15.0)
+        self.assertGreater(mix_stats["cond_mean"], 20.0)
+        self.assertGreater(mix_stats["incl_mean"], 0.0)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tpath = Path(tmp)
+            res = plot_prl_fig2_profiles(data_acc, mc_acc, mix_stats, tpath)
+            self.assertEqual(len(res["plots"]), 2)
+            for fn in (
+                "prl_fig2_leadpt_vs_ptz_incl.png",
+                "prl_fig2_leadpt_vs_ptz_njetge1.png",
+                "prl_fig2_profile.npz",
+                "prl_fig2_profile_summary.json",
+            ):
+                self.assertTrue((tpath / fn).exists(), f"Missing {fn}")
+            rc = fig2_main(["--replot-only", str(tpath / "prl_fig2_profile.npz"), "--out-dir", str(tpath / "replot")])
+            self.assertEqual(rc, 0)
+            self.assertTrue((tpath / "replot" / "prl_fig2_leadpt_vs_ptz_incl.png").exists())
 
 
 if __name__ == "__main__":
