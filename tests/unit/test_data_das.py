@@ -561,6 +561,8 @@ class TestDataDas(unittest.TestCase):
         mc_acc = accumulate_zjets_events(_make_events(400, [0.06, 0.10, 0.14, 0.20, 0.25, 0.25], with_intpu=True))
         yz_w, _ = project_hist(data_acc, "y_z", None)
         self.assertGreaterEqual(int(np.sum(yz_w > 0)), 2)
+        phiz_w, _ = project_hist(data_acc, "phi_z", None)
+        self.assertGreaterEqual(int(np.sum(phiz_w > 0)), 2)
 
         w_pu = compute_npv_weights(data_acc, mc_acc)
         d_w, _ = project_hist(data_acc, "npv", None)

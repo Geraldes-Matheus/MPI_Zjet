@@ -4,7 +4,7 @@ plot_zjets_kinematic_control.py -- 1D kinematic control plots comparing CMS Run 
 Low-PU Data against Official 106X FullSim MC (with and without data-driven PU reweighting).
 
 Produces CMS Work in Progress (219 pb^-1, 13 TeV) English plots:
-  1. zjets_control_z_and_pu.png      : m_ll, pT^Z, y_Z, N_PV
+  1. zjets_control_z_and_pu.png      : m_ll, pT^Z, y_Z, phi_Z
   2. zjets_control_muons.png         : pT(mu1), pT(mu2), eta(mu1), phi(mu1)
   3. zjets_control_jets_incl.png     : N_jet, pT(j1), y(j1), phi(j1)
   4. zjets_control_jets_cz10.png     : pT(j1), pT(j2), pT(jj), emf in pT^Z < 10 GeV, N_jet == 2
@@ -37,6 +37,7 @@ OBS_SPECS: dict[str, tuple[np.ndarray, str, bool, str]] = {
     "m_ll": (np.linspace(60.0, 120.0, 31), r"$M_{\mu\mu}$ [GeV]", False, r"Inclusive $Z$"),
     "pt_z": (np.array([0, 2, 5, 10, 15, 20, 30, 40, 55, 75, 100, 140, 200], dtype=float), r"$p_T^Z$ [GeV]", True, r"Inclusive $Z$"),
     "y_z": (np.linspace(-2.4, 2.4, 25), r"$y_Z$", False, r"Inclusive $Z$"),
+    "phi_z": (np.linspace(-math.pi, math.pi, 17), r"$\phi_Z$ [rad]", False, r"Inclusive $Z$"),
     "npv": (np.arange(0.5, 15.6, 1.0), r"$N_{\mathrm{PV}}$", False, r"Inclusive $Z$"),
     # Muons (inclusive Z)
     "pt_mu1": (np.array([25, 30, 35, 40, 45, 50, 60, 75, 95, 120, 160], dtype=float), r"$p_T(\mu_1)$ [GeV]", True, r"Inclusive $Z$"),
@@ -169,9 +170,11 @@ def accumulate_zjets_events(
         y_z = 0.5 * math.log(max(1e-12, e_z + pz_z) / max(1e-12, e_z - pz_z))
 
         # Z & PU histograms
+        phi_z = math.atan2(float(z_info["py"]), float(z_info["px"]))
         _fill_2d(acc, "m_ll", npv_idx, float(z_info["m_ll"]), w)
         _fill_2d(acc, "pt_z", npv_idx, ptz, w)
         _fill_2d(acc, "y_z", npv_idx, y_z, w)
+        _fill_2d(acc, "phi_z", npv_idx, phi_z, w)
         _fill_2d(acc, "npv", npv_idx, float(npv_raw), w)
 
         # Muon histograms
@@ -364,7 +367,7 @@ def generate_all_kinematic_control_plots(
     w_pu = compute_npv_weights(data_acc, mc_acc)
 
     outputs = [
-        _plot_panel_grid(["m_ll", "pt_z", "y_z", "npv"], data_acc, mc_acc, w_pu, out / "zjets_control_z_and_pu.png", ncols=2, pu_reweight_npv=pu_reweight_npv),
+        _plot_panel_grid(["m_ll", "pt_z", "y_z", "phi_z"], data_acc, mc_acc, w_pu, out / "zjets_control_z_and_pu.png", ncols=2, pu_reweight_npv=pu_reweight_npv),
         _plot_panel_grid(["pt_mu1", "pt_mu2", "eta_mu1", "phi_mu1"], data_acc, mc_acc, w_pu, out / "zjets_control_muons.png", ncols=2, pu_reweight_npv=pu_reweight_npv),
         _plot_panel_grid(["njet", "pt_j1", "y_j1", "phi_j1"], data_acc, mc_acc, w_pu, out / "zjets_control_jets_incl.png", ncols=2, pu_reweight_npv=pu_reweight_npv),
         _plot_panel_grid(["pt_j1_cz10", "pt_j2_cz10", "pt_jj_cz10", "emf_cz10"], data_acc, mc_acc, w_pu, out / "zjets_control_jets_cz10.png", ncols=2, pu_reweight_npv=pu_reweight_npv),
