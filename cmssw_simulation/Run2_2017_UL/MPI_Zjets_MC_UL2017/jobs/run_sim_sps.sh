@@ -7,8 +7,8 @@
 #
 # Uso:
 #   bash run_sim_sps.sh --input <hepmc_ou_gz> [--job-id 0] [--out-dir <dir>]
-#                       [--max-events -1] [--cmssw-release CMSSW_10_6_48_patch1]
-#                       [--keep-scratch]
+#                       [--max-events -1] [--pu-file-list <txt>]
+#                       [--cmssw-release CMSSW_10_6_48_patch1] [--keep-scratch]
 # =============================================================================
 set -eo pipefail
 
@@ -31,6 +31,7 @@ JOB_ID="0"
 INPUT_FILE=""
 OUT_DIR=""
 MAX_EVENTS="-1"
+PU_FILE_LIST=""
 CMSSW_REL="CMSSW_10_6_48_patch1"
 KEEP_SCRATCH=0
 
@@ -50,6 +51,10 @@ while [ $# -gt 0 ]; do
             ;;
         --max-events)
             MAX_EVENTS="$2"
+            shift 2
+            ;;
+        --pu-file-list)
+            PU_FILE_LIST="$2"
             shift 2
             ;;
         --cmssw-release)
@@ -97,7 +102,10 @@ export XRD_CONNECTIONWINDOW=30
 export XRD_CONNECTIONRETRY=5
 export XRD_REQUESTTIMEOUT=1800
 
-unset PYTHONHOME PYTHONPATH
+unset PYTHONHOME PYTHONPATH ROOTSYS LD_LIBRARY_PATH
+for _v in $(env | awk -F= '/^(G4|GEANT4|LCG_)/{print $1}'); do
+    unset "${_v}"
+done
 # shellcheck disable=SC1091
 source /cvmfs/cms.cern.ch/cmsset_default.sh
 set -u
@@ -141,6 +149,17 @@ for cfg in step0_GEN_sps_cfg.py step1_SIM_cfg.py step2_DIGI_RAW_cfg.py step3_REC
     cp -f "${CFG_SRC_DIR}/${cfg}" .
 done
 
+PU_EOS_BASE="/eos/cms/store/mc/RunIISummer20UL17SIM/MinBias_TuneCP5_13TeV-pythia8/GEN-SIM/106X_mc2017_realistic_v6-v2"
+if [ -n "${PU_FILE_LIST}" ] && [ -f "${PU_FILE_LIST}" ]; then
+    cp -f "${PU_FILE_LIST}" pu_files_local.txt
+elif [ -f "${WORK_PARENT}/../pu_cern_eos.txt" ]; then
+    cp -f "${WORK_PARENT}/../pu_cern_eos.txt" pu_files_local.txt
+elif [ -f "${OLDPWD}/pu_cern_eos.txt" ]; then
+    cp -f "${OLDPWD}/pu_cern_eos.txt" pu_files_local.txt
+elif [ -d "${PU_EOS_BASE}" ]; then
+    find "${PU_EOS_BASE}" -maxdepth 2 -name "*.root" 2>/dev/null | sort > pu_files_local.txt || true
+fi
+
 echo "=== Preparando entrada HepMC2 ==="
 if [[ "${INPUT_FILE}" == root://* ]]; then
     xrdcp -f "${INPUT_FILE}" local_in.hepmc.tmp
@@ -169,10 +188,26 @@ RandomNumberServiceHelper(process.RandomNumberGeneratorService).resetSeeds(${SEE
 EOF
 
 cat > run_step2_seeded.py << EOF
+import os
+import random
+import FWCore.ParameterSet.Config as cms
 from IOMC.RandomEngine.RandomServiceHelper import RandomNumberServiceHelper
 from step2_DIGI_RAW_cfg import process
+
 RandomNumberServiceHelper(process.RandomNumberGeneratorService).resetSeeds(${SEED_STEP2})
 EOF
+
+if [ -s pu_files_local.txt ]; then
+cat >> run_step2_seeded.py << EOF
+with open("pu_files_local.txt") as fpu:
+    pu_raw = [ln.strip() for ln in fpu if ln.strip()]
+pu_urls = [("root://eoscms.cern.ch/" + p) if p.startswith("/eos/cms/") else p for p in pu_raw]
+random.Random(${SEED_STEP2}).shuffle(pu_urls)
+selected_pu = pu_urls[:200]
+process.mix.input.fileNames = cms.untracked.vstring(selected_pu)
+print("Loaded %d local CERN EOS MinBias pileup files (seed=%d)" % (len(selected_pu), ${SEED_STEP2}))
+EOF
+fi
 
 echo "=== STEP 0: GEN (HepMC2GenInfo + VtxSmeared + genParticles) ==="
 cmsRun step0_GEN_sps_cfg.py jobId="${JOB_ID}" inputFile="file:input_stream.hepmc" outputFile="step0_GEN.root" maxEvents="${MAX_EVENTS}"
