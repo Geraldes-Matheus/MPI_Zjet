@@ -758,3 +758,31 @@ Arquivos criados/modificados:
   - [editado] analysis/data_das/scripts/submit_das_crab.sh, tests/unit/test_data_das.py
   - [editado] analysis/data_das/README.md, data/README.md, PROJECT_STATUS.md, CONTEXT.txt, UPDATES.txt
   - [editado] docs/agent_context/{PRODUCTION_STATUS,OPEN_QUESTIONS}.md (ignorados pelo Git)
+
+[update039] - 2026-12-29
+Resumo:
+  Fechamento de controle Data vs MC (JER, 1D, JetID, auditoria MINIAODSIM),
+  calibracao do ZeroBias 3-degraus, Event Mixing real nos Dados e plots PRL 132:
+  - M6_jer concluido via applyJERsmearing (Summer19UL17_JRV2_MC, efeito ~3% em cz10).
+  - Criado plot_zjets_kinematic_control.py (5 plots 1D Data vs MC): M_ll, pT^Z, y_Z,
+    pT(mu1,2), eta(mu1), N_jet=0..2 e pT(j1)>30 GeV batem em ~1.00 com MC raw.
+  - Auditoria direta no MINIAODSIM 106X confirmou que vertex splitting (<trpu>=3.00
+    vs Dados 2.74; <nVtx|intpu=0>=3.08) e modulacao cos(2phi) (+-4% em slimmedJets)
+    sao intrinsecos a amostra oficial; confirmado Bit[2]=HLT_HIMu17_v (Ntupliser_cfg.py:295)
+    e adicionado filtro oficial Tight JetID (j.Weight()>0, Ntupliser.cc:425) em todos os
+    scripts.
+  - ZeroBias Run2017H 100% (2/2, 5.506M ev) calibrado em J_zb_clean (489 MB) e amarrado
+    ao plateau LowEGJet em [43, 84) GeV (w_ZB=4820.93 pb/ev, ZB/Low=0.94..1.05 em 43-133).
+  - Criado run_3tier_data_mixing.py (amostragem por importancia K=20 em 20 blocos):
+    15.14M doadores (sigma_tot=0.10733 mb), 1.778M pares aceitos (P_acc=91.36%),
+    T_eq2=0.075574 mb, acordo Data/Mix ~1.00 em 10 bins de cz10 (dptrel, dphijj)
+    + modo --replot-only + plots log-Y dN/N e PRL 132 (8/8 pytest PASS).
+  - Sincronizados PROJECT_STATUS.md, CONTEXT.txt, UPDATES.txt, analysis/data_das/README.md,
+    docs/agent_context/* e Trello ([DATA-01] e [SIM-01]).
+Arquivos criados/modificados:
+  - [criado]  analysis/data_das/src/plot_zjets_kinematic_control.py
+  - [criado]  analysis/data_das/src/run_3tier_data_mixing.py
+  - [editado] analysis/data_das/src/das_to_onoff_npz.py, plot_dijet_trigger_control.py
+  - [editado] tests/unit/test_data_das.py
+  - [editado] analysis/data_das/README.md, PROJECT_STATUS.md, CONTEXT.txt, UPDATES.txt
+  - [editado] docs/agent_context/{PRODUCTION_STATUS,OPEN_QUESTIONS}.md (ignorados pelo Git)

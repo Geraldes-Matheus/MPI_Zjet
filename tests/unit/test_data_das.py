@@ -51,6 +51,7 @@ from analysis.data_das.src.run_3tier_data_mixing import (
     build_3tier_donor_pool,
     main as run_3tier_main,
     plot_data_mix_mc_comparison,
+    plot_prl_observables_data_mc,
     run_importance_sampled_mixing,
     stitch_zb_weight_from_donors,
 )
@@ -657,9 +658,18 @@ class TestDataDas(unittest.TestCase):
             self.assertTrue(any(p.endswith("data_vs_dpsmix_dptrel_eq2_cz10.png") for p in plots))
             self.assertTrue(any(p.endswith("data_vs_dpsmix_dptrel_eq2_cz10_log_dnn.png") for p in plots))
 
-            rc = run_3tier_main(["--replot-only", str(merged), "--out-dir", str(tpath / "replot"), "--sel", "both"])
+            rc = run_3tier_main(["--replot-only", str(merged), "--out-dir", str(tpath / "replot"), "--sel", "both", "--prl-plots"])
             self.assertEqual(rc, 0)
             self.assertTrue((tpath / "replot" / "data_vs_dpsmix_dptrel_ge2_cz10_log_dnn.png").exists())
+            prl_plots = plot_prl_observables_data_mc(merged, tpath / "prl")
+            self.assertEqual(len(prl_plots), 4)
+            for fn in (
+                "prl_mean_njet_vs_ptmin.png",
+                "prl_njet_multiplicity_cuts.png",
+                "prl_ratio_to_cz2_vs_ptmin.png",
+                "prl_mix_transfer_vs_data_rate.png",
+            ):
+                self.assertTrue((tpath / "replot" / fn).exists(), f"Missing {fn}")
 
 
 if __name__ == "__main__":
