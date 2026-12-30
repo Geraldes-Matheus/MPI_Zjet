@@ -131,8 +131,12 @@ class TestSimSpsPilot(unittest.TestCase):
 
         sh_txt = (_SIM_ROOT / "jobs" / "run_sim_sps.sh").read_text(encoding="utf-8")
         self.assertTrue(sh_txt.startswith("#!/bin/bash\n"))
-        for needle in ("--pu-file-list", "G4|GEANT4", "process.mix.input.fileNames"):
+        for needle in ("--pu-file-list", "G4|GEANT4", "process.mix.input.fileNames", "MINIAODSIM_UL17_sps_job"):
             self.assertIn(needle, sh_txt)
+
+        cc_txt = (_SIM_ROOT / "plugins" / "HepMC2GenInfo" / "plugins" / "HepMC2GenInfo.cc").read_text(encoding="utf-8")
+        for needle in ("GenRunInfoProduct", "beginRunProduce"):
+            self.assertIn(needle, cc_txt)
         lines = [ln.strip() for ln in sh_txt.splitlines() if ln.strip() and not ln.strip().startswith("#")]
         n_if = sum(1 for ln in lines if re.match(r"^if\b", ln))
         n_fi = sum(1 for ln in lines if ln == "fi")

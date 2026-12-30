@@ -229,7 +229,7 @@ echo "=== STEP 4: MINIAODSIM ==="
 cmsRun step4_MINIAODSIM_cfg.py
 rm -f step3_AODSIM.root
 
-OUT_ROOT="miniaod_sps_job${JOB_ID}.root"
+OUT_ROOT="MINIAODSIM_UL17_sps_job${JOB_ID}.root"
 META_JSON="seed_metadata_step0_job${JOB_ID}.json"
 
 echo "=== Stage-out para ${OUT_DIR} ==="
